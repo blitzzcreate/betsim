@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>BetSim — Sports Betting Simulator</title>
+<style>
+  :root{--bg:#0f1720;--card:#18222e;--card2:#1f2b38;--line:#2a3747;--text:#e8eef5;--muted:#8a9bb0;--accent:#22c55e;--accent2:#16a34a;--danger:#ef4444;--warn:#f59e0b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:10;background:rgba(15,23,32,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 0}
+  .top{display:flex;align-items:center;justify-content:space-between}
+  .logo{font-weight:800;font-size:20px;letter-spacing:-.5px}.logo span{color:var(--accent)}
+  .bal{text-align:right}.bal small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .bal b{font-size:18px;font-variant-numeric:tabular-nums}
+  nav{display:flex;gap:4px;margin-top:10px}
+  nav button{flex:1;background:none;border:0;color:var(--muted);font:inherit;font-weight:600;padding:10px 0;border-bottom:2px solid transparent}
+  nav button.on{color:var(--text);border-color:var(--accent)}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#04210f;font-weight:600}
+  main{padding:8px 16px calc(100px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+  .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:8px}
+  .teams{font-weight:600;margin-bottom:10px}.teams .vs{color:var(--muted);font-weight:400;margin:0 6px}
+  .odds{display:grid;gap:8px}.odds.c2{grid-template-columns:1fr 1fr}.odds.c3{grid-template-columns:1fr 1fr 1fr}
+  .odd{background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:8px 4px;display:flex;flex-direction:column;align-items:center}
+  .odd small{color:var(--muted);font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .odd b{font-size:16px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .odd.sel{background:var(--accent);border-color:var(--accent)}.odd.sel b,.odd.sel small{color:#04210f}
+  .sim{margin-top:10px;width:100%;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:10px;padding:8px;font:inherit;font-size:13px}
+  .bet .row{display:flex;justify-content:space-between;align-items:center}
+  .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+  .tag.pending{background:#3b3416;color:var(--warn)}.tag.won{background:#123821;color:var(--accent)}.tag.lost{background:#3a1717;color:var(--danger)}
+  .muted{color:var(--muted)}.small{font-size:12px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:17px}.stat small{color:var(--muted);font-size:11px}
+  .slip{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s;box-shadow:0 -10px 30px rgba(0,0,0,.4);max-width:640px;margin:0 auto}
+  .slip.open{transform:none}
+  .slip h3{margin:0 0 4px;font-size:16px}
+  .stake{display:flex;gap:8px;margin:12px 0}
+  .stake input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;font-size:18px;padding:10px 12px}
+  .quick{display:flex;gap:6px;margin-bottom:12px}.quick button{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 0;font:inherit;font-size:13px}
+  .btn{width:100%;background:var(--accent);border:0;color:#04210f;font:inherit;font-weight:700;font-size:16px;border-radius:12px;padding:14px}
+  .btn:disabled{opacity:.5}.btn.ghost{background:none;border:1px solid var(--line);color:var(--text);font-weight:600}
+  .x{position:absolute;right:12px;top:10px;background:none;border:0;color:var(--muted);font-size:24px}
+  .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-150%);background:#fff;color:#111;padding:10px 16px;border-radius:14px;font-weight:600;z-index:50;width:max-content;transition:transform .25s;max-width:90vw;text-align:center}
+  .toast.show{transform:translate(-50%,0)}
+  .empty{text-align:center;color:var(--muted);padding:40px 0}
+  .disclaimer{text-align:center;color:var(--muted);font-size:11px;margin-top:20px}
+  input.name{background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:10px 12px;width:100%;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo">Bet<span>Sim</span></div>
+    <div class="bal"><small id="pname">Play money</small><b id="balance">—</b></div>
+  </div>
+  <nav>
+    <button class="on" data-tab="matches">Matches</button>
+    <button data-tab="bets">My Bets</button>
+    <button data-tab="profile">Profile</button>
+  </nav>
+</header>
+<div class="chips" id="chips"></div>
+<main id="view"><div class="empty">Loading…</div></main>
+
+<div class="slip" id="slip">
+  <button class="x" id="closeSlip" aria-label="Close">×</button>
+  <h3 id="slipTitle"></h3>
+  <div class="muted small" id="slipSub"></div>
+  <div class="stake"><input id="stake" type="number" inputmode="decimal" min="1" step="1" placeholder="Stake" value="10"></div>
+  <div class="quick"><button data-q="10">10</button><button data-q="25">25</button><button data-q="50">50</button><button data-q="100">100</button><button data-q="max">Max</button></div>
+  <div class="row muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span>Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
+  <button class="btn" id="placeBtn">Place bet</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="supabase.js"></script>
+<script type="module">
+const sb = supabase.createClient('https://lltcxyqoirmglgqdlrxm.supabase.co', 'sb_publishable_N-kRwXRT-xNKAmyrHjFmew_dwSwF-ld');
+
+let pid = localStorage.getItem('betsim_pid');
+if (!pid) { pid = crypto.randomUUID(); localStorage.setItem('betsim_pid', pid); }
+const S = { player:null, matches:[], bets:[], tab:'matches', sport:'All', sel:null };
+const $ = s => document.querySelector(s);
+const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = s => ({Soccer:'⚽',Basketball:'🏀','American Football':'🏈',Tennis:'🎾'}[s] || '🏟️');
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+function setPlayer(p){ S.player=p; $('#balance').textContent=money(p.balance); $('#pname').textContent=p.name; }
+
+async function loadPlayer(name){
+  const { data, error } = await sb.rpc('get_or_create_player', { p_id: pid, p_name: name ?? null });
+  if (error) return toast(error.message);
+  setPlayer(data);
+}
+async function loadMatches(){
+  const { data, error } = await sb.from('matches').select('*').eq('status','open').order('id');
+  if (error) return toast(error.message);
+  S.matches = data;
+}
+async function loadBets(){
+  const { data, error } = await sb.rpc('get_my_bets', { p_player: pid });
+  if (error) return toast(error.message);
+  S.bets = data;
+}
+
+function renderChips(){
+  const sports = ['All', ...new Set(S.matches.map(m=>m.sport))];
+  $('#chips').style.display = S.tab==='matches' ? 'flex' : 'none';
+  $('#chips').innerHTML = sports.map(s=>`<button class="chip ${s===S.sport?'on':''}" data-sport="${esc(s)}">${s==='All'?'All':icon(s)+' '+esc(s)}</button>`).join('');
+}
+
+function renderMatches(){
+  const list = S.matches.filter(m=>S.sport==='All'||m.sport===S.sport);
+  if (!list.length) return '<div class="empty">No open matches</div>';
+  return list.map(m=>{
+    const opts = [['home',m.home,m.odds_home]];
+    if (m.odds_draw) opts.push(['draw','Draw',m.odds_draw]);
+    opts.push(['away',m.away,m.odds_away]);
+    return `<div class="card">
+      <div class="meta"><span>${icon(m.sport)} ${esc(m.league)}</span><span>#${m.id}</span></div>
+      <div class="teams">${esc(m.home)}<span class="vs">vs</span>${esc(m.away)}</div>
+      <div class="odds c${opts.length}">${opts.map(([k,l,o])=>`<button class="odd ${S.sel&&S.sel.m.id===m.id&&S.sel.pick===k?'sel':''}" data-m="${m.id}" data-pick="${k}"><small>${esc(l)}</small><b>${Number(o).toFixed(2)}</b></button>`).join('')}</div>
+      <button class="sim" data-sim="${m.id}">▶ Simulate this match</button>
+    </div>`;
+  }).join('') + '<p class="disclaimer">Simulation only — play money, no real wagering.</p>';
+}
+
+function renderBets(){
+  const b = S.bets;
+  const staked = b.reduce((a,x)=>a+Number(x.stake),0), won = b.reduce((a,x)=>a+Number(x.payout),0);
+  const settled = b.filter(x=>x.status!=='pending'), wins = settled.filter(x=>x.status==='won').length;
+  const stats = `<div class="stats">
+    <div class="stat"><b>${b.length}</b><small>Bets</small></div>
+    <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
+    <div class="stat"><b style="color:${won-staked>=0?'var(--accent)':'var(--danger)'}">${money(won - settled.reduce((a,x)=>a+Number(x.stake),0))}</b><small>Settled P/L</small></div></div>`;
+  if (!b.length) return stats + '<div class="empty">No bets yet. Pick some odds on the Matches tab.</div>';
+  return stats + b.map(x=>{
+    const label = x.pick==='home'?x.home:x.pick==='away'?x.away:'Draw';
+    const score = x.result ? `${esc(x.home)} ${x.home_score} – ${x.away_score} ${esc(x.away)}` : `${esc(x.home)} vs ${esc(x.away)}`;
+    return `<div class="card bet">
+      <div class="row"><b>${esc(label)} @ ${Number(x.odds).toFixed(2)}</b><span class="tag ${x.status}">${x.status}</span></div>
+      <div class="muted small" style="margin:6px 0">${icon(x.sport)} ${score}</div>
+      <div class="row small"><span>Stake ${money(x.stake)}</span><span>${x.status==='won'?'Returned '+money(x.payout):x.status==='pending'?'To return '+money(x.stake*x.odds):'—'}</span></div>
+      ${x.status==='pending'?`<button class="sim" data-sim="${x.match_id}">▶ Simulate result</button>`:''}
+    </div>`;
+  }).join('');
+}
+
+function renderProfile(){
+  return `<div class="card">
+    <div class="muted small">Display name</div>
+    <input class="name" id="nameIn" maxlength="24" value="${esc(S.player?.name)}">
+    <button class="btn ghost" id="saveName">Save name</button>
+  </div>
+  <div class="card">
+    <div class="muted small">Balance</div>
+    <div style="font-size:26px;font-weight:800;margin:4px 0 12px">${money(S.player?.balance ?? 0)}</div>
+    <button class="btn ghost" id="resetBal">Reset balance to $1,000</button>
+  </div>
+  <p class="disclaimer">Your account lives on this device. Player ID: ${pid.slice(0,8)}…</p>`;
+}
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
+  renderChips();
+  $('#view').innerHTML = S.tab==='matches'?renderMatches():S.tab==='bets'?renderBets():renderProfile();
+}
+
+function openSlip(m, pick){
+  S.sel = { m, pick };
+  const odds = pick==='home'?m.odds_home:pick==='away'?m.odds_away:m.odds_draw;
+  S.sel.odds = Number(odds);
+  $('#slipTitle').textContent = `${pick==='home'?m.home:pick==='away'?m.away:'Draw'} @ ${S.sel.odds.toFixed(2)}`;
+  $('#slipSub').textContent = `${m.home} vs ${m.away} · ${m.league}`;
+  updateRet(); $('#slip').classList.add('open'); render();
+}
+function closeSlip(){ S.sel=null; $('#slip').classList.remove('open'); render(); }
+function updateRet(){ const v=Number($('#stake').value)||0; $('#ret').textContent = S.sel? money(v*S.sel.odds):'—'; }
+
+async function simulate(id){
+  const { data, error } = await sb.rpc('simulate_match', { p_match: id });
+  if (error) return toast(error.message);
+  const mine = S.bets.filter(b=>b.match_id===id && b.status==='pending');
+  await Promise.all([loadPlayer(), loadMatches(), loadBets()]);
+  const res = data.result==='draw'?'Draw':data.result==='home'?data.home+' win':data.away+' win';
+  let msg = `${data.home} ${data.home_score}–${data.away_score} ${data.away} · ${res}`;
+  if (mine.length){ const won = S.bets.filter(b=>b.match_id===id&&b.status==='won').reduce((a,b)=>a+Number(b.payout),0); msg += won? ` · You won ${money(won)}! 🎉` : ' · Bet lost'; }
+  if (S.sel && S.sel.m.id===id) closeSlip();
+  toast(msg); render();
+}
+
+document.addEventListener('click', async e=>{
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.tab){ S.tab=t.dataset.tab; if (S.tab==='bets') await loadBets(); render(); }
+  else if (t.dataset.sport){ S.sport=t.dataset.sport; render(); }
+  else if (t.dataset.pick){ const m=S.matches.find(x=>x.id==t.dataset.m); if (S.sel&&S.sel.m.id===m.id&&S.sel.pick===t.dataset.pick) closeSlip(); else openSlip(m,t.dataset.pick); }
+  else if (t.dataset.sim){ t.disabled=true; t.textContent='Simulating…'; await simulate(Number(t.dataset.sim)); }
+  else if (t.dataset.q){ $('#stake').value = t.dataset.q==='max' ? Math.floor(S.player.balance) : t.dataset.q; updateRet(); }
+  else if (t.id==='closeSlip') closeSlip();
+  else if (t.id==='placeBtn'){
+    const stake = Number($('#stake').value);
+    if (!(stake>0)) return toast('Enter a stake');
+    t.disabled = true;
+    const { data, error } = await sb.rpc('place_bet', { p_player: pid, p_match: S.sel.m.id, p_pick: S.sel.pick, p_stake: stake });
+    t.disabled = false;
+    if (error) return toast(error.message);
+    setPlayer(data); await loadBets(); toast(`Bet placed: ${money(stake)} ✅`); closeSlip();
+  }
+  else if (t.id==='saveName'){ await loadPlayer($('#nameIn').value); toast('Name saved'); render(); }
+  else if (t.id==='resetBal'){ const { data, error } = await sb.rpc('reset_balance',{p_player:pid}); if (error) return toast(error.message); setPlayer(data); toast('Balance reset'); render(); }
+});
+$('#stake').addEventListener('input', updateRet);
+
+await loadPlayer();
+await Promise.all([loadMatches(), loadBets()]);
+render();
+</script>
+</body>
+</html>
