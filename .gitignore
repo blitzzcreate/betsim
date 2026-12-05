@@ -1,0 +1,7 @@
+# Never commit secrets
+.env
+.env.*
+*.pem
+*.key
+supabase/.temp/
+service-account*.json
