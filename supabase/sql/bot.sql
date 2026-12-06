@@ -1,4 +1,4 @@
--- Coin-Flip Bot: a real player account that bets $20 on a random spread side of every NFL game,
+-- Coin-Flip Bot: a real player account that bets $2 on a random spread side of every NFL game,
 -- at the real price on the board at the time. Nothing is backfilled: its record starts when it does.
 -- Its player id never leaves the database (priv schema is not exposed to the API).
 
@@ -18,7 +18,7 @@ do $$ declare v uuid := gen_random_uuid(); begin
   end if;
 end $$;
 
--- One $20 bet per game, placed in the last 24 hours before kickoff, through the same function players use.
+-- One $2 bet per game, placed in the last 24 hours before kickoff, through the same function players use.
 create or replace function priv.bot_bet() returns int
 language plpgsql security definer set search_path = public, priv as $$
 declare b uuid := priv.bot_id(); m record; o bigint; n int := 0;
@@ -31,7 +31,7 @@ begin
     if (select count(*) from outcomes where match_id = m.id and market_key = 'spreads' and active and result is null) <> 2 then continue; end if;
     select id into o from outcomes where match_id = m.id and market_key = 'spreads' and active and result is null order by random() limit 1;
     begin
-      perform place_outcome_bet(b, o, 20);
+      perform place_outcome_bet(b, o, 2);
       n := n + 1;
     exception when others then null; -- line moved or balance too low: skip this game
     end;
@@ -67,3 +67,9 @@ language sql stable security definer set search_path = public as $$
 
 select cron.unschedule('bot-bet-hourly') where exists (select 1 from cron.job where jobname = 'bot-bet-hourly');
 select cron.schedule('bot-bet-hourly', '7 * * * *', 'select priv.bot_bet()');
+
+-- New players (and the bot) start with $100.
+alter table public.players alter column balance set default 100, alter column starting_balance set default 100;
+create or replace function public.reset_balance(p_player uuid) returns players language sql security definer set search_path = public as $$
+  update players set balance = 100 where id = p_player returning *;
+$$;

@@ -522,7 +522,7 @@
   <div id="slipLegs"></div>
   <div class="seg" id="slipMode" style="margin:10px 0 0"><button data-mode="parlay">Parlay</button><button data-mode="singles">Singles</button></div>
   <div class="stake"><input id="stake" type="number" inputmode="decimal" min="1" step="1" placeholder="Stake" value="10" aria-label="Stake"></div>
-  <div class="quick"><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="50">$50</button><button data-q="100">$100</button><button data-q="max">Max</button></div>
+  <div class="quick"><button data-q="1">$1</button><button data-q="5">$5</button><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="max">Max</button></div>
   <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
   <div class="be" id="slipBE"></div>
   <div class="copied" id="slipCopied"></div>
@@ -540,8 +540,8 @@
     <h2 class="cond" id="startTitle">WELCOME TO BETSIM</h2>
     <p id="startText"></p>
     <label class="muted small" for="startAmt">Starting bankroll (play money)</label>
-    <div class="amt"><span>$</span><input id="startAmt" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="1000"></div>
-    <div class="quick"><button data-start-amt="500">$500</button><button data-start-amt="1000">$1,000</button><button data-start-amt="5000">$5,000</button><button data-start-amt="10000">$10,000</button></div>
+    <div class="amt"><span>$</span><input id="startAmt" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="100"></div>
+    <div class="quick"><button data-start-amt="50">$50</button><button data-start-amt="100">$100</button><button data-start-amt="500">$500</button><button data-start-amt="1000">$1,000</button></div>
     <button class="btn" id="startGo">Start betting</button>
     <button class="btn ghost" id="startCancel" style="margin-top:8px">Cancel</button>
   </div>
@@ -1033,7 +1033,7 @@ function renderBets(){
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
     <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
     <div class="stat"><b style="color:${pl>=0?'var(--up)':'var(--down)'}">${money(pl)}</b><small>Settled P/L</small></div></div>`;
-  const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 1000)}</div>`;
+  const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 100)}</div>`;
   const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
   const games = '<br><button class="btn ghost" data-tab="games">Today’s games ›</button>';
   if (!b.length) return stats + startLine + `<div class="empty"><b>No bets yet</b>Tap any odds on the Games tab to start a slip.${games}</div>`;
@@ -1075,13 +1075,13 @@ const signedMoney = n => (n>0?'+':n<0?'−':'')+money(Math.abs(n)).replace('.00'
 function graphData(){
   const t = x => new Date(x.settled_at || x.commence_time || x.created_at).getTime();
   const settled = S.bets.filter(x=>['won','lost','void'].includes(x.status)).sort((a,b)=>t(a)-t(b)||a.id-b.id);
-  let v = Number(S.player?.starting_balance ?? 1000);
+  let v = Number(S.player?.starting_balance ?? 100);
   const all = [{ v, bet:null, t:null }];
   for (const b of settled){ v += Number(b.payout) - Number(b.stake); all.push({ v, bet:b, t:t(b) }); }
   const cut = S.range==='week' ? Date.now()-7*864e5 : S.range==='month' ? Date.now()-30*864e5 : -Infinity;
   const k = all.findIndex(p=>p.t!=null && p.t>=cut);
   const pts = k<0 ? [] : all.slice(k-1);
-  return { pts, start: Number(S.player?.starting_balance ?? 1000) };
+  return { pts, start: Number(S.player?.starting_balance ?? 100) };
 }
 function heroText(i){
   const { pts } = S.G, p = pts[i], d = p.v - pts[0].v;
@@ -1243,11 +1243,11 @@ function gTypes(G){ // 4B: one small graph per bet type, all on the same scale
       <path d="M${X(0)},${Y(0).toFixed(1)} L${pts.replaceAll(' ',' L')} L${X(bets.length).toFixed(1)},${Y(0).toFixed(1)} Z" fill="var(--${col})" fill-opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--${col})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`; };
   return `<div class="swhead" style="padding-bottom:6px"><b>Profit by bet type</b><small>same scale · ${S.range==='week'?'this week':S.range==='month'?'this month':'all time'}</small></div><div class="gminis">${S_.map(mini).join('')}</div>`;
 }
-// ----- Coin-Flip Bot: a real account that bets $20 on a random side of every game's spread. Its history is never backfilled. -----
+// ----- Coin-Flip Bot: a real account that bets $2 on a random side of every game's spread. Its history is never backfilled. -----
 function gBot(G){ // the bot's settled bankroll at the moment of each point on the graph (null before it started); the last point is now for both
   const B = S.bot; if (!B) return null;
   const st = (B.bets || []).filter(b=>['won','lost','void'].includes(b.status) && b.settled_at).map(b=>({ t:new Date(b.settled_at).getTime(), d:Number(b.payout)-Number(b.stake) }));
-  const t0 = new Date(B.since).getTime(), s0 = Number(B.start ?? 1000), at = t => t < t0 ? null : st.reduce((v,x)=>x.t<=t ? v+x.d : v, s0);
+  const t0 = new Date(B.since).getTime(), s0 = Number(B.start ?? 100), at = t => t < t0 ? null : st.reduce((v,x)=>x.t<=t ? v+x.d : v, s0);
   const n = G.pts.length, v = G.pts.map((p,j)=> j===n-1 ? at(Date.now()) : at(p.t ?? G.pts[1].t - 1));
   return { name: B.name || 'Coin-Flip Bot', v };
 }
@@ -1263,7 +1263,7 @@ function gBotHero(i){
 function gBotCard(){ // same games, different picks: your biggest single on a game next to the bot's pick
   const B = S.bot; if (!B) return '';
   const bets = B.bets || [], w = bets.filter(b=>b.status==='won').length, l = bets.filter(b=>b.status==='lost').length, open = bets.filter(b=>b.status==='pending').length;
-  const bank = Number(B.start ?? 1000) + bets.filter(b=>b.status!=='pending').reduce((a,b)=>a+Number(b.payout)-Number(b.stake), 0);
+  const bank = Number(B.start ?? 100) + bets.filter(b=>b.status!=='pending').reduce((a,b)=>a+Number(b.payout)-Number(b.stake), 0);
   const res = b => b.status==='pending' ? ['Open',''] : b.status==='void' ? ['Refunded',''] : [signedMoney(Number(b.payout)-Number(b.stake)), b.status==='won'?'sw-ok':'sw-no'];
   const mine = new Map(); for (const x of S.bets) if (!x.legs && x.match_id != null && (!mine.has(x.match_id) || Number(x.stake) > Number(mine.get(x.match_id).stake))) mine.set(x.match_id, x);
   const both = bets.filter(b=>mine.has(b.match_id)).sort((a,b)=>new Date(b.commence_time)-new Date(a.commence_time)).slice(0, 5);
@@ -1272,7 +1272,7 @@ function gBotCard(){ // same games, different picks: your biggest single on a ga
     return `<div class="bvr"><small>${esc(vs(b))} · ${day(b)}</small><div><span><b>${esc(betTitle(m).sel)}</b> <b class="${a[1]}">${a[0]}</b></span><span class="bb">Bot: ${esc(betTitle({ ...b, outcome_id: 0 }).sel)} <b class="${c[1]}">${c[0]}</b></span></div></div>`; };
   const none = `<div class="bvr"><small>No games in common yet.${open ? ` The bot has ${open} open bet${open===1?'':'s'}; bet on the same games to compare picks.` : ''}</small></div>`;
   return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">SAME GAMES, DIFFERENT PICKS</span><b style="font-size:12px">Bot ${w}–${l} · ${gm0(bank)}</b></div>
-    <div>${both.length ? both.map(row).join('') : none}<p class="bn">${esc(B.name || 'Coin-Flip Bot')} is a real account that started with ${gm0(Number(B.start ?? 1000))} on ${new Date(B.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. It bets $20 on a random side of the spread in every game, at the same odds you see.</p></div></div>`;
+    <div>${both.length ? both.map(row).join('') : none}<p class="bn">${esc(B.name || 'Coin-Flip Bot')} is a real account that started with ${gm0(Number(B.start ?? 100))} on ${new Date(B.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. It bets $2 on a random side of the spread in every game, at the same odds you see.</p></div></div>`;
 }
 function setScrub(i, scroll){
   const G = S.G; if (!G || !G.pts.length) return;
@@ -1319,7 +1319,7 @@ function renderProfile(){
       <p class="muted small" style="margin:10px 0 0">American: +150 wins $150 on a $100 bet; −150 means bet $150 to win $100. Decimal: your stake × the number is the total returned.</p></div>`;
   if (pg==='reset') return back + `<div class="card"><div class="muted small">Balance</div>
       <div class="cond" style="font-size:36px;margin:2px 0 12px">${money(S.player?.balance ?? 0)}</div>
-      <p class="muted small" style="margin:0 0 12px">Started with ${money(S.player?.starting_balance ?? 1000)}. Starting over deletes every bet and resets your stats.</p>
+      <p class="muted small" style="margin:0 0 12px">Started with ${money(S.player?.starting_balance ?? 100)}. Starting over deletes every bet and resets your stats.</p>
       <button class="btn ghost" id="resetAll" style="color:var(--danger)">Start over</button></div>`;
   const row = (k, label, val, cls='') => `<button class="srow ${cls}" data-ppage="${k}"><span>${label}</span><small>${esc(val)}</small><i aria-hidden="true">›</i></button>`;
   const n = ['kickoff','settled','lines','social'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
@@ -1424,7 +1424,7 @@ function openStart(mode){
     : '<span class="warn">This deletes all your bets, including open ones, and resets your stats.</span> Choose your new starting bankroll.';
   $('#startGo').textContent = welcome ? 'Start betting' : 'Reset bets & stats';
   $('#startCancel').style.display = welcome ? 'none' : 'block';
-  $('#startAmt').value = Math.round(S.player?.starting_balance ?? 1000);
+  $('#startAmt').value = Math.round(S.player?.starting_balance ?? 100);
   $('#startDlg').classList.add('open'); $('#startDlg').dataset.mode = mode;
 }
 
