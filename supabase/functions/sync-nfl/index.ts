@@ -1,5 +1,5 @@
 // BetSim NFL data service.
-//  - action "sync" (cron, every 30 min, game days only): game lines (moneyline/spread/total) for all games,
+//  - action "sync" (cron, every 30 min on game days, every 6h on other days): game lines (moneyline/spread/total) for all games,
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
 //    that game (alt lines, team totals, quarters/halves, all player props), rate-limited and budgeted.
@@ -13,6 +13,9 @@ const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers", "hardrockbet", "bovada", "betonlineag"];
 const FEATURED = ["h2h", "spreads", "totals"];
 const SYNC_MIN_INTERVAL_MS = 4 * 60 * 1000;
+// Days with no NFL kickoff (usually Tue/Wed/Fri/Sat): game lines every 6h instead of every 30 min, props every 12h
+const OFF_DAY_INTERVAL_MS = 6 * 3600 * 1000;
+const OFF_DAY_PROPS_MS = 12 * 3600 * 1000;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const apiKey = Deno.env.get("ODDS_API_KEY") ?? "";
@@ -373,10 +376,10 @@ async function sync() {
     return { skipped: true, reason: "synced recently" };
   }
   const day = await gameDayStatus();
-  if (!day.gameDay) {
-    // No paid API calls today — but still grade finished games whose box scores just arrived (ESPN is free)
+  if (!day.gameDay && state?.last_ok_at && Date.now() - new Date(state.last_ok_at).getTime() < OFF_DAY_INTERVAL_MS) {
+    // Off day: refresh lines less often — but still grade finished games whose box scores just arrived (ESPN is free)
     const graded = await gradePending();
-    return { skipped: true, reason: "no NFL games today", bets_graded: graded };
+    return { skipped: true, reason: "no NFL games today (lines refresh every 6h)", bets_graded: graded };
   }
   const ts = new Date().toISOString();
   await db.from("sync_state").upsert({ key: SPORT, last_run_at: ts });
@@ -449,9 +452,9 @@ async function eventMarkets(matchId: number, force = false) {
   if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
-  // On days without NFL games, keep the saved props (only a game that has never been loaded is fetched)
-  if (m.props_updated_at && !(await gameDayStatus()).gameDay) {
-    return { skipped: "no NFL games today", updated_at: m.props_updated_at };
+  // On days without NFL games, refresh props less often (every 12h)
+  if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus()).gameDay) {
+    return { fresh: true, updated_at: m.props_updated_at };
   }
 
   // Budget guard: a daily credit cap for these per-game requests, and a reserve that is never touched
