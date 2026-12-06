@@ -16,10 +16,10 @@
 <style>
   :root{--bg:#F3F1EC;--card:#fff;--card2:#F7F6F2;--line:#E2E0DA;--text:#16181D;--muted:#5B6170;--link:#1D4ED8;--good:#15803D;--danger:#B91C1C;--warn:#A16207;
     --onsel:#fff;--shadow:0 2px 0 rgba(0,0,0,.06);--notice-bg:#FEF3C7;--notice-line:#FCD34D;--notice-text:#78350F;--bar:#fff;
-    --t-pending:#FEF3C7;--t-won:#DCFCE7;--t-lost:#FEE2E2;--t-void:#ECEBE7}
+    --t-pending:#FEF3C7;--t-won:#DCFCE7;--t-lost:#FEE2E2;--t-void:#ECEBE7;--up:#1D4ED8;--down:#C2410C;--hl:#EEF2FD}
   [data-theme=dark]{--bg:#101114;--card:#1A1C21;--card2:#22252B;--line:#30343C;--text:#F3F1EC;--muted:#9BA1AE;--link:#8AB4FF;--good:#4ADE80;--danger:#F87171;--warn:#FBBF24;
     --onsel:#101114;--shadow:none;--notice-bg:#2A2414;--notice-line:#4A3D16;--notice-text:#F5D48A;--bar:#16181C;
-    --t-pending:#3B3416;--t-won:#123821;--t-lost:#3A1717;--t-void:#2A2E35}
+    --t-pending:#3B3416;--t-won:#123821;--t-lost:#3A1717;--t-void:#2A2E35;--up:#8AB4FF;--down:#FB923C;--hl:#1E2638}
   *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   .cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;letter-spacing:-.3px}
@@ -133,6 +133,29 @@
   .amt span{font-size:26px;font-weight:700;color:var(--muted)}
   .amt input{flex:1;background:none;border:0;color:var(--text);font:inherit;font-size:28px;font-weight:700;padding:12px 6px;outline:none}
   .reset{display:block;margin:22px auto 0;background:none;border:1px solid var(--line);color:var(--danger);font-weight:700;border-radius:12px;padding:12px 18px}
+  .ghero{padding:6px 4px 0}
+  .ghero .v{font-size:48px;line-height:1}
+  .ghero .d{font-size:14px;font-weight:700;color:var(--up);margin-top:4px}
+  .ghero .d.neg{color:var(--down)}
+  .ghero .d span{color:var(--muted);font-weight:600}
+  .chart{margin:6px -14px 4px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .chart svg{display:block;width:100%}
+  .ranges{display:flex;gap:6px;margin:6px 0 12px}
+  .ranges button{border:1px solid var(--line);background:none;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:600;color:var(--muted)}
+  .ranges button.on{background:var(--text);border-color:var(--text);color:var(--bg);font-weight:700}
+  .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+  .tile b{display:block;font-size:24px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+  .tile small{font-size:11px;color:var(--muted);font-weight:600}
+  .report{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px}
+  .report h3{margin:8px 10px 4px;font-size:20px}
+  .rrow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;width:100%;background:none;border:0;text-align:left;color:var(--text)}
+  .rrow.on{background:var(--hl)}
+  .rrow .mk{width:12px;height:12px;border-radius:50%;flex:none;box-sizing:border-box}
+  .mk.won{background:var(--up)}.mk.lost{border:2.5px solid var(--down)}.mk.void{border:2.5px solid var(--muted)}
+  .rrow .t{flex:1;min-width:0}.rrow .t div{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rrow .t small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rrow .a{font-size:14px;font-weight:700;flex:none}.a.won{color:var(--up)}.a.lost{color:var(--down)}.a.void{color:var(--muted)}
   .startedw{text-align:center;color:var(--muted);font-size:12px;margin:-2px 0 4px}
   button:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 </style>
@@ -187,7 +210,7 @@ let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
-  fmt: store.get('betsim_fmt') || 'american', byId:new Map() };
+  fmt: store.get('betsim_fmt') || 'american', byId:new Map(), bview:'list', range:'all', scrub:null, G:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -384,6 +407,11 @@ function renderChips(){
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
   }
+  if (S.tab==='bets'){
+    el.classList.remove('cats'); el.style.display='flex';
+    el.innerHTML = [['list','Bets'],['graphs','Graphs']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
+    return;
+  }
   const days = ['All', ...new Set(S.matches.map(m=>dayKey(m.commence_time)))];
   if (!days.includes(S.day)) S.day='All';
   el.classList.remove('cats');
@@ -540,6 +568,85 @@ function renderBets(){
   }).join('') + reset;
 }
 
+// ---------- graphs ----------
+const signedMoney = n => (n>0?'+':n<0?'−':'')+money(Math.abs(n)).replace('.00','');
+function graphData(){
+  const t = x => new Date(x.settled_at || x.commence_time || x.created_at).getTime();
+  const settled = S.bets.filter(x=>['won','lost','void'].includes(x.status)).sort((a,b)=>t(a)-t(b)||a.id-b.id);
+  let v = Number(S.player?.starting_balance ?? 1000);
+  const all = [{ v, bet:null, t:null }];
+  for (const b of settled){ v += Number(b.payout) - Number(b.stake); all.push({ v, bet:b, t:t(b) }); }
+  const cut = S.range==='week' ? Date.now()-7*864e5 : S.range==='month' ? Date.now()-30*864e5 : -Infinity;
+  const k = all.findIndex(p=>p.t!=null && p.t>=cut);
+  const pts = k<0 ? [] : all.slice(k-1);
+  return { pts, start: Number(S.player?.starting_balance ?? 1000) };
+}
+function heroText(i){
+  const { pts } = S.G, p = pts[i], d = p.v - pts[0].v;
+  const when = p.bet ? `${new Date(p.t).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · bet ${i}` : 'start';
+  const span = S.range==='week'?'this week':S.range==='month'?'this month':'since start';
+  return { v: money(p.v).replace('.00',''), d: `${d>=0?'▲':'▼'} ${signedMoney(d)} ${i===pts.length-1 && S.scrub==null ? span : 'at '+when}`, neg: d<0 };
+}
+function renderGraphs(){
+  const G = S.G = graphData();
+  const pend = S.bets.filter(x=>x.status==='pending').reduce((a,x)=>a+Number(x.stake),0);
+  const ranges = `<div class="ranges">${[['week','Week'],['month','Month'],['all','All time']].map(([k,n])=>`<button data-range="${k}" class="${S.range===k?'on':''}">${n}</button>`).join('')}</div>`;
+  if (G.pts.length < 2) return `<div class="empty">${S.bets.some(x=>x.status!=='pending') ? 'No bets settled in this period.' : 'Your graph appears once your first bet settles.'}</div>${ranges}${pend?`<p class="startedw">Open bets (${money(pend)}) count once they settle.</p>`:''}`;
+  const n = G.pts.length, i = S.scrub!=null && S.scrub<n ? S.scrub : n-1;
+  const h = heroText(i);
+  const W = Math.max(280, Math.min(720, $('#view').clientWidth || 390)), H = 260, T = 30, B = 240;
+  const vs = G.pts.map(p=>p.v), lo = Math.min(...vs, G.pts[0].v), hi = Math.max(...vs, G.pts[0].v), pad = Math.max((hi-lo)*0.08, 5);
+  G.x = j => 14 + j*(W-28)/(n-1); G.y = v => T + (hi+pad-v)/((hi+pad)-(lo-pad))*(B-T); G.W = W;
+  const line = G.pts.map((p,j)=>`${G.x(j).toFixed(1)},${G.y(p.v).toFixed(1)}`).join(' ');
+  const area = `M${G.x(0)},${B} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${B} Z`;
+  const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.status==='won'?'var(--up)':p.bet.status==='lost'?'var(--down)':'var(--muted)';
+    return p.bet.status==='won' ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4" fill="${c}"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
+  const chart = `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bankroll after each settled bet. Drag to explore.">
+    <line x1="0" x2="${W}" y1="${G.y(G.pts[0].v)}" y2="${G.y(G.pts[0].v)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/>
+    <path d="${area}" fill="var(--up)" fill-opacity=".10"/>
+    <polyline points="${line}" fill="none" stroke="var(--up)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    ${dots}
+    <line id="scrubLine" x1="${G.x(i)}" x2="${G.x(i)}" y1="${T-12}" y2="${B+6}" stroke="var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="${S.scrub!=null?1:0}"/>
+    <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="var(--up)" stroke="var(--bg)" stroke-width="3"/>
+  </svg></div>`;
+  const inRange = G.pts.slice(1).map(p=>p.bet);
+  const won = inRange.filter(b=>b.status==='won').length, lost = inRange.filter(b=>b.status==='lost').length;
+  const best = Math.max(0, ...inRange.map(b=>Number(b.payout)-Number(b.stake)));
+  const tiles = `<div class="tiles"><div class="tile"><b>${won}–${lost}</b><small>Record</small></div>
+    <div class="tile"><b>${won+lost?Math.round(won/(won+lost)*100):0}%</b><small>Win rate</small></div>
+    <div class="tile"><b style="color:var(--up)">${best?signedMoney(best):'—'}</b><small>Biggest win</small></div></div>`;
+  const rows = G.pts.map((p,j)=>j).slice(1).reverse().map(j=>{
+    const b = G.pts[j].bet, t = betTitle(b), pl = Number(b.payout)-Number(b.stake);
+    return `<button class="rrow ${j===S.scrub?'on':''}" data-pt="${j}"><span class="mk ${esc(b.status)}"></span>
+      <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)} · ${esc(nick(b.away))} @ ${esc(nick(b.home))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
+      <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
+  const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
+  return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div></div>
+    ${chart}${ranges}${tiles}
+    <div class="report"><h3 class="cond">SETTLED BETS</h3>${shown.join('')}
+    ${rows.length>shown.length?`<button class="showall" style="padding:8px 10px" data-expand="report">Show all ${rows.length} ›</button>`:''}</div>
+    ${pend?`<p class="startedw" style="margin-top:12px">Open bets (${money(pend)}) count once they settle.</p>`:''}`;
+}
+function setScrub(i, scroll){
+  const G = S.G; if (!G || !G.pts.length) return;
+  i = Math.max(0, Math.min(G.pts.length-1, i)); S.scrub = i;
+  const h = heroText(i);
+  $('#gv').textContent = h.v; $('#gd').innerHTML = `${esc(h.d)} · <span>drag to explore</span>`; $('#gd').classList.toggle('neg', h.neg);
+  const l = $('#scrubLine'), d = $('#scrubDot');
+  l.setAttribute('x1', G.x(i)); l.setAttribute('x2', G.x(i)); l.setAttribute('opacity', 1);
+  d.setAttribute('cx', G.x(i)); d.setAttribute('cy', G.y(G.pts[i].v));
+  document.querySelectorAll('.rrow').forEach(r=>r.classList.toggle('on', Number(r.dataset.pt)===i));
+  if (scroll) document.querySelector(`.rrow[data-pt="${i}"]`)?.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('pointerdown', e=>{
+  const c = e.target.closest('#chart'); if (!c) return;
+  const move = ev => { const r = c.getBoundingClientRect(), f = (ev.clientX - r.left)/r.width;
+    setScrub(Math.round((f*S.G.W - 14)/((S.G.W-28)/(S.G.pts.length-1)))); };
+  S.dragging = true; move(e); c.setPointerCapture?.(e.pointerId);
+  const up = () => { S.dragging = false; c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); };
+  c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+});
+
 function renderProfile(){
   const used = S.sync?.requests_remaining ? `<p class="disclaimer">Odds API requests left this month: ${Number(S.sync.requests_remaining).toLocaleString()}</p>` : '';
   return `<div class="card">
@@ -569,7 +676,7 @@ function render(){
   $('#eyebrow').textContent = S.tab==='games' && !S.game && S.day!=='All' ? 'NFL · '+S.day : S.tab==='profile' ? (S.player?.name || 'Play money') : 'NFL · Play money';
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : renderGames()) : S.tab==='bets' ? renderBets() : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -606,6 +713,9 @@ window.addEventListener('hashchange', route);
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
   if (t.dataset.tab){ S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); }
+  else if (t.dataset.bview){ S.bview=t.dataset.bview; S.scrub=null; render(); }
+  else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
+  else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; render(); }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
@@ -650,7 +760,7 @@ document.addEventListener('input', e=>{
 
 // Refresh lines, results and balance every minute while the page is open
 setInterval(async ()=>{
-  if (document.hidden || S.sel) return;
+  if (document.hidden || S.sel || S.dragging) return;
   await Promise.all([loadPlayer(), loadGames(), loadBets()]);
   if (!S.game && document.activeElement?.id !== 'q') render();
 }, 60000);
