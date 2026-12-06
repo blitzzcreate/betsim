@@ -1,6 +1,6 @@
 -- Live alerts: per-device switches, a memory of each open bet's last live status, and helpers for the notify function.
 alter table public.push_subs add column if not exists live jsonb not null
-  default '{"lead":true,"close":true,"prop":true,"last":true,"out":false}'::jsonb;
+  default '{"lead":true,"close":true,"prop":true,"last":true,"out":true}'::jsonb;
 
 create table if not exists public.live_marks (
   kind text not null, bet_id bigint not null, leg bigint not null default 0,
@@ -19,7 +19,7 @@ begin
   if not exists (select 1 from players where id = p_player) then raise exception 'Player not found'; end if;
   if p_endpoint !~ '^https://' or length(p_endpoint) > 1000 then raise exception 'Bad subscription'; end if;
   lv := jsonb_build_object('lead', coalesce((p_live->>'lead')::boolean, true), 'close', coalesce((p_live->>'close')::boolean, true),
-    'prop', coalesce((p_live->>'prop')::boolean, true), 'last', coalesce((p_live->>'last')::boolean, true), 'out', coalesce((p_live->>'out')::boolean, false));
+    'prop', coalesce((p_live->>'prop')::boolean, true), 'last', coalesce((p_live->>'last')::boolean, true), 'out', coalesce((p_live->>'out')::boolean, true));
   if p_live is null then lv := coalesce((select live from push_subs where endpoint = p_endpoint), lv); end if;
   any_live := p_live is not null and exists (select 1 from jsonb_each_text(lv) e where e.value = 'true');
   if not (p_kickoff or p_settled or p_lines or p_social or any_live) then delete from push_subs where endpoint = p_endpoint; return; end if;

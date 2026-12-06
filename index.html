@@ -548,7 +548,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false,social:false,live:{lead:false,close:false,prop:false,last:false,out:false}}, login:null, code:null };
+  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false,social:false,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1463,22 +1463,25 @@ async function initPush(){
   if (!pushOK() || Notification.permission!=='granted') return;
   const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
   const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
-  if (data){ S.push = { ...data, live:{ lead:false, close:false, prop:false, last:false, out:false, ...(data.live || {}) } }; if (S.tab==='profile') render(); }
+  S.pushSub = true;
+  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, ...(data.live || {}) } }; }
+  if (S.tab==='profile') render();
 }
 async function togglePush(kind){
   const lk = kind.startsWith('live.') ? kind.slice(5) : null, prefs = lk ? { ...S.push, live:{ ...S.push.live, [lk]: !S.push.live?.[lk] } } : { ...S.push, [kind]: !S.push[kind] };
+  if (!S.pushSub && !(lk ? prefs.live[lk] : prefs[kind])) { S.push = prefs; return render(); } // switching off before notifications are allowed: nothing to ask for
   const any = prefs.kickoff || prefs.settled || prefs.lines || prefs.social || Object.values(prefs.live || {}).some(Boolean);
   if (!pushOK()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Add BetSim to your Home Screen first, then open it from there.' : 'This browser can’t show notifications.');
   if (any && await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked for this site in your browser settings.');
   const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub && any) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
-  if (!sub) { S.push = prefs; return render(); }
+  if (!sub) { S.push = prefs; S.pushSub = false; return render(); }
   const j = sub.toJSON();
   const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines, p_social: !!prefs.social, p_live: prefs.live || {} });
   if (error) return toast(error.message);
   if (!any) await sub.unsubscribe();
-  S.push = prefs; render();
+  S.pushSub = any; S.push = prefs; render();
 }
 function pushCard(){
   const sw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${S.push[k]?'on':''}" role="switch" aria-checked="${!!S.push[k]}" aria-label="${t}" data-push="${k}"><i></i></button></div>`;
@@ -1494,6 +1497,7 @@ function pushCard(){
     ${lsw('prop','Props hit','A player prop reaches its line')}
     ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
     ${lsw('out','Parlay is out','A pick in your parlay has lost')}
+    ${!S.pushSub && Object.values(S.push.live || {}).some(Boolean) ? '<p class="muted small" style="margin:10px 0 0"><b>Live alerts are on by default</b> and start once you allow notifications on this device: turn on any switch above.</p>' : ''}
     <p class="muted small" style="margin:10px 0 0">Live alerts are checked every 5 minutes, so they can arrive a little after the play. At most one alert per bet every 10 minutes.</p>
     <p class="muted small" style="margin:10px 0 0">${pushOK() ? 'Sent to this phone or browser only.' : 'On iPhone, add BetSim to your Home Screen (Share → Add to Home Screen) and open it from there to turn these on.'}</p></div>`;
 }
