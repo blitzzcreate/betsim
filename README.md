@@ -60,6 +60,7 @@ The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_
 The only key in this repo is the Supabase **publishable** key in `index.html`. It is designed to be public and only grants what Row Level Security allows:
 - `matches` is read-only to the public.
 - `players` and `bets` cannot be read or written directly; all changes go through server-side functions that validate input (e.g. a stake can't exceed your balance).
+- **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 
 The Odds API key is stored only as the Supabase Edge Function secret `ODDS_API_KEY` — it is not in this repo.
 
