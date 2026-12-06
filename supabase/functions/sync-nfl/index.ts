@@ -1,5 +1,5 @@
 // BetSim NFL data service.
-//  - action "sync" (cron, every 30 min): game lines (moneyline/spread/total) for all games,
+//  - action "sync" (cron, every 30 min, game days only): game lines (moneyline/spread/total) for all games,
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
 //    that game (alt lines, team totals, quarters/halves, all player props), rate-limited and budgeted.
@@ -341,11 +341,42 @@ async function gradeMatch(m: any) {
   return paid ?? 0;
 }
 
+async function gradePending() {
+  const { data: pendingMatches } = await db.from("bets").select("match_id, matches!inner(status, source)")
+    .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api");
+  let graded = 0;
+  for (const mid of [...new Set((pendingMatches ?? []).map((r: any) => r.match_id))]) {
+    const { data: m } = await db.from("matches").select("*").eq("id", mid).single();
+    graded += await gradeMatch(m);
+  }
+  return graded;
+}
+
+// ---------- Game-day check ----------
+// Only spend API credits on days with an NFL kickoff (US Eastern), or while a game is still awaiting its result.
+const etDate = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+async function gameDayStatus() {
+  const { data } = await db.from("matches").select("commence_time").eq("source", "odds_api").eq("status", "open");
+  const today = etDate(new Date());
+  const now = Date.now();
+  const games = data ?? [];
+  const kickoffToday = games.some((g: any) => etDate(g.commence_time) === today);
+  // kicked off in the last 2 days and not settled yet (ignores postponed games stuck in the list)
+  const awaitingResult = games.some((g: any) => { const t = new Date(g.commence_time).getTime(); return t <= now && now - t < 48 * 3600e3; });
+  return { gameDay: kickoffToday || awaitingResult || games.length === 0, kickoffToday, awaitingResult };
+}
+
 // ---------- Actions ----------
 async function sync() {
   const { data: state } = await db.from("sync_state").select("*").eq("key", SPORT).maybeSingle();
   if (state?.last_run_at && Date.now() - new Date(state.last_run_at).getTime() < SYNC_MIN_INTERVAL_MS) {
     return { skipped: true, reason: "synced recently" };
+  }
+  const day = await gameDayStatus();
+  if (!day.gameDay) {
+    // No paid API calls today — but still grade finished games whose box scores just arrived (ESPN is free)
+    const graded = await gradePending();
+    return { skipped: true, reason: "no NFL games today", bets_graded: graded };
   }
   const ts = new Date().toISOString();
   await db.from("sync_state").upsert({ key: SPORT, last_run_at: ts });
@@ -398,13 +429,7 @@ async function sync() {
   }
 
   // 3) Grade every finished game that still has pending bets (props may wait for ESPN's final box score)
-  const { data: pendingMatches } = await db.from("bets").select("match_id, matches!inner(status, source)")
-    .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api");
-  let graded = 0;
-  for (const mid of [...new Set((pendingMatches ?? []).map((r: any) => r.match_id))]) {
-    const { data: m } = await db.from("matches").select("*").eq("id", mid).single();
-    graded += await gradeMatch(m);
-  }
+  const graded = await gradePending();
 
   await db.from("sync_state").upsert({
     key: SPORT, last_run_at: new Date().toISOString(), last_ok_at: new Date().toISOString(), last_error: null,
@@ -423,6 +448,10 @@ async function eventMarkets(matchId: number, force = false) {
   const maxAge = toKick < 6 * 3600e3 ? 60 * 60e3 : 6 * 3600e3;
   if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
     return { fresh: true, updated_at: m.props_updated_at };
+  }
+  // On days without NFL games, keep the saved props (only a game that has never been loaded is fetched)
+  if (m.props_updated_at && !(await gameDayStatus()).gameDay) {
+    return { skipped: "no NFL games today", updated_at: m.props_updated_at };
   }
 
   // Budget guard: a daily credit cap for these per-game requests, and a reserve that is never touched

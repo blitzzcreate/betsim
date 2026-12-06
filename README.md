@@ -6,7 +6,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - **Every gradeable market per game** (~120): moneyline, spread, total, alt spreads/totals, team totals, halves & quarters,
   correct score, HT/FT, first/last team to score, overtime, total TDs, longest TD, and player props — anytime/first/last TD
   (also by quarter/half), passing, rushing, receiving, combos, defense and kicking, including alternate milestone ladders
-- Game lines refresh every 30 minutes; full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
+- Game lines refresh every 30 minutes on NFL game days (no paid API calls on days without a kickoff, e.g. most Tue/Wed/Fri/Sat); full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
 - Betting closes at kickoff; bets settle automatically from official final scores and ESPN box scores
 - Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered
 - American or decimal odds display
@@ -18,7 +18,7 @@ Simulation only — no real money.
 ## How data flows
 
 `supabase/functions/sync-nfl` is a Supabase Edge Function:
-- **sync** (every 30 min via `pg_cron`): game lines for all games into `matches`/`outcomes`, final scores, then grades
+- **sync** (every 30 min via `pg_cron`; skips the Odds API on days without an NFL kickoff, but still grades bets from ESPN): game lines for all games into `matches`/`outcomes`, final scores, then grades
   every pending bet using ESPN box scores and pays out via `apply_outcome_results`.
 - **event** (called by the page when a game is opened): every supported market for that game. Rate-limited per game and
   capped by a daily API-credit budget (`app_config.props_daily_credit_budget`) with a monthly reserve (`quota_reserve`).
