@@ -31,6 +31,10 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Responsible play: daily stake limit, biggest bet, most parlay picks (enforced in the database; lowering is instant, raising waits a day), take-a-break lockout, a 7-day reality check, session reminder and weekly summary
 - Push alerts for friend requests, duel challenges and duel results (the "Friends and duels" switch), sent by the same `notify` job
 - Recovery code: a 12-character code made in Profile → Account, shown once and stored only as a hash; it resets a forgotten PIN once. No email or phone number is kept
+- Sweat tab: open bets with the live ESPN score and where each stands (winner, spread and total; other markets show the score only). Parlays list every pick
+- Closing line check: each settled single bet shows the price you got against the last recorded line before kickoff, with a summary in Insights (`get_closing_lines`, from `line_history`)
+- Calculator (Profile): payout, break-even win rate and an odds converter; the bet slip also shows the break-even rate
+- Emoji reactions on friends' bets, and a chat tab in each league (280 characters, rate limited; authors and the league creator can delete)
 - A player's id is their credential and is never sent to other players; helpers that handle ids live in the non-exposed `priv` schema
 - My Bets › Insights: profit by bet type, favorites vs underdogs, record by team, and plain-word findings, all from the player's own settled bets
 - Reminders by web push (`sw.js`, `notify` edge function every 5 minutes): game starting, bet settled, new lines. On iPhone the site must be added to the Home Screen first. The push signing key is kept in Supabase Vault, never in this repo (the public key in the code is meant to be public)

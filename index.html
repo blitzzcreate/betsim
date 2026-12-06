@@ -262,6 +262,24 @@
   .fld input{display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:15px;font-weight:500;padding:10px 12px;width:100%;margin-top:4px}
   .codebox{display:flex;gap:6px;justify-content:center;margin:8px 0 10px}.codebox span{width:40px;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:30px}
   .codebox.rcode span{width:auto;padding:0 10px;font-size:26px;letter-spacing:3px;user-select:all}
+  .swhead{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px}.swhead small{color:var(--muted);font-size:12px}
+  .swc{margin-bottom:8px}.swc.dead{opacity:.6}.swc .top{display:flex;justify-content:space-between;gap:8px}.swc .t{display:flex;flex-direction:column;min-width:0}.swc .t b{font-weight:700}.swc .t b i{font-style:normal;color:var(--muted)}.swc small{color:var(--muted);font-size:12px}
+  .swc .r{text-align:right;display:flex;flex-direction:column;flex:none}.swc .r b{font-size:20px}.swc .mid{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}.swc .lv{font-style:normal;font-weight:700;color:var(--danger)}
+  .sw-ok{color:var(--accent-ink)}.sw-no{color:var(--danger)}.sw-warn{color:var(--warn)}.sw-pre{color:var(--muted)}
+  .swbar{display:block;height:6px;border-radius:3px;background:var(--card2);margin-top:8px;overflow:hidden}.swbar i{display:block;height:100%;border-radius:3px;background:currentColor}
+  .swleg{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.swleg:first-of-type{margin-top:8px}.swleg .d{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.swleg .t{flex:1}.swleg .t b{font-weight:600}.swleg em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap}
+  .clv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 14px 10px 16px}.clv small{color:var(--muted);font-size:12px}.clv small b{color:var(--text)}
+  .clvbig{display:flex;align-items:baseline;gap:8px;margin-top:2px}.clvbig b{font-size:36px}.clvbig small{color:var(--muted);font-size:12px}
+  .clvrow{padding:8px 0;border-top:1px solid var(--line)}.clvrow div{display:flex;justify-content:space-between;margin-bottom:6px}.clvrow b{font-weight:600}.clvrow small{color:var(--muted);font-size:12px}
+  .popbar.amber i{background:var(--warn)}.berow{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px}.berow span{font-weight:600}.berow b{font-size:20px}
+  .be{background:var(--bg);border-radius:12px;padding:0 12px;margin-bottom:12px}.be:empty{display:none}.be .berow{margin:0;padding-top:10px}.be .popbar{margin-top:6px}.be small{display:block;color:var(--muted);font-size:12px;padding:4px 0 10px}
+  .cfrow{display:flex;gap:10px}.cf{flex:1;font-size:12px;color:var(--muted);display:block}.cf .xin{font-family:var(--num);font-weight:700;font-size:22px;margin:4px 0 8px}
+  .rxrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rx{border:0;border-radius:999px;min-height:32px;padding:4px 11px;font-size:13px;font-weight:600;background:var(--card2);color:var(--text);font-family:inherit}
+  .rx.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-ink)}.rx.add{color:var(--muted);font-weight:700}.rx.pick{font-size:16px}.rxmine small{flex-basis:auto}
+  .chat{display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow-y:auto;margin:8px 0;padding:2px}.cday{text-align:center;color:var(--muted);font-size:12px;margin:4px 0}
+  .msg{display:flex;gap:8px;align-items:flex-end}.msg.me{justify-content:flex-end}.msg .fav{width:26px;height:26px;font-size:11px}.msg .bub{max-width:78%;background:var(--card);border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .msg.me .bub{background:color-mix(in srgb,var(--accent) 18%,var(--card))}.msg .who2{font-weight:700;color:var(--muted);font-size:12px}.msg .tm{color:var(--muted);font-size:11px;margin-top:2px}.msg .del{border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;padding:0;font-family:inherit}
+  .chatin{margin-bottom:0}
   .dlg .box{max-height:92vh;overflow-y:auto}
   .dlg.full{background:var(--bg);align-items:stretch;z-index:45}
   .dlg.full .box{background:var(--bg);max-height:none;height:100%;border-radius:0;display:flex;flex-direction:column;justify-content:flex-start;padding:calc(10vh + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
@@ -465,6 +483,7 @@
   <div class="stake"><input id="stake" type="number" inputmode="decimal" min="1" step="1" placeholder="Stake" value="10" aria-label="Stake"></div>
   <div class="quick"><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="50">$50</button><button data-q="100">$100</button><button data-q="max">Max</button></div>
   <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
+  <div class="be" id="slipBE"></div>
   <div class="copied" id="slipCopied"></div>
   <div class="tagrow" id="slipTags"></div>
   <input class="notein" id="slipNoteIn" maxlength="200" placeholder="Add a note (optional)" aria-label="Note for this bet">
@@ -779,7 +798,7 @@ function renderChips(){
   }
   if (S.tab==='bets'){
     el.classList.remove('cats'); el.style.display='flex';
-    el.innerHTML = [['list','Bets'],['graphs','Graphs'],['insights','Insights'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
+    el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
     return;
   }
   const days = ['All', ...new Set(S.matches.filter(m=>gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
@@ -989,7 +1008,7 @@ function renderBets(){
     return `<div class="bc st-${esc(x.status)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
-        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${xNoteLine(x)}
+        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
       <div class="bcd">${detail}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
   }).join('') + reset;
 }
@@ -1117,7 +1136,7 @@ function render(){
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : S.gview==='leaders' ? renderLeaders() : S.gview==='popular' ? renderPopular() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsights() + xTagInsights()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : S.gview==='leaders' ? renderLeaders() : S.gview==='popular' ? renderPopular() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsights() + xCloseInsights() + xTagInsights()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -1183,7 +1202,7 @@ function syncSlip(){
   bar.classList.toggle('show', n>0 && !$('#slip').classList.contains('open'));
   document.body.classList.toggle('hasbar', bar.classList.contains('show'));
   bar.innerHTML = !n ? '' : `<span><span class="n">${n}</span>${!multi?esc(fullSel(S.slip[0])):parlay?'Parlay':'Singles'}</span><span>${!multi?fmtOdds(S.slip[0].price):parlay?fmtOdds(parlayPrice()):''} · View slip ›</span>`;
-  xSlipExtras();
+  xSlipExtras(); xSlipBE();
   updateRet();
 }
 function updateRet(){
@@ -1792,7 +1811,7 @@ addEventListener('scroll', ()=>{ const h=document.querySelector('header'), y=scr
 
 // ---------- extras: leaderboard, friends, leagues, feed, duels, game info, notes, onboarding, limits ----------
 const X = { lb:null, lbPeriod:'week', lbMetric:'profit', lbScope:'all', pop:null, feed:null, fr:null, leagues:null, league:null, duels:null, duel:null,
-  limits:null, info:{}, infoOpen:false, tags:new Set(), copied:null, edit:null, chal:null, lgMode:'join', intro:0, coach:-1, seen:0 };
+  limits:null, info:{}, infoOpen:false, tags:new Set(), copied:null, edit:null, chal:null, lgMode:'join', intro:0, coach:-1, seen:0, close:null, myRx:null, rxOpen:null, lgTab:'standings', chat:null, chatJ:null };
 const DEF_TAGS = ['Gut feel','Research','Tailing','Hedge'];
 const KIND = { sunday:'Sunday showdown', week:'Full week', pickem:'Pick’em' };
 const rpc = async (fn, args={}) => { const { data, error } = await sb.rpc(fn, args); if (error){ toast(error.message); return undefined; } return data ?? null; };
@@ -1930,7 +1949,7 @@ function openDuelBet(id){
 
 // ----- 2. leagues -----
 async function xLoadLeagues(){ if (S.login) X.leagues = await rpc('get_leagues', { p_player: pid }) ?? []; }
-async function xLoadLeague(id){ X.league = null; const [meta, rows] = await Promise.all([rpc('get_league', { p_player: pid, p_league: id }), rpc('get_leaderboard', { p_player: pid, p_period: 'week', p_league: id })]); X.league = meta ? { ...meta, rows: rows || [] } : null; }
+async function xLoadLeague(id){ X.league = null; X.lgTab = 'standings'; X.chat = null; X.chatJ = null; const [meta, rows] = await Promise.all([rpc('get_league', { p_player: pid, p_league: id }), rpc('get_leaderboard', { p_player: pid, p_period: 'week', p_league: id })]); X.league = meta ? { ...meta, rows: rows || [] } : null; }
 function renderLeagues(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + needLogin();
@@ -1946,9 +1965,10 @@ function renderLeague(){
   if (!l) return back + wait;
   const wk = t => new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   return back + `<div class="card"><div class="lrow" style="border:0"><span class="t"><b class="cond" style="font-size:24px;text-transform:uppercase">${esc(l.name)}</b><small>${l.members} member${l.members===1?'':'s'} · code ${esc(l.code)}</small></span><button class="mini on" id="lgInvite">Invite</button></div></div>
-    <div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · profit</span></div>${lbList(l.rows, 'profit', true)}</div>
+    ${xseg([['standings','Standings'],['chat','Chat']], X.lgTab, 'lgtab')}
+    ${X.lgTab==='chat' ? renderChat() : `<div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · profit</span></div>${lbList(l.rows, 'profit', true)}</div>
     ${l.past.length ? `<div class="card"><div class="lmh"><span>Past weeks</span></div>${l.past.map(p=>`<div class="lrow"><span class="t"><b>Week of ${esc(wk(p.week_start))}</b><small>Won by ${p.me?'you':esc(p.winner)}</small></span>${pm(Number(p.profit))}</div>`).join('')}</div>` : ''}
-    <button class="btn ghost" id="lgLeave" style="color:var(--danger)">Leave league</button>`;
+    <button class="btn ghost" id="lgLeave" style="color:var(--danger)">Leave league</button>`}`;
 }
 
 // ----- 3. friends' bets + copy -----
@@ -1964,7 +1984,7 @@ function renderFeed(){
     const title = x.kind==='parlay' ? `${legs.length}-Pick Parlay` : sel(legs[0]), sub = x.kind==='parlay' ? legs.map(sel).join(' · ') : `${marketTitle(legs[0].market_key)} · ${vs(legs[0])}`;
     return `<div class="card feed"><div class="fh">${fav(x.name)}<b>${esc(x.name)}</b><small>${ago(x.at)}</small></div>
       <div class="fb"><span class="t"><b>${esc(title)} <i>${fmtOdds(x.odds)}</i></b><small>${esc(sub)} · ${money(x.stake).replace('.00','')}</small></span>${
-        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':'Refunded'}</span>`}</div></div>`; }).join('')
+        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':'Refunded'}</span>`}</div>${x.id!=null ? rxRow(x, i) : ''}</div>`; }).join('')
     + '<p class="disclaimer">Copying uses today’s real odds, which may differ from what your friend got.</p>';
 }
 async function xCopy(i){
@@ -2182,13 +2202,172 @@ function maybeWeekly(){
 
 // ----- wiring -----
 const XPAGES = { friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
-  limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'] };
+  limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'] };
 function xProfileRows(row){
   const req = (X.fr?.incoming.length || 0) + (X.duels || []).filter(d=>d.status==='pending' && d.incoming).length, live = (X.duels || []).filter(d=>d.status==='active').length, L = X.limits || {};
   const nl = ['daily_limit','max_bet','max_legs'].filter(k=>L[k]!=null).length;
   return `<div class="list">${row('friends','Friends & duels', req ? req+' waiting' : live ? live+' live duel'+(live>1?'s':'') : X.fr ? X.fr.friends.length+' friend'+(X.fr.friends.length===1?'':'s') : '')}${row('leagues','Leagues', X.leagues ? (X.leagues.length || 'None')+'' : '')}</div>
-    <div class="list">${row('limits','Limits', nl ? nl+' set' : 'Off')}${row('break','Take a break', onBreak() ? 'Until '+onBreak().toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '')}${row('check','Reality check','')}</div>`;
+    <div class="list">${row('limits','Limits', nl ? nl+' set' : 'Off')}${row('break','Take a break', onBreak() ? 'Until '+onBreak().toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '')}${row('check','Reality check','')}</div>
+    <div class="list">${row('calc','Calculator','Payouts and odds')}</div>`;
 }
+
+// ===== sweat screen, closing line, calculator, reactions, league chat =====
+// ----- 5. sweat: live status of open bets from ESPN scores (full-game winner, spread and total only) -----
+const FULL = new Set(['h2h','spreads','totals']);
+const ptxt = n => { const a = Math.abs(n); return (Number.isInteger(a) ? a : a.toFixed(1)) + ' pt' + (a===1 ? '' : 's'); };
+function legLive(l){
+  // returns { k:'pre'|'live'|'won'|'lost'|'void'|'unk', good, text, close, w, score }
+  if (['won','lost','void'].includes(l.legStatus)) return { k:l.legStatus, good:l.legStatus==='won', text:l.legStatus==='won'?'Hit':l.legStatus==='lost'?'Lost':'Void', close:99, w:100 };
+  if (!started(l)) return { k:'pre', text:'Not started', close:99, w:0, score:`${dayKey(l.commence_time)} · ${timeStr(l.commence_time)}` };
+  const g = S.live?.[l.away+'|'+l.home], has = g && (g.state==='in' || g.state==='post') && Number.isFinite(g.as) && Number.isFinite(g.hs);
+  const score = has ? `${nick(l.away)} ${g.as} – ${nick(l.home)} ${g.hs}` : `${nick(l.away)} @ ${nick(l.home)}`, clock = has ? g.detail : 'Live';
+  if (!has || !FULL.has(l.market_key) || l.sel_player) return { k:'unk', text:'In play', close:50, w:50, score, clock };
+  const mine = l.sel_label===l.home ? g.hs - g.as : g.as - g.hs, tot = g.hs + g.as, pt = Number(l.sel_point);
+  let m, text;
+  if (l.market_key==='h2h'){ m = mine; text = m>0 ? `Winning by ${m}` : m<0 ? `Losing by ${-m}` : 'Tied'; }
+  else if (l.market_key==='spreads'){ m = mine + pt; text = m>0 ? `Covering by ${ptxt(m).replace(/ pts?/,'')}` : m<0 ? `Short by ${ptxt(m).replace(/ pts?/,'')}` : 'Push as it stands'; }
+  else if (l.sel_label==='Over'){ m = tot - pt; text = m>0 ? `Hit · ${tot} points` : `Needs ${Math.ceil(-m + 1e-9) || 1} more point${Math.ceil(-m + 1e-9)===1?'':'s'}`;
+    return { k: m>0 ? 'won' : 'live', good: m>0, text, close: m>0 ? 99 : -m, w: Math.min(100, tot/pt*100), score, clock, amber: m<=0 }; }
+  else { m = pt - tot; text = m>0 ? `${ptxt(m)} under the line` : 'Over the line'; if (m<=0) return { k:'lost', good:false, text, close:99, w:100, score, clock }; }
+  return { k:'live', good:m>0, text, close:Math.abs(m), w: Math.max(6, Math.min(100, 50 + m*5)), score, clock, tie:m===0 };
+}
+function renderSweat(){
+  const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null));
+  if (!open.length) return '<div class="empty"><b>Nothing to sweat</b>Your open bets show here with the live score once their games kick off.<br><button class="btn ghost" data-tab="games">Today’s games ›</button></div>';
+  const cls = s => s.k==='pre' ? 'pre' : s.k==='unk' || s.tie || s.amber ? 'warn' : s.good ? 'ok' : 'no';
+  const rows = open.map(x=>{
+    const legs = (x.legs || [x]).map(l=>({ l, s: legLive({ ...l, legStatus: x.legs ? l.status : null }) }));
+    const dead = legs.some(q=>q.s.k==='lost'), live = legs.filter(q=>q.s.k==='live' || q.s.k==='unk'), anyStarted = legs.some(q=>q.s.k!=='pre');
+    const risk = live.filter(q=>q.s.k==='live' && !q.s.good), pool = risk.length ? risk : live;
+    const key = live.length ? pool.reduce((a,b)=>a.s.close<=b.s.close?a:b) : legs.find(q=>q.s.k==='pre') || legs[0];
+    return { x, legs, dead, key, rank: dead ? 1e6 : live.length ? key.s.close : anyStarted ? 500 : 1000 + new Date(key.l.commence_time).getTime()/1e11 };
+  }).sort((a,b)=>a.rank-b.rank);
+  const inPlay = rows.filter(r=>r.rank<1000).length;
+  const sel = l => fullSel({ market_key:l.market_key, label:l.sel_label, player:l.sel_player, point:l.sel_point });
+  const pill = (s, t) => `<span class="xpill sw-${cls(s)}">${esc(t ?? s.text)}</span>`;
+  const bar = s => `<span class="swbar sw-${cls(s)}"><i style="width:${Math.round(s.w)}%"></i></span>`;
+  const ret = x => `<span class="r"><b class="xnum">${money(Number(x.stake)*Number(x.odds)).replace('.00','')}</b><small>to return</small></span>`;
+  return `<div class="swhead"><b>${inPlay ? `${inPlay} bet${inPlay===1?'':'s'} in play` : `${rows.length} open bet${rows.length===1?'':'s'}`}</b><small>closest calls first</small></div>` + rows.map(({ x, legs, dead, key })=>{
+    if (!x.legs){ const s = legs[0].s, t = betTitle(x);
+      return `<div class="card swc"><div class="top"><span class="t"><b>${esc(t.sel)}</b><small>${esc(t.market)} · ${esc(vs(x))}</small></span>${ret(x)}</div>
+        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}</div>`; }
+    const ok = legs.filter(q=>q.s.k==='won' || (q.s.k==='live' && q.s.good)).length, lost = legs.filter(q=>q.s.k==='lost').length, started1 = legs.some(q=>q.s.k!=='pre');
+    const head = dead ? [`${lost} pick${lost===1?'':'s'} already lost`, 'Out'] : !started1 ? ['No picks started yet', 'Not started'] : [`${ok} of ${legs.length} picks on track`, key.s.text];
+    return `<div class="card swc ${dead?'dead':''}"><div class="top"><span class="t"><b>${legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i></b><small>${money(x.stake).replace('.00','')} stake</small></span>${ret(x)}</div>
+      <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
+      ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
+      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}</div>`;
+  }).join('') + '<p class="disclaimer">Live scores from ESPN, refreshed every minute. Status is shown for the winner, spread and total; other bets show the score only. Nothing settles until the game is final.</p>';
+}
+
+// ----- 6. closing line -----
+async function xLoadClose(){ const r = await sb.rpc('get_closing_lines', { p_player: pid }); if (!r.error) X.close = Object.fromEntries((r.data || []).map(c=>[c.id, c])); }
+function clv(x){
+  const c = X.close?.[x.id]; if (!c || x.legs || !FULL.has(x.market_key)) return null;
+  const hasPt = x.market_key!=='h2h', sp = Number(x.sel_point), cp = Number(c.point);
+  const d = !hasPt ? 0 : x.market_key==='spreads' ? sp - cp : x.sel_label==='Over' ? cp - sp : sp - cp;
+  const dp = Number(x.odds) - Number(c.price), sig = n => (n>0?'+':n<0?'−':'')+Math.abs(n);
+  const show = (pt, pr) => !hasPt ? fmtOdds(pr) : x.market_key==='totals' ? `${x.sel_label[0]} ${pt}` + (d===0 ? ' '+fmtOdds(pr) : '') : sig(pt) + (d===0 ? ' '+fmtOdds(pr) : '');
+  const r = d!==0 ? (d>0 ? 1 : -1) : Math.abs(dp) < 0.005 ? 0 : dp>0 ? 1 : -1;
+  return { r, you: show(sp, x.odds), close: show(cp, c.price), text: r===0 ? 'Same as close' : d!==0 ? (r>0 ? `Beat close by ${ptxt(d)}` : `${ptxt(d)} worse`) : r>0 ? 'Beat the close' : 'Worse than close' };
+}
+function xCloseLine(x){ const c = clv(x); return c ? `<div class="clv"><small>You got <b>${esc(c.you)}</b> · closed <b>${esc(c.close)}</b></small><span class="xpill ${c.r>0?'sw-ok':c.r<0?'sw-no':''}">${esc(c.text)}</span></div>` : ''; }
+function xCloseInsights(){
+  const rows = S.bets.map(x=>({ x, c: clv(x) })).filter(q=>q.c); if (!rows.length) return '';
+  const beat = rows.filter(q=>q.c.r>0).length, by = [['spreads','Spreads'],['totals','Totals'],['h2h','Moneyline']].map(([k,n])=>{ const a = rows.filter(q=>q.x.market_key===k); return { n, t:a.length, b:a.filter(q=>q.c.r>0).length }; }).filter(a=>a.t);
+  return `<div class="card ins"><div class="muted small" style="font-weight:700;letter-spacing:.5px">BEAT THE CLOSING LINE</div>
+    <div class="clvbig"><b class="xnum ${beat*2>=rows.length?'pos':''}">${Math.round(beat/rows.length*100)}%</b><small>${beat} of ${rows.length} bet${rows.length===1?'':'s'}</small></div>
+    <p class="muted small" style="margin:6px 0 4px">The closing line is the last price before kickoff. Getting a better price than that, bet after bet, is a better sign of skill than wins and losses.</p>
+    ${by.map(a=>`<div class="clvrow"><div><b>${a.n}</b><small>${a.b} of ${a.t}</small></div><span class="popbar"><i style="width:${Math.round(a.b/a.t*100)}%"></i></span></div>`).join('')}
+    ${rows.length<10 ? '<p class="muted small" style="margin:8px 0 0">Based on few bets so far. Covers single bets on the winner, spread or total placed since line tracking began.</p>' : ''}</div>`;
+}
+
+// ----- 8. calculator -----
+const toDec = s => { s = String(s).trim().replace('−','-'); const v = Number(s); if (!s || !Number.isFinite(v)) return null;
+  if (/^[+-]/.test(s) || Math.abs(v)>=100) return Math.abs(v)<100 ? null : v>0 ? 1+v/100 : 1+100/-v; return v>1 ? v : null; };
+const toFrac = d => { const x = d-1; let best = [1,1], err = 9; for (let q=1;q<=100;q++){ const p = Math.round(x*q), e = Math.abs(x-p/q); if (p>0 && e<err-1e-9){ best=[p,q]; err=e; if (e<1e-6) break; } } return best.join('/'); };
+const beRate = d => (100/d).toFixed(1)+'%';
+function calcOut(){
+  const d = toDec($('#cOdds')?.value ?? ''), st = Number($('#cStake')?.value) || 0, o = $('#cOut'); if (!o) return;
+  o.innerHTML = !d ? '<p class="muted small" style="margin:10px 0 0">Type odds like −110, +150 or 2.50.</p>' : `<div class="tiles two" style="margin-top:12px"><div class="tile"><small>To win</small><b style="color:var(--accent-ink)">${money(st*(d-1))}</b></div><div class="tile"><small>Total return</small><b>${money(st*d)}</b></div></div>
+    <div class="berow"><span>Break-even win rate</span><b class="xnum">${beRate(d)}</b></div><span class="popbar amber"><i style="width:${Math.min(100,100/d).toFixed(1)}%"></i></span>
+    <p class="muted small" style="margin:6px 0 0">You need to win more than ${beRate(d)} of bets at ${american(d)} just to stay level.</p>`;
+}
+function convFrom(id){
+  const v = $('#'+id).value.trim().replace('−','-'); let d = null;
+  if (id==='cvA'){ const n = Number(v); d = Number.isFinite(n) && Math.abs(n)>=100 ? (n>0 ? 1+n/100 : 1+100/-n) : null; }
+  else if (id==='cvD'){ const n = Number(v); d = n>1 ? n : null; }
+  else if (id==='cvF'){ const m = v.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); d = m && Number(m[2])>0 && Number(m[1])>0 ? 1+Number(m[1])/Number(m[2]) : null; }
+  else { const n = Number(v.replace('%','')); d = n>0 && n<100 ? 100/n : null; }
+  if (!d) return $('#cvSay').innerHTML = '';
+  const set = (k, val) => { if (k!==id) $('#'+k).value = val; };
+  set('cvA', american(d).replace('−','-')); set('cvD', d.toFixed(2)); set('cvF', toFrac(d)); set('cvP', (100/d).toFixed(1));
+  $('#cvSay').innerHTML = `<b>What ${american(d)} means</b><small>A $100 bet wins ${money(100*(d-1)).replace('.00','')}. The sportsbook is pricing this as about a ${(100/d).toFixed(0)}% chance, so it has to hit more often than that to be worth it.</small>`;
+}
+function renderCalc(){
+  const f = (id, label, val, attrs='') => `<label class="cf">${label}<input class="xin" id="${id}" value="${val}" autocomplete="off" ${attrs}></label>`;
+  setTimeout(()=>{ calcOut(); if ($('#cvA')) convFrom('cvA'); }, 0);
+  return `<button class="back" data-ppage="">‹ Profile</button>
+    <div class="card"><div class="lmh"><span>Payout calculator</span></div><div class="cfrow">${f('cStake','Stake ($)','25','type="number" inputmode="decimal" min="0"')}${f('cOdds','Odds','-110','inputmode="text"')}</div>
+      <div id="cOut"></div><div class="muted small" style="margin:12px 0 6px">Try another price</div><div class="tagrow">${['-110','+100','+150','+250','+500'].map(p=>`<button class="tagc" data-cprice="${p}">${p.replace('-','−')}</button>`).join('')}</div></div>
+    <div class="card"><div class="lmh"><span>Odds converter</span><span class="muted small">type in any box</span></div>
+      <div class="cfrow">${f('cvA','American','+150','inputmode="text"')}${f('cvD','Decimal','','inputmode="decimal"')}</div><div class="cfrow">${f('cvF','Fraction','','inputmode="text"')}${f('cvP','Chance it implies (%)','','inputmode="decimal"')}</div>
+      <div class="say" id="cvSay" style="border:0;padding-bottom:0"></div></div>
+    <p class="disclaimer">Plain arithmetic on the price you type. Nothing here is a prediction.</p>`;
+}
+function xSlipBE(){
+  const el = $('#slipBE'); if (!el) return; const n = S.slip.length, singles = n>1 && S.slipMode==='singles';
+  if (!n || singles || S.slip.some(o=>o.gone)){ el.innerHTML = ''; return; }
+  const d = n>1 ? parlayPrice() : Number(S.slip[0].price);
+  el.innerHTML = `<div class="berow"><span>Needs to win</span><b class="xnum">${beRate(d)}</b></div><span class="popbar amber"><i style="width:${Math.min(100,100/d).toFixed(1)}%"></i></span><small>of the time to break even at this price</small>`;
+}
+
+// ----- 16. reactions and league chat -----
+const RX = ['🔥','👀','🤞','👏','😬','💀'];
+function rxRow(x, i){
+  const r = x.reactions || [];
+  return `<div class="rxrow">${r.map(a=>`<button class="rx ${a.mine?'on':''}" data-rx="${i}|${a.e}" aria-pressed="${!!a.mine}" aria-label="${a.e} ${a.n}">${a.e} ${a.n}</button>`).join('')}
+    ${X.rxOpen===i ? RX.filter(e=>!r.some(a=>a.e===e)).map(e=>`<button class="rx pick" data-rx="${i}|${e}" aria-label="React ${e}">${e}</button>`).join('') : `<button class="rx add" data-rxopen="${i}" aria-label="Add a reaction">+</button>`}</div>`;
+}
+async function xReact(i, e){
+  const x = X.feed?.[i]; if (!x) return;
+  const r = await rpc('toggle_reaction', { p_player: pid, p_kind: x.kind, p_id: x.id, p_emoji: e }); if (r){ x.reactions = r; X.rxOpen = null; sfx('add', 1); render(); }
+}
+async function xLoadMyRx(){ if (!S.login) return; const r = await sb.rpc('get_my_reactions', { p_player: pid }); if (!r.error) X.myRx = Object.fromEntries((r.data || []).map(a=>[(a.kind==='parlay'?'p':'')+a.id, a.r])); }
+const xMyRx = x => { const r = X.myRx?.[x.id]; return r?.length ? `<div class="bnote rxmine">${r.map(a=>`<span class="xpill">${a.e} ${a.n}</span>`).join('')}<small>from friends</small></div>` : ''; };
+async function xLoadChat(){ const id = X.league?.id; if (!id) return false; const r = await sb.rpc('get_league_chat', { p_player: pid, p_league: id }); if (r.error || X.league?.id!==id) return false;
+  const j = JSON.stringify(r.data); if (j===X.chatJ) return false; X.chatJ = j; X.chat = r.data || []; return true; }
+function renderChat(){
+  const c = X.chat; if (!c) return wait;
+  const day = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}), tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+  let last = '';
+  setTimeout(()=>{ const b = $('#chatList'); if (b) b.scrollTop = b.scrollHeight; }, 0);
+  return `<div class="chat" id="chatList">${c.length ? c.map(m=>{ const d = day(m.at), sep = d!==last ? `<div class="cday">${esc(d)}</div>` : ''; last = d;
+      return sep + `<div class="msg ${m.me?'me':''}">${m.me ? '' : fav(m.name)}<div class="bub">${m.me ? '' : `<small class="who2">${esc(m.name)}</small>`}<span>${esc(m.body)}</span><small class="tm">${tm(m.at)}${m.can_delete ? ` · <button class="del" data-msgdel="${m.id}">Delete</button>` : ''}</small></div></div>`; }).join('')
+      : '<div class="empty" style="margin:0"><b>No messages yet</b>Say something to your league.</div>'}</div>
+    <div class="xadd chatin"><input class="xin" id="chatIn" maxlength="280" placeholder="Message ${esc(X.league.name)}" aria-label="Message" autocomplete="off"><button class="mini on" id="chatSend">Send</button></div>
+    <p class="disclaimer">Everyone in this league can read this. You can delete your own messages; the league’s creator can delete any.</p>`;
+}
+async function chatPoll(){
+  if (document.hidden || S.tab!=='profile' || S.ppage!=='league' || X.lgTab!=='chat') return;
+  if (await xLoadChat()){ const el = $('#chatIn'), v = el?.value, f = document.activeElement===el; render(); const n = $('#chatIn'); if (n && v!=null){ n.value = v; if (f) n.focus(); } }
+}
+async function xClick2(t){
+  const d = t.dataset;
+  if (d.bview==='sweat'){ S.bview='sweat'; render(); await loadScores(); if (S.bview==='sweat') render(); }
+  else if (d.rxopen!=null){ X.rxOpen = Number(d.rxopen); render(); }
+  else if (d.rx){ const k = d.rx.indexOf('|'); await xReact(Number(d.rx.slice(0,k)), d.rx.slice(k+1)); }
+  else if (d.lgtab){ X.lgTab = d.lgtab; render(); if (d.lgtab==='chat'){ X.chat = null; X.chatJ = null; render(); await xLoadChat(); render(); } }
+  else if (t.id==='chatSend'){ const el = $('#chatIn'), v = el.value.trim(); if (!v) return true; t.disabled = true;
+    if (await rpc('send_league_message', { p_player: pid, p_league: X.league.id, p_body: v }) !== undefined){ await xLoadChat(); render(); $('#chatIn')?.focus(); } else t.disabled = false; }
+  else if (d.msgdel){ if (confirm('Delete this message for everyone?') && await rpc('delete_league_message', { p_player: pid, p_id: Number(d.msgdel) }) !== undefined){ await xLoadChat(); render(); } }
+  else if (d.cprice){ $('#cOdds').value = d.cprice; calcOut(); }
+  else return false;
+  return true;
+}
+document.addEventListener('input', e=>{ const id = e.target.id; if (id==='cStake' || id==='cOdds') calcOut(); else if (/^cv[ADFP]$/.test(id)) convFrom(id); else if (id==='stake') xSlipBE(); });
+document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.id==='chatIn'){ e.preventDefault(); $('#chatSend')?.click(); } });
+
 async function xGo(k){
   closeDlg(); $('#slip').classList.remove('open');
   if (k==='insights'){ S.tab='bets'; S.bview='insights'; }
@@ -2197,6 +2376,7 @@ async function xGo(k){
 }
 async function xClick(t){
   const d = t.dataset;
+  if (await xClick2(t)) return true;
   if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
   else if (d.gview==='leaders' || d.gview==='popular'){ S.gview=d.gview; render(); await (d.gview==='leaders' ? xLoadLb() : xLoadPop()); render(); }
   else if (d.bview==='feed'){ S.bview='feed'; render(); await xLoadFeed(); render(); }
@@ -2242,7 +2422,9 @@ async function xClick(t){
 async function xBoot(){
   X.t0 = new Date(); X.bal0 = Number(S.player?.balance ?? 0);
   setInterval(sessionTick, 60000); setInterval(maybeCoach, 1500);
-  await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues()]);
+  setInterval(chatPoll, 15000); setInterval(()=>{ if (!document.hidden && S.tab==='bets') xLoadClose(); }, 300000);
+  await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues(), xLoadClose(), xLoadMyRx()]);
+  if (S.tab==='bets') render();
   if (S.tab==='profile' || onBreak()) render();
   maybeWeekly();
   if (store.get('betsim_recnote')){ store.set('betsim_recnote',''); setTimeout(()=>toast('PIN reset. That recovery code is used up — make a new one in Profile → Account.'), 800); }
