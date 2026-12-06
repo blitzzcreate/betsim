@@ -2146,12 +2146,15 @@ const needLogin = () => S.login ? '' : '<div class="empty"><b>Sign in first</b>F
 const LB_MIN = 5;
 async function xLoadLb(){ X.lb = await rpc('get_leaderboard', { p_player: pid, p_period: X.lbPeriod, p_league: null, p_friends: X.lbScope==='friends' }) ?? []; }
 function lbRank(rows, metric, scoped, prev){
-  const g = r => prev ? { n:r.prev_n, staked:Number(r.prev_staked), profit:Number(r.prev_profit), w:0 } : { n:r.n, staked:Number(r.staked), profit:Number(r.profit), w:r.w };
-  const val = r => { const x=g(r); return metric==='profit' ? x.profit : metric==='roi' ? (x.staked ? x.profit/x.staked*100 : 0) : (x.n ? x.w/x.n*100 : 0); };
+  // profit is ranked as a percentage of each player's starting bankroll, since players start with different amounts
+  const g = r => prev ? { n:r.prev_n, staked:Number(r.prev_staked), profit:Number(r.prev_profit), w:0 } : { n:r.n, staked:Number(r.staked), profit:Number(r.profit), w:r.w }, st = r => Number(r.start) || 100;
+  const val = r => { const x=g(r); return metric==='profit' ? x.profit/st(r)*100 : metric==='roi' ? (x.staked ? x.profit/x.staked*100 : 0) : (x.n ? x.w/x.n*100 : 0); };
   const ok = r => metric==='profit' ? (scoped || g(r).n>=1) : g(r).n>=LB_MIN;
-  return rows.filter(ok).map(r=>({ ...r, v:val(r) })).sort((a,b)=>b.v-a.v || a.name.localeCompare(b.name));
+  return rows.filter(ok).map(r=>({ ...r, v:Math.round(val(r)*10)/10 })).sort((a,b)=>b.v-a.v || a.name.localeCompare(b.name));
 }
-const lbVal = (v, metric) => metric==='profit' ? sm(v) : metric==='roi' ? (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%' : Math.round(v)+'%';
+const pct1 = v => (v>0.05?'+':v<-0.05?'−':'')+Math.abs(v).toFixed(1)+'%';
+const lbVal = (v, metric) => metric==='win' ? Math.round(v)+'%' : pct1(v);
+const ptsGap = d => Math.abs(d).toFixed(1)+' pts';
 function lbList(rows, metric, scoped, from=0){
   const ranked = lbRank(rows, metric, scoped), was = metric==='win' ? [] : lbRank(rows, metric, scoped, true).map(r=>r.name);
   return ranked.slice(from).map((r,i)=>{ const k=i+from, p=was.indexOf(r.name), d = p<0 || !r.prev_n ? 0 : p-k;
@@ -2159,21 +2162,21 @@ function lbList(rows, metric, scoped, from=0){
       ${d ? `<i class="mvd ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</i>` : ''}${pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric))}</div>`; }).join('');
 }
 function renderLeadersAll(){
-  const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp') + xseg([['profit','Profit'],['roi','Return %'],['win','Win rate']], X.lbMetric, 'lbm')
+  const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp') + xseg([['profit','Bankroll %'],['roi','Per $ bet'],['win','Win rate']], X.lbMetric, 'lbm')
     + xseg([['all','Everyone'],['friends','Friends']], X.lbScope, 'lbs');
   if (!X.lb) return segs + wait;
   const m = X.lbMetric, scoped = X.lbScope!=='all', ranked = lbRank(X.lb, m, scoped), me = X.lb.find(r=>r.me), at = ranked.findIndex(r=>r.me);
-  const head = { profit:['Profit', X.lbPeriod==='week'?'resets Tuesday':''], roi:['Return on money staked', LB_MIN+'+ settled bets to rank'], win:['Win rate', LB_MIN+'+ settled bets to rank'] }[m];
+  const head = { profit:['Return on starting bankroll', X.lbPeriod==='week'?'resets Tuesday':''], roi:['Return per dollar bet', LB_MIN+'+ settled bets to rank'], win:['Win rate', LB_MIN+'+ settled bets to rank'] }[m];
   let youCard;
   if (at>=0){ const up = ranked[at-1]; youCard = `<div class="card you"><div class="lrow" style="border:0">${fav(me.name,true)}<span class="t"><b>You are ${ord(at+1)}</b><small>${
-      !up ? 'Top of the board' : m==='profit' ? `${money(up.v-ranked[at].v).replace('.00','')} behind ${esc(up.name)}` : `Next: ${esc(up.name)} at ${lbVal(up.v,m)}`}</small></span>${pm(m==='win'?0:ranked[at].v, lbVal(ranked[at].v, m))}</div></div>`; }
+      !up ? 'Top of the board' : m==='profit' ? `${ptsGap(up.v-ranked[at].v)} behind ${esc(up.name)}` : `Next: ${esc(up.name)} at ${lbVal(up.v,m)}`}</small></span>${pm(m==='win'?0:ranked[at].v, lbVal(ranked[at].v, m))}</div></div>`; }
   else youCard = `<div class="card you"><div class="lrow" style="border:0">${fav(me?.name || S.login || '?', true)}<span class="t"><b>Not ranked yet</b><small>${
       !S.login ? 'Sign in to appear here' : m==='profit' ? 'Your first settled bet puts you on the board' : `${Math.max(1, LB_MIN-(me?.n||0))} more settled bet${LB_MIN-(me?.n||0)===1?'':'s'} to rank`}</small></span></div></div>`;
   if (!ranked.length) return segs + `<div class="empty"><b>Nobody on the board yet</b>${scoped ? 'Your friends have no settled bets in this period.' : 'Rankings appear once bets are graded.'}</div>` + youCard;
   const pod = ranked.length>=3 ? `<div class="pod">${[1,0,2].map(i=>{ const r=ranked[i]; return `<div class="p${i+1}">${fav(r.name, r.me)}<small>${esc(r.name)}</small>${pm(m==='win'?0:r.v, lbVal(r.v,m))}<div class="blk cond">${i+1}</div></div>`; }).join('')}</div>` : '';
   const rest = lbList(X.lb, m, scoped, pod ? 3 : 0);
   return segs + pod + (rest ? `<div class="card"><div class="lmh"><span>${head[0]}</span><span class="muted small">${head[1]}</span></div>${rest}</div>` : '') + youCard
-    + '<p class="disclaimer">Counts settled bets only. Play money.</p>';
+    + '<p class="disclaimer">Counts settled bets only. Bankroll % is profit as a share of each player’s starting bankroll, so players who start with different amounts compare fairly. Play money.</p>';
 }
 
 function renderLeaders(){
@@ -2184,7 +2187,7 @@ function renderLeaders(){
   const moved = (r, k) => { const p = was.indexOf(r.name); return p<0 || !r.prev_n ? 0 : p-k; };
   const row = (r, k) => `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
   const all = `<button class="dmore" data-lball="1">All ${ranked.length} player${ranked.length===1?'':'s'} ›</button>`;
-  const foot = `<p class="disclaimer">Ranked by profit on settled bets${X.lbPeriod==='week'?' this week (resets Tuesday)':X.lbPeriod==='season'?' this season':''}. Play money.</p>`;
+  const foot = `<p class="disclaimer">Ranked by return on starting bankroll from settled bets${X.lbPeriod==='week'?' this week (resets Tuesday)':X.lbPeriod==='season'?' this season':''}. Play money.</p>`;
   const unranked = `<div class="card you"><div class="lrow" style="border:0">${fav(me?.name || S.login || '?', true)}<span class="t"><b>Not ranked yet</b><small>${!S.login ? 'Sign in to appear here' : 'Your first settled bet puts you on the board'}</small></span></div></div>`;
   if (!ranked.length) return view + per + '<div class="empty"><b>Nobody on the board yet</b>Rankings appear once bets are graded.</div>' + unranked;
   if ((X.lbView || 'top')==='top'){
@@ -2192,7 +2195,7 @@ function renderLeaders(){
     return view + per + `<div class="card">${top}${at>=5 ? `<div class="ldots" aria-hidden="true">· · ·</div>${row(ranked[at], at).replace('class="lrow me"','class="lrow me" style="border-top:0"')}` : ''}</div>` + (at<0 ? unranked : '') + all + foot;
   }
   if (at<0) return view + per + unranked + all + foot;
-  const d = moved(ranked[at], at), up = ranked[at-1], dn = ranked[at+1], gap = (a,b) => money(Math.abs(a.v-b.v)).replace('.00','');
+  const d = moved(ranked[at], at), up = ranked[at-1], dn = ranked[at+1], gap = (a,b) => ptsGap(a.v-b.v);
   const head = `<div class="card"><div class="nearh"><b>${ord(at+1)}</b>${d ? `<span class="${d>0?'pos':'neg'}">${d>0?'up':'down'} ${Math.abs(d)} place${Math.abs(d)===1?'':'s'} since yesterday</span>` : '<span class="muted">same place as yesterday</span>'}</div>
     <small class="muted">${[up ? `${gap(up,ranked[at])} behind ${ord(at)}` : 'Top of the board', dn ? `${gap(ranked[at],dn)} ahead of ${ord(at+2)}` : ''].filter(Boolean).join(' · ')}</small></div>`;
   const from = Math.max(0, Math.min(at-2, ranked.length-5)), near = ranked.slice(from, from+5).map((r,i)=>row(r, from+i)).join('');
@@ -2269,9 +2272,10 @@ async function discCheck(){
 
 // ----- 2. friends, 4. duels -----
 async function xLoadFriends(){ if (!S.login) return; [X.fr, X.duels] = await Promise.all([rpc('get_friends', { p_player: pid }), rpc('get_duels', { p_player: pid })]); }
+const duelPct = (v, d) => pct1(Number(v)/(Number(d.budget) || 100)*100);
 function duelLine(d){
   const st = d.status==='pending' ? (d.incoming ? 'Challenged you' : 'Waiting for them') : d.status==='done' ? (d.won==='me' ? 'You won' : d.won==='tie' ? 'Tie' : 'They won')
-    : d.kind==='pickem' ? `${d.me.score}–${d.them.score}` : `${sm(Number(d.me.score))} vs ${sm(Number(d.them.score))}`;
+    : d.kind==='pickem' ? `${d.me.score}–${d.them.score}` : `${duelPct(d.me.score, d)} vs ${duelPct(d.them.score, d)}`;
   return `<div class="lrow">${fav(d.them.name)}<span class="t"><b>${esc(KIND[d.kind])} vs ${esc(d.them.name)}</b><small>${esc(st)}</small></span>${
     d.status==='pending' && d.incoming ? `<button class="mini on" data-dacc="${d.id}">Accept</button><button class="mini" data-ddec="${d.id}" aria-label="Decline">✕</button>`
     : `<button class="mini" data-duel="${d.id}">Open</button>`}</div>`;
@@ -2286,11 +2290,11 @@ function renderFriends(){
       `<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>wants to be friends</small></span><button class="mini on" data-fracc="${esc(n)}">Accept</button><button class="mini" data-frdel="${esc(n)}" aria-label="Decline">✕</button></div>`).join('')}</div>` : ''}
     ${duels.length ? `<div class="card"><div class="lmh"><span>Duels</span><span class="muted small">${duels.filter(d=>d.status==='active').length} live</span></div>${duels.map(duelLine).join('')}</div>` : ''}
     <div class="card"><div class="lmh"><span>Friends</span><span class="muted small">${f.friends.length}</span></div>${f.friends.length ? f.friends.map(r=>
-      `<div class="lrow">${fav(r.name)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}</button><small>${r.open} open bet${r.open===1?'':'s'} · ${r.w}–${r.l} this week · ${sm(Number(r.profit))}</small></span>
+      `<div class="lrow">${fav(r.name)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}</button><small>${r.open} open bet${r.open===1?'':'s'} · ${r.w}–${r.l} this week · <span class="${r.ret>0?'pos':r.ret<0?'neg':''}">${pct1(Number(r.ret ?? 0))}</span></small></span>
         <button class="mini on" data-chal="${esc(r.name)}">Challenge</button><button class="mini" data-frrm="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">✕</button></div>`).join('')
       : '<p class="muted small" style="margin:6px 0 0">No friends yet. Add someone by their username.</p>'}
       ${f.outgoing.map(n=>`<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>Request sent</small></span></div>`).join('')}</div>
-    <p class="disclaimer">Friends can see your bets, record and profit. Your username is @${esc(S.login)}.</p>`;
+    <p class="disclaimer">Friends can see your bets, record and return. Your username is @${esc(S.login)}.</p>`;
 }
 function openChallenge(name){
   X.chal = { name, kind: X.chal?.kind || 'sunday' };
@@ -2310,21 +2314,21 @@ function xDuelLive(d){
   const rows = items.map(it=>({ ...it, s: legLive(it.l) })).filter(r=>r.s.k==='live' || r.s.k==='won' || r.s.k==='lost');
   if (!rows.length) return '';
   const delta = mine => rows.filter(r=>r.mine===mine).reduce((a, r)=>{ const good = r.s.k==='won' || (r.s.k==='live' && r.s.good), flat = r.s.k==='live' && r.s.tie; return a + (pk ? (good ? 1 : 0) : good ? r.stake*(r.odds-1) : flat ? 0 : -r.stake); }, 0);
-  const pm = Number(d.me.score) + delta(true), pt = Number(d.them.score) + delta(false), sc = v => pk ? String(v) : sm(v);
+  const pm = Number(d.me.score) + delta(true), pt = Number(d.them.score) + delta(false), sc = v => pk ? String(v) : duelPct(v, d);
   const list = mine => rows.filter(r=>r.mine===mine).map(r=>`<div class="swleg"><span class="d sw-${swCls(r.s)}"></span><span class="t"><b>${esc(pk ? `${nick(r.l.sel_label)} ${signed(Number(r.l.sel_point))}` : pickTxt(r.l))}</b><small>${esc(r.s.score || '')}${r.s.clock ? ' · '+esc(r.s.clock) : ''}</small></span><em class="sw-${swCls(r.s)}">${esc(r.s.text)}</em></div>`).join('');
   const block = (t, mine) => list(mine) ? `<div class="card"><div class="lmh"><span>${t}</span><span class="live small">● LIVE</span></div>${list(mine)}</div>` : '';
   return `<div class="card duel"><div class="lmh"><span class="muted small">IF LIVE GAMES ENDED NOW</span><span class="live small">● LIVE</span></div>
-    <div class="vs"><div><small>${esc(d.me.name)}</small><b class="cond ${!pk&&pm<0?'neg':'pos'}">${sc(pm)}</b></div><span class="cond">VS</span><div><small>${esc(d.them.name)}</small><b class="cond ${!pk&&pt<0?'neg':'pos'}">${sc(pt)}</b></div></div>
-    <div class="muted small" style="text-align:center">${pk ? 'Correct picks if every live game ended now' : 'Profit if every live game ended now'}. Decided when the last game is final.</div></div>${block('Your live picks', true)}${block(`${esc(d.them.name)}’s live picks`, false)}`;
+    <div class="vs"><div><small>${esc(d.me.name)}</small><b class="cond ${pk||pm>0?'pos':pm<0?'neg':''}">${sc(pm)}</b></div><span class="cond">VS</span><div><small>${esc(d.them.name)}</small><b class="cond ${pk||pt>0?'pos':pt<0?'neg':''}">${sc(pt)}</b></div></div>
+    <div class="muted small" style="text-align:center">${pk ? 'Correct picks if every live game ended now' : 'Return on duel money if every live game ended now'}. Decided when the last game is final.</div></div>${block('Your live picks', true)}${block(`${esc(d.them.name)}’s live picks`, false)}`;
 }
 function renderDuel(){
   const back = '<button class="back" data-ppage="friends">‹ Friends</button>', d = X.duel;
   if (!d) return back + wait;
-  const pk = d.kind==='pickem', sc = x => pk ? String(x.score) : sm(Number(x.score));
+  const pk = d.kind==='pickem', sc = x => pk ? String(x.score) : duelPct(x.score, d);
   const state = d.status==='pending' ? 'Not accepted yet' : d.status==='done' ? (d.won==='me' ? 'You won' : d.won==='tie' ? 'Ended in a tie' : `${d.them.name} won`) : `${d.games_left} game${d.games_left===1?'':'s'} left`;
   let html = back + `<div class="card duel"><div class="lmh"><span class="muted small">${esc(KIND[d.kind]).toUpperCase()}</span><span class="small ${d.status==='active'?'livec':'muted'}">${esc(state)}</span></div>
-    <div class="vs"><div>${fav(d.me.name,true)}<small>${esc(d.me.name)}</small><b class="cond ${!pk&&d.me.score<0?'neg':'pos'}">${sc(d.me)}</b></div><span class="cond">VS</span>
-      <div>${fav(d.them.name)}<small>${esc(d.them.name)}</small><b class="cond ${!pk&&d.them.score<0?'neg':'pos'}">${sc(d.them)}</b></div></div>
+    <div class="vs"><div>${fav(d.me.name,true)}<small>${esc(d.me.name)}</small><b class="cond ${pk||d.me.score>0?'pos':d.me.score<0?'neg':''}">${sc(d.me)}</b></div><span class="cond">VS</span>
+      <div>${fav(d.them.name)}<small>${esc(d.them.name)}</small><b class="cond ${pk||d.them.score>0?'pos':d.them.score<0?'neg':''}">${sc(d.them)}</b></div></div>
     ${!pk && d.status==='active' ? `<div class="muted small" style="text-align:center">You have ${money(d.me.left)} of duel money left · they have ${money(d.them.left)}</div>` : ''}</div>`;
   if (d.status==='pending') return html + (d.incoming ? `<button class="btn" data-dacc="${d.id}">Accept challenge</button><button class="btn ghost" data-ddec="${d.id}" style="margin-top:8px">Decline</button>`
     : `<div class="empty">Waiting for ${esc(d.them.name)} to accept.</div><button class="btn ghost" data-ddec="${d.id}">Cancel challenge</button>`);
@@ -2349,7 +2353,7 @@ function renderDuel(){
     const line = (t, ou) => { const s=o('spreads',t), tt=o('totals',ou), h=o('h2h',t);
       return `<div class="drow">${badge(t)}<span class="cond">${esc(nick(t))}</span>${b(s, s?signed(Number(s.point)):'')}${b(tt, tt?ou[0]+' '+num(tt.point):'')}${b(h, 'Win')}</div>`; };
     return `<div class="card dgame"><div class="muted small">${esc(dayKey(g.commence_time))} · ${esc(timeStr(g.commence_time))}</div>${line(g.away,'Over')}${line(g.home,'Under')}</div>`; }).join('');
-  return html + '<p class="disclaimer">Duel bets use duel money, not your bankroll, and settle from the final score. Most profit wins.</p>';
+  return html + '<p class="disclaimer">Duel bets use duel money, not your bankroll, and settle from the final score. Both players get the same duel money; the higher return wins.</p>';
 }
 function openDuelBet(id){
   const o = X.duel?.games.flatMap(g=>g.outs.map(x=>({ ...x, g }))).find(x=>x.id===id); if (!o) return;
@@ -2372,7 +2376,7 @@ function renderLeagues(){
     + `<div class="card">${xseg([['join','Join'],['create','Create']], X.lgMode, 'lgmode')}
       ${X.lgMode==='join' ? `<div class="muted small" style="margin-top:12px">League code from a friend</div><input class="xin code" id="lgCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" autocomplete="off" aria-label="League code"><button class="btn" id="lgJoin">Join league</button>`
         : `<div class="muted small" style="margin-top:12px">League name</div><input class="xin" id="lgNameIn" maxlength="24" placeholder="Sunday Crew" aria-label="League name"><button class="btn" id="lgCreate">Create league</button>`}</div>
-    <p class="disclaimer">A league is a private leaderboard. Members see your username, record and profit — never your PIN.</p>`;
+    <p class="disclaimer">A league is a private leaderboard. Members see your username, record and return — never your PIN.</p>`;
 }
 function renderLeague(){
   const back = '<button class="back" data-ppage="leagues">‹ Leagues</button>', l = X.league;
@@ -2380,8 +2384,8 @@ function renderLeague(){
   const wk = t => new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   return back + `<div class="card"><div class="lrow" style="border:0"><span class="t"><b class="cond" style="font-size:24px;text-transform:uppercase">${esc(l.name)}</b><small>${l.members} member${l.members===1?'':'s'} · code ${esc(l.code)}</small></span><button class="mini on" id="lgInvite">Invite</button></div></div>
     ${xseg([['standings','Standings'],['chat','Chat']], X.lgTab, 'lgtab')}
-    ${X.lgTab==='chat' ? renderChat() : `<div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · profit</span></div>${lbList(l.rows, 'profit', true)}</div>
-    ${l.past.length ? `<div class="card"><div class="lmh"><span>Past weeks</span></div>${l.past.map(p=>`<div class="lrow"><span class="t"><b>Week of ${esc(wk(p.week_start))}</b><small>Won by ${p.me?'you':esc(p.winner)}</small></span>${pm(Number(p.profit))}</div>`).join('')}</div>` : ''}
+    ${X.lgTab==='chat' ? renderChat() : `<div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · return</span></div>${lbList(l.rows, 'profit', true)}</div>
+    ${l.past.length ? `<div class="card"><div class="lmh"><span>Past weeks</span></div>${l.past.map(p=>`<div class="lrow"><span class="t"><b>Week of ${esc(wk(p.week_start))}</b><small>Won by ${p.me?'you':esc(p.winner)}</small></span>${pm(Number(p.ret), pct1(Number(p.ret)))}</div>`).join('')}</div>` : ''}
     <button class="btn ghost" id="lgLeave" style="color:var(--danger)">Leave league</button>`}`;
 }
 
@@ -2945,10 +2949,10 @@ function yLines(series, base, label, H=150){
 function gRoster(){
   const L = S.bots; if (!L?.length) return '';
   const rows = L.map(b=>{ let v = Number(b.start); const vals = [v, ...b.pts.map(p=>v += Number(p[1]))], pr = v - Number(b.start), on = b.key===S.botKey;
-    return `<button class="brow ${on?'on':''}" data-bot="${esc(b.key)}" role="radio" aria-checked="${on}">${bav(b.key)}<span class="t"><b>${esc(botShort(b.name))}</b><small>${esc(b.rule)}</small></span>${ySpark(vals, 'sign', Number(b.start))}<span class="p ${pr>0?'sw-ok':pr<0?'sw-no':''}">${signedMoney(pr)}</span><i class="rad" aria-hidden="true"></i></button>`; }).join('');
+    return `<button class="brow ${on?'on':''}" data-bot="${esc(b.key)}" role="radio" aria-checked="${on}">${bav(b.key)}<span class="t"><b>${esc(botShort(b.name))}</b><small>${esc(b.rule)}</small></span>${ySpark(vals, 'sign', Number(b.start))}<span class="p ${pr>0?'sw-ok':pr<0?'sw-no':''}">${pct1(pr/(Number(b.start)||100)*100)}</span><i class="rad" aria-hidden="true"></i></button>`; }).join('');
   const off = `<button class="brow ${S.botKey==='off'?'on':''}" data-bot="off" role="radio" aria-checked="${S.botKey==='off'}"><span class="t"><b>No bot</b><small>Hide the bot line</small></span><i class="rad" aria-hidden="true"></i></button>`;
   const since = new Date(Math.min(...L.map(b=>new Date(b.since)))).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">COMPARE WITH</span><small class="muted">profit since ${since}</small></div>
+  return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">COMPARE WITH</span><small class="muted">return since ${since}</small></div>
     <div role="radiogroup" aria-label="Bot to compare with">${rows}${off}<p class="bn">Each bot is a real account that started with ${f$(Number(L[0].start))} and follows one fixed rule at $2 a game. Pick one to draw on your graph.</p></div></div>`;
 }
 
