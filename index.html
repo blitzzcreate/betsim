@@ -123,6 +123,17 @@
   .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;margin-top:8px}
   .seg button{flex:1;background:none;border:0;color:var(--muted);font-weight:600;padding:8px;border-radius:9px}
   .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+  .dlg.open{display:flex}
+  .dlg .box{background:var(--card);color:var(--text);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+  .dlg h2{margin:0 0 6px;font-size:32px;line-height:1}
+  .dlg p{margin:0 0 14px;color:var(--muted);font-size:14px}
+  .dlg .warn{color:var(--danger);font-weight:600}
+  .amt{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:0 14px;margin-bottom:10px}
+  .amt span{font-size:26px;font-weight:700;color:var(--muted)}
+  .amt input{flex:1;background:none;border:0;color:var(--text);font:inherit;font-size:28px;font-weight:700;padding:12px 6px;outline:none}
+  .reset{display:block;margin:22px auto 0;background:none;border:1px solid var(--line);color:var(--danger);font-weight:700;border-radius:12px;padding:12px 18px}
+  .startedw{text-align:center;color:var(--muted);font-size:12px;margin:-2px 0 4px}
   button:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 </style>
 </head>
@@ -154,6 +165,17 @@
   <button class="btn" id="placeBtn">Place bet</button>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div class="dlg" id="startDlg" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+  <div class="box">
+    <h2 class="cond" id="startTitle">WELCOME TO BETSIM</h2>
+    <p id="startText"></p>
+    <label class="muted small" for="startAmt">Starting bankroll (play money)</label>
+    <div class="amt"><span>$</span><input id="startAmt" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="1000"></div>
+    <div class="quick"><button data-start-amt="500">$500</button><button data-start-amt="1000">$1,000</button><button data-start-amt="5000">$5,000</button><button data-start-amt="10000">$10,000</button></div>
+    <button class="btn" id="startGo">Start betting</button>
+    <button class="btn ghost" id="startCancel" style="margin-top:8px">Cancel</button>
+  </div>
+</div>
 
 <script src="supabase.js"></script>
 <script type="module">
@@ -499,8 +521,10 @@ function renderBets(){
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
     <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
     <div class="stat"><b style="color:${pl>=0?'var(--accent)':'var(--danger)'}">${money(pl)}</b><small>Settled P/L</small></div></div>`;
-  if (!b.length) return stats + '<div class="empty">No bets yet. Pick a line on the Games tab.</div>';
-  return stats + b.map(x=>{
+  const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 1000)}</div>`;
+  const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
+  if (!b.length) return stats + startLine + '<div class="empty">No bets yet. Pick a line on the Games tab.</div>' + reset;
+  return stats + startLine + b.map(x=>{
     const t = betTitle(x);
     const score = x.result ? `${esc(x.away)} ${x.away_score} @ ${esc(x.home)} ${x.home_score}` : `${esc(x.away)} @ ${esc(x.home)}`;
     const when = x.commence_time && !x.result ? ` · ${new Date(x.commence_time)>new Date()?esc(dayKey(x.commence_time))+' '+timeStr(x.commence_time):'In progress'}` : '';
@@ -513,7 +537,7 @@ function renderBets(){
       <div class="row small"><span>Stake ${money(x.stake)}</span><span>${right}</span></div>
       ${note?`<div class="muted small" style="margin-top:6px">${note}</div>`:''}
     </div>`;
-  }).join('');
+  }).join('') + reset;
 }
 
 function renderProfile(){
@@ -534,7 +558,7 @@ function renderProfile(){
   <div class="card">
     <div class="muted small">Balance</div>
     <div style="font-size:26px;font-weight:800;margin:4px 0 12px">${money(S.player?.balance ?? 0)}</div>
-    <button class="btn ghost" id="resetBal">Reset balance to $1,000</button>
+    <button class="btn ghost" id="resetAll">Start over (reset bets &amp; balance)</button>
   </div>
   <p class="disclaimer">Your account lives on this device. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
@@ -556,6 +580,17 @@ function openSlip(o){
   $('#slipTitle').textContent = `${fullSel(o)}  ${fmtOdds(o.price)}`;
   $('#slipSub').textContent = `${marketTitle(o.market_key)} · ${m.away} @ ${m.home}`;
   updateRet(); $('#slip').classList.add('open'); render();
+}
+function openStart(mode){
+  const welcome = mode==='welcome';
+  $('#startTitle').textContent = welcome ? 'WELCOME TO BETSIM' : 'START OVER';
+  $('#startText').innerHTML = welcome
+    ? 'Bet on real NFL odds with play money. How much do you want to start with?'
+    : '<span class="warn">This deletes all your bets, including open ones, and resets your stats.</span> Choose your new starting bankroll.';
+  $('#startGo').textContent = welcome ? 'Start betting' : 'Reset bets & stats';
+  $('#startCancel').style.display = welcome ? 'none' : 'block';
+  $('#startAmt').value = Math.round(S.player?.starting_balance ?? 1000);
+  $('#startDlg').classList.add('open'); $('#startDlg').dataset.mode = mode;
 }
 function closeSlip(){ S.sel=null; $('#slip').classList.remove('open'); render(); }
 function updateRet(){ const v=Number($('#stake').value)||0; $('#ret').textContent = S.sel? money(v*S.sel.o.price):'—'; }
@@ -592,7 +627,21 @@ document.addEventListener('click', async e=>{
     setPlayer(data); loadBets(); toast(`Bet placed: ${money(stake)} ✅`); closeSlip();
   }
   else if (t.id==='saveName'){ await loadPlayer($('#nameIn').value); toast('Name saved'); render(); }
-  else if (t.id==='resetBal'){ const { data, error } = await sb.rpc('reset_balance',{p_player:pid}); if (error) return toast(error.message); setPlayer(data); toast('Balance reset'); render(); }
+  else if (t.id==='resetAll') openStart('reset');
+  else if (t.dataset.startAmt){ $('#startAmt').value = t.dataset.startAmt; }
+  else if (t.id==='startCancel') $('#startDlg').classList.remove('open');
+  else if (t.id==='startGo'){
+    const amt = Number($('#startAmt').value);
+    if (!(amt>=1 && amt<=1000000)) return toast('Pick an amount from $1 to $1,000,000');
+    if (S.sel) closeSlip();
+    t.disabled = true;
+    const { data, error } = await sb.rpc('start_over', { p_player: pid, p_amount: amt });
+    t.disabled = false;
+    if (error) return toast(error.message);
+    const welcome = $('#startDlg').dataset.mode==='welcome';
+    $('#startDlg').classList.remove('open'); setPlayer(data); await loadBets(); render();
+    toast(welcome ? `You're starting with ${money(data.balance)} — good luck!` : `Fresh start: ${money(data.balance)}`);
+  }
 });
 document.addEventListener('input', e=>{
   if (e.target.id==='stake') updateRet();
@@ -611,6 +660,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>{ if
 await loadPlayer();
 await Promise.all([loadGames(), loadBets()]);
 await route();
+if (S.player && S.player.onboarded === false) openStart('welcome');
 </script>
 </body>
 </html>
