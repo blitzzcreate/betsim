@@ -199,6 +199,25 @@
   .gbot i,.gleg i.ln{width:16px;height:0;border-radius:0;background:none;opacity:1;border-top:3px solid var(--accent-ink);flex:none}.gbot i,.gleg i.ln.bot{border-top:3px dashed var(--up)}
   .bvr{padding:8px 0;border-top:1px solid var(--line);font-size:14px}.bvr small{color:var(--muted);font-size:12px}.bvr>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;margin-top:2px}.bvr .bb{color:var(--muted)}
   .gcard p.bn{margin:0;padding:8px 0 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.4}
+  .bav{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--hl);color:var(--up);border:1px solid var(--up);font-family:var(--num);font-weight:700;flex:none}
+  .brow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left}
+  .brow .t{flex:1;min-width:0;display:flex;flex-direction:column}.brow .t small{font-size:12px;color:var(--muted)}.brow .p{width:58px;text-align:right;font-weight:700;white-space:nowrap}
+  .brow .rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;flex:none}.brow.on .rad{border-color:var(--accent-ink);background:radial-gradient(circle,var(--accent-ink) 0 5px,transparent 6px)}
+  .ybig{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 6px}.ybig b{font-size:36px;line-height:1}.ybig span{font-size:13px;font-weight:600;color:var(--muted)}
+  .szr{display:grid;grid-template-columns:96px 1fr 62px;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.szr>span{display:flex;flex-direction:column;min-width:0}.szr small{font-size:12px;color:var(--muted)}.szr>b{text-align:right;white-space:nowrap}.szr .popbar{margin:0 0 3px}
+  .coachbox{border:1px solid var(--warn);border-radius:14px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:4px}.coachbox small{font-size:12px;color:var(--muted);line-height:1.4}
+  .cmeter{position:relative;height:8px;border-radius:4px;background:var(--card2);margin:8px 0 2px}.cmeter i{display:block;height:8px;border-radius:4px;background:var(--accent-ink);opacity:.5}.cmeter u{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--warn)}
+  .cchips{display:flex;flex-wrap:wrap;gap:6px}.cchips button{border:0;border-radius:999px;min-height:36px;padding:8px 14px;font-size:13px;font-weight:700;background:var(--card2);color:var(--text);white-space:nowrap}.cchips button.on{background:var(--accent);color:var(--onaccent)}.cchips button:disabled{opacity:.5}
+  .recapb{display:flex;align-items:stretch;gap:4px;background:var(--card);border:1px solid var(--accent-ink);border-radius:16px;margin:0 0 10px}.recapb .go{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 12px}.recapb small{font-size:12px;color:var(--muted)}.recapb .x2{background:none;border:0;color:var(--muted);min-width:44px;font-size:15px}
+  .story{display:flex;flex-direction:column;gap:10px;min-height:430px}.story .segs{display:flex;gap:4px}.story .segs i{flex:1;height:3px;border-radius:2px;background:var(--line)}.story .segs i.on{background:var(--text)}
+  .story .hd{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.5px}.story .body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .story .k{font-family:var(--num);font-weight:800;font-size:22px;color:var(--muted)}.story .t{font-family:var(--num);font-weight:800;font-size:38px;line-height:1;text-transform:uppercase}.story .big{font-family:var(--num);font-weight:800;font-size:68px;line-height:1}.story p{margin:8px 0 0;color:var(--muted);line-height:1.45}.story p b{color:var(--text)}
+  .recimg{width:100%;max-width:300px;border-radius:16px;display:block;margin:0 auto 6px}
+  .plink{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+  .linkbar{display:flex;align-items:center;gap:8px;background:var(--card2);border-radius:12px;padding:6px 6px 6px 12px;margin:0 0 10px;font-size:13px;color:var(--muted)}.linkbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fav.big{width:48px;height:48px;font-size:20px}
+  .badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.badges div{background:var(--card2);border-radius:12px;padding:8px 4px;text-align:center}.badges i{width:28px;height:28px;border-radius:50%;margin:0 auto 4px;border:2px solid var(--accent-ink);color:var(--accent-ink);font-family:var(--num);font-style:normal;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}.badges small{font-size:11px;font-weight:600;line-height:1.2;display:block}
+  .h2h{display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.h2h small{text-align:center;font-size:12px;color:var(--muted)}.h2h b:last-child{text-align:right}
   .gcap{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--muted)}.gcard{margin-bottom:12px}.gcard .pjr:first-of-type{border-top:0}
   .lmeter{position:relative;height:46px;margin-top:12px}.lmeter .trk{position:absolute;left:0;right:0;top:16px;height:10px;border-radius:5px;background:var(--card2)}.lmeter .fill{position:absolute;top:16px;height:10px;border-radius:5px}
   .lmeter .mid{position:absolute;left:50%;top:10px;width:2px;height:22px;background:var(--muted)}.lmeter .pin{position:absolute;top:8px;width:4px;height:26px;border-radius:2px;background:var(--text);margin-left:-2px}
@@ -525,6 +544,7 @@
   <div class="quick"><button data-q="1">$1</button><button data-q="5">$5</button><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="max">Max</button></div>
   <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
   <div class="be" id="slipBE"></div>
+  <div id="slipCoach"></div>
   <div class="copied" id="slipCopied"></div>
   <div class="tagrow" id="slipTags"></div>
   <input class="notein" id="slipNoteIn" maxlength="200" placeholder="Add a note (optional)" aria-label="Note for this bet">
@@ -770,8 +790,7 @@ function renderFutures(){
     + '<p class="disclaimer">Futures settle after the Super Bowl: the champion’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
 }
 async function loadBets(){
-  const [b, p, bot] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_bot')]);
-  if (!bot.error && bot.data) S.bot = bot.data;
+  const [b, p] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), loadBots()]);
   if (b.error) return toast(b.error.message);
   const parlays = (p.data || []).map(x=>({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
   S.bets = [...b.data, ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
@@ -1040,7 +1059,7 @@ function renderBets(){
   const nOpen = b.filter(x=>x.status==='pending').length, f = S.bfilter || 'all';
   const shown = xTagFilter(f==='open' ? b.filter(x=>x.status==='pending') : f==='settled' ? b.filter(x=>x.status!=='pending') : b);
   const seg = `<div class="seg">${[['open',`Open (${nOpen})`],['settled',`Settled (${b.length-nOpen})`],['all',`All (${b.length})`]].map(([k,n])=>`<button data-bfilter="${k}" class="${f===k?'on':''}">${n}</button>`).join('')}</div>`;
-  const head = `<div class="bsum">${stats}${seg}</div>` + startLine;
+  const head = yRecapBanner() + `<div class="bsum">${stats}${seg}</div>` + startLine;
   if (!shown.length) return head + `<div class="empty">${f==='open'?`<b>No open bets</b>Everything you’ve placed has settled.${games}`:'<b>No settled bets yet</b>Bets settle on their own after each game.'}</div>` + reset;
   const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   return head + (f==='settled' ? '' : xProjected()) + xTagChips() + shown.map(x=>{
@@ -1093,7 +1112,7 @@ function renderGraphs(){
   const G = S.G = graphData();
   const pend = S.bets.filter(x=>x.status==='pending').reduce((a,x)=>a+Number(x.stake),0);
   const ranges = `<div class="ranges">${[['week','Week'],['month','Month'],['all','All time']].map(([k,n])=>`<button data-range="${k}" class="${S.range===k?'on':''}">${n}</button>`).join('')}</div>`;
-  if (G.pts.length < 2) return `<div class="empty">${S.bets.some(x=>x.status!=='pending') ? 'No bets settled in this period.' : 'Your graph appears once your first bet settles.'}</div>${ranges}${pend?`<p class="startedw">Open bets (${money(pend)}) count once they settle.</p>`:''}${gBotCard()}`;
+  if (G.pts.length < 2) return `<div class="empty">${S.bets.some(x=>x.status!=='pending') ? 'No bets settled in this period.' : 'Your graph appears once your first bet settles.'}</div>${ranges}${pend?`<p class="startedw">Open bets (${money(pend)}) count once they settle.</p>`:''}${gRoster()}${gBotCard()}${gCrowd()}`;
   const n = G.pts.length, i = S.scrub!=null && S.scrub<n ? S.scrub : n-1;
   const h = heroText(i);
   const W = Math.max(280, Math.min(720, $('#view').clientWidth || 390)), H = 260, T = 30, B = 240;
@@ -1127,8 +1146,8 @@ function renderGraphs(){
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
   return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div>${BT ? `<div class="gbot" id="gb">${gBotHero(i)}</div>` : ''}</div>
-    ${chart}${P || BT ? `<div class="gleg">${BT ? `<span><i class="ln"></i>You</span><span><i class="ln bot"></i>${esc(BT.name)}</span>` : ''}${P ? '<span><i></i>Likely range after your next 20 bets</span>' : ''}</div>` : ''}${ranges}${gBotCard()}${tiles}
-    ${gStreaks(G)}${gProjCard(P, G.pts[n-1].v)}${gLuck()}${gCloseTrend()}${gTypes(G)}
+    ${chart}${P || BT ? `<div class="gleg">${BT ? `<span><i class="ln"></i>You</span><span><i class="ln bot"></i>${esc(BT.name)}</span>` : ''}${P ? '<span><i></i>Likely range after your next 20 bets</span>' : ''}</div>` : ''}${ranges}${gRoster()}${gBotCard()}${tiles}
+    ${gStreaks(G)}${gProjCard(P, G.pts[n-1].v)}${gLuck()}${gCloseTrend()}${gTypes(G)}${gCrowd()}
     <div class="report"><h3 class="cond">SETTLED BETS</h3>${shown.join('')}
     ${rows.length>shown.length?`<button class="showall" style="padding:8px 10px" data-expand="report">Show all ${rows.length} ›</button>`:''}</div>
     ${pend?`<p class="startedw" style="margin-top:12px">Open bets (${money(pend)}) count once they settle.</p>`:''}`;
@@ -1272,7 +1291,7 @@ function gBotCard(){ // same games, different picks: your biggest single on a ga
     return `<div class="bvr"><small>${esc(vs(b))} · ${day(b)}</small><div><span><b>${esc(betTitle(m).sel)}</b> <b class="${a[1]}">${a[0]}</b></span><span class="bb">Bot: ${esc(betTitle({ ...b, outcome_id: 0 }).sel)} <b class="${c[1]}">${c[0]}</b></span></div></div>`; };
   const none = `<div class="bvr"><small>No games in common yet.${open ? ` The bot has ${open} open bet${open===1?'':'s'}; bet on the same games to compare picks.` : ''}</small></div>`;
   return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">SAME GAMES, DIFFERENT PICKS</span><b style="font-size:12px">Bot ${w}–${l} · ${gm0(bank)}</b></div>
-    <div>${both.length ? both.map(row).join('') : none}<p class="bn">${esc(B.name || 'Coin-Flip Bot')} is a real account that started with ${gm0(Number(B.start ?? 100))} on ${new Date(B.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. It bets $2 on a random side of the spread in every game, at the same odds you see.</p></div></div>`;
+    <div>${both.length ? both.map(row).join('') : none}<p class="bn">${esc(B.name || 'Coin-Flip Bot')} is a real account that started with ${gm0(Number(B.start ?? 100))} on ${new Date(B.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. Its rule: ${esc(String(B.rule || 'a random side of every spread').toLowerCase())}, $2 a game at the same odds you see.</p></div></div>`;
 }
 function setScrub(i, scroll){
   const G = S.G; if (!G || !G.pts.length) return;
@@ -1339,7 +1358,7 @@ function render(){
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : S.gview==='leaders' ? renderLeaders() : S.gview==='popular' ? renderPopular() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsights() + xCloseInsights() + xTagInsights()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : S.gview==='leaders' ? renderLeaders() : S.gview==='popular' ? renderPopular() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), yRecapLink() + renderInsights() + xSizing() + xCloseInsights() + xTagInsights()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -1405,7 +1424,7 @@ function syncSlip(){
   bar.classList.toggle('show', n>0 && !$('#slip').classList.contains('open'));
   document.body.classList.toggle('hasbar', bar.classList.contains('show'));
   bar.innerHTML = !n ? '' : `<span><span class="n">${n}</span>${!multi?esc(fullSel(S.slip[0])):parlay?'Parlay':'Singles'}</span><span>${!multi?fmtOdds(S.slip[0].price):parlay?fmtOdds(parlayPrice()):''} · View slip ›</span>`;
-  xSlipExtras(); xSlipBE();
+  xSlipExtras(); xSlipBE(); ySlipCoach();
   updateRet();
 }
 function updateRet(){
@@ -1863,7 +1882,7 @@ document.addEventListener('click', async e=>{
   else if (t.id==='rmChanged'){ S.slip = S.slip.filter(o=>!o.gone && !o.was); if (!S.slip.length) closeSlip(true); else { syncSlip(); render(); } }
   else if (t.id==='addMore'){ closeSlip(false); toast('Tap more odds to add them to your parlay'); }
   else if (t.id==='clearSlip'){ const old=[...S.slip]; closeSlip(true); toast('Slip cleared', ()=>{ if (S.slip.length) return; S.slip=old; syncSlip(); render(); }); }
-  else if (t.dataset.q){ $('#stake').value = t.dataset.q==='max' ? Math.floor(S.player.balance) : t.dataset.q; updateRet(); }
+  else if (t.dataset.q){ $('#stake').value = t.dataset.q==='max' ? Math.floor(S.player.balance) : t.dataset.q; updateRet(); ySlipCoach(); }
   else if (t.id==='closeSlip') closeSlip(false);
   else if (t.id==='placeBtn'){
     const stake = Number($('#stake').value);
@@ -2063,7 +2082,7 @@ const lbVal = (v, metric) => metric==='profit' ? sm(v) : metric==='roi' ? (v>0?'
 function lbList(rows, metric, scoped, from=0){
   const ranked = lbRank(rows, metric, scoped), was = metric==='win' ? [] : lbRank(rows, metric, scoped, true).map(r=>r.name);
   return ranked.slice(from).map((r,i)=>{ const k=i+from, p=was.indexOf(r.name), d = p<0 || !r.prev_n ? 0 : p-k;
-    return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><b>${esc(r.name)}${r.me?' · you':''}</b><small>${r.w}–${r.l} · ${r.n} bet${r.n===1?'':'s'}</small></span>
+    return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}${r.me?' · you':''}</button><small>${r.w}–${r.l} · ${r.n} bet${r.n===1?'':'s'}</small></span>
       ${d ? `<i class="mvd ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</i>` : ''}${pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric))}</div>`; }).join('');
 }
 function renderLeaders(){
@@ -2116,7 +2135,7 @@ function renderFriends(){
       `<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>wants to be friends</small></span><button class="mini on" data-fracc="${esc(n)}">Accept</button><button class="mini" data-frdel="${esc(n)}" aria-label="Decline">✕</button></div>`).join('')}</div>` : ''}
     ${duels.length ? `<div class="card"><div class="lmh"><span>Duels</span><span class="muted small">${duels.filter(d=>d.status==='active').length} live</span></div>${duels.map(duelLine).join('')}</div>` : ''}
     <div class="card"><div class="lmh"><span>Friends</span><span class="muted small">${f.friends.length}</span></div>${f.friends.length ? f.friends.map(r=>
-      `<div class="lrow">${fav(r.name)}<span class="t"><b>${esc(r.name)}</b><small>${r.open} open bet${r.open===1?'':'s'} · ${r.w}–${r.l} this week · ${sm(Number(r.profit))}</small></span>
+      `<div class="lrow">${fav(r.name)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}</button><small>${r.open} open bet${r.open===1?'':'s'} · ${r.w}–${r.l} this week · ${sm(Number(r.profit))}</small></span>
         <button class="mini on" data-chal="${esc(r.name)}">Challenge</button><button class="mini" data-frrm="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">✕</button></div>`).join('')
       : '<p class="muted small" style="margin:6px 0 0">No friends yet. Add someone by their username.</p>'}
       ${f.outgoing.map(n=>`<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>Request sent</small></span></div>`).join('')}</div>
@@ -2470,13 +2489,253 @@ function maybeWeekly(){
   openDlg(`<h2 class="cond">YOUR WEEK</h2><p>Bets you placed in the week ending Sunday.</p>${weekTiles(w)}<button class="btn" id="dlg2Close" style="margin-top:12px">OK</button><button class="btn ghost" data-xgo="check" style="margin-top:8px">Reality check ›</button>`);
 }
 
+// ===== bot roster, crowd vs fade, bet sizing, weekly recap, public profiles =====
+const Y = { story:null, shareOpt:{ dollars:false, best:true, bot:true }, prefs:null, pub:undefined, pubName:null, coachOk:null };
+S.botKey = store.get('betsim_bot') || 'coin';
+const botShort = n => String(n||'').replace(/ Bot$/,'');
+const botInit = k => ({ coin:'CF', fav:'FV', dog:'UD', over:'OV', home:'HM', fade:'FP' })[k] || 'BT';
+const bav = (k, s=32) => `<span class="bav" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.4)}px" aria-hidden="true">${botInit(k)}</span>`;
+const f$ = v => money(v).replace('.00','');
+const pctTxt = v => (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.0','')+'%';
+async function loadBots(force){
+  if (!force && Date.now() - (S.botsAt || 0) < 60000) return; S.botsAt = Date.now();
+  const [bots, bot, crowd] = await Promise.all([sb.rpc('get_bots'), S.botKey==='off' ? { data:null } : sb.rpc('get_bot', { p_key: S.botKey }), sb.rpc('get_crowd')]);
+  if (!bots.error && bots.data) S.bots = bots.data;
+  if (!bot.error) S.bot = bot.data || null;
+  if (!crowd.error && crowd.data) S.crowd = crowd.data;
+}
+function ySpark(vals, col, base, w=64, h=26){
+  if (vals.length < 2) vals = [vals[0], vals[0]];
+  const lo = Math.min(...vals, base), hi = Math.max(...vals, base), X = j => 2+j*(w-4)/(vals.length-1), Yy = v => hi===lo ? h/2 : 3+(hi-v)/(hi-lo)*(h-6);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="flex:none"><line x1="0" x2="${w}" y1="${Yy(base).toFixed(1)}" y2="${Yy(base).toFixed(1)}" stroke="var(--line)" stroke-width="1"/><polyline points="${vals.map((v,j)=>`${X(j).toFixed(1)},${Yy(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+function yLines(series, base, label, H=150){
+  const W = 340, all = series.flatMap(s=>s.v).concat(base), lo = Math.min(...all), hi = Math.max(...all), pad = Math.max((hi-lo)*.08, .5), n = Math.max(2, ...series.map(s=>s.v.length));
+  const X = j => 6+j*(W-12)/(n-1), Yy = v => 10+(hi+pad-v)/((hi-lo)+2*pad)*(H-20);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" style="display:block;width:100%;height:auto"><line x1="0" x2="${W}" y1="${Yy(base).toFixed(1)}" y2="${Yy(base).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5"/>${series.map(s=>
+    `<polyline points="${s.v.map((v,j)=>`${X(j).toFixed(1)},${Yy(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.col}" stroke-width="${s.w || 2.5}"${s.dash ? ' stroke-dasharray="5 5"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`).join('')}</svg>`;
+}
+
+// ----- 5A: pick the bot drawn on your graph -----
+function gRoster(){
+  const L = S.bots; if (!L?.length) return '';
+  const rows = L.map(b=>{ let v = Number(b.start); const vals = [v, ...b.pts.map(p=>v += Number(p[1]))], pr = v - Number(b.start), on = b.key===S.botKey;
+    return `<button class="brow ${on?'on':''}" data-bot="${esc(b.key)}" role="radio" aria-checked="${on}">${bav(b.key)}<span class="t"><b>${esc(botShort(b.name))}</b><small>${esc(b.rule)}</small></span>${ySpark(vals, on ? 'var(--up)' : 'var(--muted)', Number(b.start))}<span class="p ${pr>0?'sw-ok':pr<0?'sw-no':''}">${signedMoney(pr)}</span><i class="rad" aria-hidden="true"></i></button>`; }).join('');
+  const off = `<button class="brow ${S.botKey==='off'?'on':''}" data-bot="off" role="radio" aria-checked="${S.botKey==='off'}"><span class="t"><b>No bot</b><small>Hide the bot line</small></span><i class="rad" aria-hidden="true"></i></button>`;
+  const since = new Date(Math.min(...L.map(b=>new Date(b.since)))).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">COMPARE WITH</span><small class="muted">profit since ${since}</small></div>
+    <div role="radiogroup" aria-label="Bot to compare with">${rows}${off}<p class="bn">Each bot is a real account that started with ${f$(Number(L[0].start))} and follows one fixed rule at $2 a game. Pick one to draw on your graph.</p></div></div>`;
+}
+
+// ----- 6C: following the crowd against fading it -----
+function gCrowd(){
+  const C = S.crowd; if (!C) return '';
+  const g = (C.games || []).filter(x=>x.status==='won'||x.status==='lost'), open = (C.games || []).length - g.length;
+  const cap = '<div class="gcap">IS THE CROWD RIGHT?</div>';
+  if (!g.length) return `<div class="card gcard" style="padding-bottom:10px">${cap}<small class="muted">The Fade the Public Bot bets against the side most players took, once at least 5 players have bet a game’s spread and 60% agree. ${open ? `It has ${open} open bet${open===1?'':'s'}.` : 'No game has reached that yet.'}${C.skipped ? ` Games skipped so far: ${C.skipped}.` : ''}</small></div>`;
+  let f = 100, c = 100, cw = 0; const F = [100], Cv = [100];
+  for (const x of g){ const fw = x.status==='won'; f += fw ? 2*(Number(x.fade_odds)-1) : -2; c += fw ? -2 : 2*(Number(x.crowd_odds)-1); if (!fw) cw++; F.push(f); Cv.push(c); }
+  const d = f - c, miss = g.filter(x=>x.status==='won').sort((a,b)=>Number(b.pct)-Number(a.pct)).slice(0, 3);
+  const day = x => new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return `<div class="card gcard" style="padding-bottom:10px">${cap}
+    <div class="ybig"><b class="cond ${d>=0?'sw-ok':'sw-no'}">${signedMoney(Math.abs(d)).replace('+','')}</b><span>${Math.abs(d) < 0.005 ? 'level so far' : d>0 ? 'fading beats following so far' : 'following beats fading so far'}</span></div>
+    ${yLines([{ v:Cv, col:'var(--muted)' }, { v:F, col:'var(--up)', dash:true }], 100, 'Bankroll from following the crowd and from fading it, $2 a game')}
+    <div class="gleg"><span><i class="ln" style="border-top-color:var(--muted)"></i>Following the crowd ${f$(c)}</span><span><i class="ln bot"></i>Fade the Public Bot ${f$(f)}</span></div>
+    <div class="tiles"><div class="tile"><b>${cw} of ${g.length}</b><small>Crowd right</small></div><div class="tile"><b>${g.length-cw} of ${g.length}</b><small>Fade right</small></div><div class="tile"><b>${C.skipped || 0}</b><small>Games skipped</small></div></div>
+    ${miss.length ? `<div><div class="gcap" style="margin-top:6px">BIGGEST CROWD MISSES</div>${miss.map(x=>`<div class="bvr"><div><span><b>${esc(fullSel({ market_key:'spreads', label:x.crowd_label, point:x.crowd_point }))}</b></span><span class="bb">${Math.round(Number(x.pct))}% of players</span></div><small>${esc(vs(x))} · ${day(x)}</small></div>`).join('')}</div>` : ''}
+    <p class="bn" style="padding-bottom:0">Both lines replay $2 on every game where at least 5 players bet the spread and 60% took one side, at the real prices on the board an hour before kickoff. Percentages count BetSim players, not dollars.</p></div>`;
+}
+
+// ----- 9A: your stakes against the same picks at one flat stake -----
+function xSizing(){
+  const done = S.bets.filter(x=>x.status==='won'||x.status==='lost').sort((a,b)=>gTime(a)-gTime(b)); if (done.length < 10) return '';
+  const avg = done.reduce((a,x)=>a+Number(x.stake),0)/done.length, F = Math.round(avg*100)/100, pl = x => Number(x.payout)-Number(x.stake);
+  let y = 0, fl = 0; const Yv = [0], Fv = [0];
+  for (const x of done){ y += pl(x); fl += x.status==='won' ? F*(Number(x.odds)-1) : -F; Yv.push(y); Fv.push(fl); }
+  const d = y - fl, lo = avg*0.75, hi = avg*1.5;
+  const B = [['Under '+f$(lo), x=>Number(x.stake) < lo], [`${f$(lo)} to ${f$(hi)}`, x=>Number(x.stake) >= lo && Number(x.stake) <= hi], ['Over '+f$(hi), x=>Number(x.stake) > hi]]
+    .map(([k, fn])=>{ const b = done.filter(fn), w = b.filter(x=>x.status==='won').length; return { k, n:b.length, w, wr: b.length ? Math.round(w/b.length*100) : 0, p: b.reduce((a,x)=>a+pl(x),0) }; });
+  const rows = B.filter(b=>b.n).map(b=>`<div class="szr"><span><b>${b.k}</b><small>${b.n} bet${b.n===1?'':'s'}</small></span><span><span class="popbar"><i style="width:${b.wr}%;background:var(--up)"></i></span><small>${b.wr}% won</small></span><b class="${b.p>=0?'sw-ok':'sw-no'}">${sm(b.p)}</b></div>`).join('');
+  const sm_ = B[0], bg = B[2];
+  const say = sm_.n>=3 && bg.n>=3 ? (bg.wr > sm_.wr ? ['Your big bets are your best bets', `You won ${bg.wr}% of bets over ${f$(hi)} and ${sm_.wr}% of bets under ${f$(lo)}. Sizing up when you are confident has paid off so far, but ${bg.n} bets is a small sample.`]
+      : bg.wr < sm_.wr ? ['Your big bets lose more often', `You won ${bg.wr}% of bets over ${f$(hi)} and ${sm_.wr}% of bets under ${f$(lo)}. Your confidence is not matching your results yet; a flatter stake would cost you less.`]
+      : ['Stake size makes no difference yet', `You win about ${bg.wr}% whether you bet big or small.`]) : null;
+  return `<div class="card ins"><div class="lmh"><span>Bet sizing</span><span class="muted small">last ${done.length} bets</span></div>
+    <div class="ybig"><b class="cond ${d>=0?'sw-ok':'sw-no'}">${signedMoney(Math.round(d*100)/100)}</b><span>from how you sized your bets</span></div>
+    ${yLines([{ v:Fv, col:'var(--up)', dash:true }, { v:Yv, col:'var(--accent-ink)', w:3 }], 0, 'Your profit compared with the same picks at a flat stake')}
+    <div class="gleg"><span><i class="ln"></i>Your stakes ${sm(y)}</span><span><i class="ln bot"></i>Same picks, ${f$(F)} every time ${sm(fl)}</span></div>
+    <div class="lmh" style="margin-top:8px"><span>Win rate by stake size</span></div>${rows}
+    ${say ? `<div class="say"><b>${esc(say[0])}</b><small>${esc(say[1])}</small></div>` : ''}
+    <p class="muted small" style="margin:8px 0 0">Flat staking replays your real picks and real odds with your average stake every time. Nothing is simulated.</p></div>`;
+}
+
+// ----- 9C: a nudge in the bet slip when a stake is far above your usual -----
+function ySlipCoach(){
+  const el = $('#slipCoach'); if (!el) return;
+  const n = S.slip.length, v = Number($('#stake').value) || 0, bal = Number(S.player?.balance ?? 0), per = n>1 && S.slipMode==='singles' ? n : 1, total = v*per;
+  const hist = S.bets.slice(0, 20).map(x=>Number(x.stake)).sort((a,b)=>a-b), usual = hist.length >= 5 ? hist[Math.floor(hist.length/2)] : null;
+  const pct = bal > 0 ? total/bal*100 : 0;
+  if (!n || !(total > 0) || total > bal || Y.coachOk === total || !(usual ? total >= usual*2 && pct >= 5 : pct >= 10)){ el.innerHTML = ''; return; }
+  const sugg = (usual ? [usual, usual*1.5] : [bal*0.02, bal*0.05]).map(x=>Math.max(1, Math.round(x))).filter((x,i,a)=>x < total && a.indexOf(x)===i);
+  const at = x => Math.min(100, x/bal*100/Math.max(pct, 10)*100*0.9);
+  el.innerHTML = `<div class="coachbox" role="status"><b>That is ${Math.round(pct)}% of your bankroll</b>
+    <small>${usual ? `Your usual bet is about ${f$(usual)} (${Math.max(1, Math.round(usual/bal*100))}%). ` : 'Most players keep one bet under 5% of their bankroll. '}Lose ${per>1 ? 'these' : 'this one'} and you are down to ${money(bal-total)}.</small>
+    <div class="cmeter"><i style="width:${at(usual || bal*0.05).toFixed(1)}%"></i><u style="left:${at(total).toFixed(1)}%"></u></div>
+    <div class="cchips">${sugg.map((x,i)=>`<button class="${i===0?'on':''}" data-cstake="${(x/per).toFixed(2).replace(/\.00$/,'')}">${f$(x)}${i===0 && usual ? ' · your usual' : ''}</button>`).join('')}<button data-ckeep="${total}">Keep ${f$(total)}</button></div></div>`;
+}
+
+// ----- 10B / 10C: last week's recap as story cards, ending in a share image -----
+function recapData(){
+  const to = new Date(); to.setHours(0,0,0,0); to.setDate(to.getDate() - ((to.getDay()+5)%7)); const from = new Date(to.getTime() - 7*864e5); // Tuesday to Tuesday
+  const inW = t => t >= from.getTime() && t < to.getTime(), pl = x => Number(x.payout)-Number(x.stake);
+  const b = S.bets.filter(x=>(x.status==='won'||x.status==='lost') && inW(gTime(x))).sort((a,c)=>gTime(a)-gTime(c)); if (!b.length) return null;
+  const w = b.filter(x=>x.status==='won').length, profit = b.reduce((a,x)=>a+pl(x),0), staked = b.reduce((a,x)=>a+Number(x.stake),0);
+  const before = S.bets.filter(x=>['won','lost','void'].includes(x.status) && gTime(x) < from.getTime()).reduce((a,x)=>a+pl(x), Number(S.player?.starting_balance ?? 100));
+  const days = Array(7).fill(0); for (const x of b) days[Math.min(6, Math.floor((gTime(x)-from.getTime())/864e5))] += pl(x);
+  const best = b.reduce((a,x)=>pl(x) > pl(a) ? x : a), cl = b.map(clv).filter(Boolean);
+  const bb = (S.bot?.bets || []).filter(x=>(x.status==='won'||x.status==='lost') && x.settled_at && inW(new Date(x.settled_at).getTime()));
+  const bot = bb.length ? { name:S.bot.name, w:bb.filter(x=>x.status==='won').length, l:bb.filter(x=>x.status==='lost').length, ret: bb.reduce((a,x)=>a+pl(x),0)/Number(S.bot.start || 100)*100 } : null;
+  const dd = d => d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return { key: to.toISOString().slice(0,10), label: `${dd(from)} to ${dd(new Date(to.getTime()-864e5))}`, from, n:b.length, w, l:b.length-w, profit, staked, ret: before > 0 ? profit/before*100 : 0, days, best, bestPl: pl(best), cl: cl.length, beat: cl.filter(c=>c.r>0).length, bot };
+}
+const recapTitle = x => x.legs ? `${x.legs.length}-pick parlay` : betTitle(x).sel;
+function yRecapBanner(){
+  const R = recapData(); if (!R || store.get('betsim_recap_seen')===R.key) return '';
+  return `<div class="recapb"><button class="go" data-recap="open"><b>Your week in review is ready</b><small>${esc(R.label)} · ${R.w}–${R.l}, ${sm(R.profit)}</small></button><button class="x2" data-recap="x" aria-label="Dismiss recap">✕</button></div>`;
+}
+function storyCards(R){
+  const pos = v => v>=0 ? 'sw-ok' : 'sw-no', mx = Math.max(1, ...R.days.map(Math.abs)), dn = i => new Date(R.from.getTime()+i*864e5).toLocaleDateString(undefined,{weekday:'short'});
+  const bars = `<svg viewBox="0 0 300 90" role="img" aria-label="Profit for each day of the week" style="display:block;width:100%;height:auto;margin-top:10px"><line x1="0" x2="300" y1="38" y2="38" stroke="var(--line)"/>${R.days.map((v,i)=>{ const h = Math.abs(v)/mx*30, x = 8+i*42;
+    return (v ? `<rect x="${x}" y="${v>0 ? 38-h : 40}" width="30" height="${Math.max(2, h-2).toFixed(1)}" rx="4" fill="var(${v>0?'--accent-ink':'--danger'})"/>` : '') + `<text x="${x+15}" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">${dn(i)}</text>`; }).join('')}</svg>`;
+  const c = clv(R.best), out = [];
+  out.push(`<div class="k">YOUR RECORD</div><div class="big">${R.w}–${R.l}</div><p>${R.n} bet${R.n===1?'':'s'} settled this week and you won ${Math.round(R.w/R.n*100)}% of them.</p>`);
+  out.push(`<div class="k">${R.profit>=0 ? 'YOU FINISHED UP' : 'YOU FINISHED DOWN'}</div><div class="big ${pos(R.profit)}">${signedMoney(Math.round(R.profit*100)/100)}</div><p>${pctTxt(R.ret)} on your bankroll, from ${f$(R.staked)} staked.</p>${bars}`);
+  if (R.bestPl > 0) out.push(`<div class="k">YOUR BEST CALL</div><div class="t">${esc(recapTitle(R.best))}</div><div class="big sw-ok">${signedMoney(Math.round(R.bestPl*100)/100)}</div><p>${c ? `You took <b>${esc(c.you)}</b>. It closed at <b>${esc(c.close)}</b>${c.r>0 ? ', so you beat the closing line too' : ''}.` : `At ${fmtOdds(R.best.odds)}${R.best.legs ? '' : ' · '+esc(vs(R.best))}.`}</p>`);
+  if (R.bot){ const ah = R.ret >= R.bot.ret; out.push(`<div class="k">YOU VS ${esc(R.bot.name.toUpperCase())}</div><div class="t">${ah ? 'You won the week' : 'The bot won the week'}</div><div class="big ${ah?'sw-ok':'sw-no'}">${pctTxt(R.ret)}</div><p>The bot went ${R.bot.w}–${R.bot.l} for <b>${pctTxt(R.bot.ret)}</b> on its bankroll.${R.cl ? ` You beat the closing line on ${R.beat} of ${R.cl} tracked bets.` : ''}</p>`); }
+  out.push('share');
+  return out;
+}
+function drawRecap(R){
+  const o = Y.shareOpt, W = 1080, c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Barlow Condensed", "Arial Narrow", sans-serif`, T = s => `${s}px Inter, system-ui, sans-serif`, GR = '#39F27F', RD = '#F87171', MU = '#9BA1AE', TX = '#F3F1EC';
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath(); };
+  g.fillStyle = '#101114'; g.fillRect(0, 0, W, W); rr(24, 24, W-48, W-48, 56); g.strokeStyle = GR; g.lineWidth = 6; g.stroke();
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = GR; g.font = F(800, 56); g.fillText('BETSIM', 84, 140);
+  g.textAlign = 'right'; g.fillStyle = MU; g.fillText(R.label.toUpperCase(), W-84, 140);
+  g.textAlign = 'left'; g.fillStyle = TX; g.font = '600 '+T(46); g.fillText(S.login ? '@'+S.login : (S.player?.name || 'Player'), 84, 240);
+  const v = o.dollars ? R.profit : R.ret; g.fillStyle = v >= 0 ? GR : RD; g.font = F(800, 250); g.fillText(o.dollars ? signedMoney(Math.round(R.profit*100)/100) : pctTxt(R.ret), 76, 500);
+  g.fillStyle = MU; g.font = T(40); g.fillText(o.dollars ? 'profit this week' : 'return this week', 84, 570);
+  const tiles = [['Record', `${R.w}–${R.l}`], R.cl ? ['Beat the close', `${R.beat} of ${R.cl}`] : ['Win rate', Math.round(R.w/R.n*100)+'%'],
+    o.bot && R.bot ? ['vs '+botShort(R.bot.name), R.ret >= R.bot.ret ? 'Ahead' : 'Behind'] : ['Bets', String(R.n)]];
+  tiles.forEach(([k, val], i)=>{ const x = 84 + i*312, w = 288; rr(x, 640, w, 190, 28); g.fillStyle = '#1A1C21'; g.fill(); g.textAlign = 'center'; g.fillStyle = TX; g.font = F(700, 84); g.fillText(val, x+w/2, 740); g.fillStyle = MU; g.font = T(30); g.fillText(k, x+w/2, 795); });
+  g.textAlign = 'left';
+  if (o.best && R.bestPl > 0){ let t = `Best call: ${recapTitle(R.best)} ${fmtOdds(R.best.odds)}`; g.font = '600 '+T(38); while (g.measureText(t).width > W-168 && t.length > 8) t = t.slice(0,-2)+'…'; g.fillStyle = TX; g.fillText(t, 84, 910); }
+  g.fillStyle = MU; g.font = T(30); g.fillText('Play money · '+location.host+location.pathname.replace(/\/$/,''), 84, 990);
+  return c;
+}
+function openStory(i){
+  const R = recapData(); if (!R) return toast('No settled bets last week');
+  const cards = storyCards(R); i = Math.max(0, Math.min(cards.length-1, i)); Y.story = { i, R }; store.set('betsim_recap_seen', R.key);
+  let body = cards[i];
+  if (body==='share'){
+    const c = drawRecap(R), o = Y.shareOpt; S.shareBlob = null; c.toBlob(b=>{ S.shareBlob = b; }, 'image/png');
+    const sw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${o[k]?'on':''}" role="switch" aria-checked="${o[k]}" aria-label="${t}" data-ropt="${k}"><i></i></button></div>`;
+    body = `<img class="recimg" src="${c.toDataURL('image/png')}" alt="Recap image: ${R.w} wins, ${R.l} losses, ${o.dollars ? signedMoney(Math.round(R.profit*100)/100) : pctTxt(R.ret)+' return'} for ${esc(R.label)}.">
+      ${sw('dollars','Dollar amounts','Off shows percentages only')}${sw('best','Best call','Your top bet of the week')}${R.bot ? sw('bot','Result against the bot', esc(R.bot.name)) : ''}
+      <div class="cchips" style="margin-top:10px"><button class="on" id="recShare">Share</button><button id="recSave">Save image</button><button id="recCopy">Copy link</button></div>`;
+  }
+  openDlg(`<div class="story"><div class="segs" aria-hidden="true">${cards.map((_, j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</div>
+    <div class="hd"><span>WEEK IN REVIEW · ${esc(R.label.toUpperCase())}</span><span>${i+1} OF ${cards.length}</span></div>
+    <div class="body">${body}</div>
+    <div class="two"><button class="btn ghost" ${i ? `data-story="${i-1}"` : 'id="dlg2Close"'}>${i ? 'Back' : 'Close'}</button>${i < cards.length-1 ? `<button class="btn" data-story="${i+1}">${i===cards.length-2 ? 'Share' : 'Next'}</button>` : '<button class="btn" id="dlg2Close">Done</button>'}</div></div>`);
+}
+
+// ----- 13A / 13B / 13C: public profile, privacy controls, side by side with you -----
+const profLink = n => location.origin + location.pathname + '?u=' + encodeURIComponent(n);
+async function yLoadPrefs(){ if (S.login) Y.prefs = await rpc('get_profile_prefs', { p_player: pid }) ?? Y.prefs; }
+async function openProfile(name){
+  Y.pub = undefined; Y.pubName = String(name).replace(/^@/,''); S.tab = 'profile'; S.ppage = 'pub'; S.game = null; closeDlg(); render(); window.scrollTo(0,0);
+  const r = await sb.rpc('get_profile', { p_player: pid, p_name: Y.pubName }); Y.pub = r.error ? null : (r.data ?? null);
+  if (S.ppage==='pub') render();
+}
+function myStats(){
+  const done = S.bets.filter(x=>x.status==='won'||x.status==='lost'), w = done.filter(x=>x.status==='won').length, st = Number(S.player?.starting_balance ?? 100);
+  const m = new Map(); for (const x of done) m.set(betType(x), (m.get(betType(x)) || 0) + 1);
+  return { w, l: done.length-w, n: done.length, ret: st > 0 ? done.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0)/st*100 : 0, fav: [...m].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—' };
+}
+const BADGES = { streak5:['5','5 wins in a row'], parlay:['P','Parlay hit'], bets25:['25','25 settled bets'], beatbot:['B','Ahead of the Coin-Flip Bot'] };
+const stWord = s => s==='won' ? 'Won' : s==='lost' ? 'Lost' : s==='void' ? 'Refunded' : 'Open', stCls = s => s==='won' ? 'sw-ok' : s==='lost' ? 'sw-no' : '';
+function renderPrivacy(){
+  const back = '<button class="back" data-ppage="">‹ Profile</button>';
+  if (!S.login) return back + '<div class="empty"><b>Sign in first</b>A public profile uses your username. Set one up under Profile › Account.</div>';
+  if (!Y.prefs) return back + wait;
+  const P = Y.prefs, me = myStats(), dis = !P.is_public;
+  const sw = (k, t, s, off) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${P[k]?'on':''}" role="switch" aria-checked="${!!P[k]}" aria-label="${t}" data-pp="${k}" ${off?'disabled':''}><i></i></button></div>`;
+  return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${me.w}–${me.l} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
+    <div class="card">${sw('is_public','Public profile','Anyone with your link can see the items you switch on').replace('swrow"','swrow" style="border-top:0"')}</div>
+    <div class="card"><div class="lmh"><span>What others can see</span></div>${sw('show_record','Record and return','Wins, losses, percentage return and badges',dis)}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts',dis)}${sw('show_picks','Picks','Shown after the game kicks off',dis)}${sw('show_stakes','Stake sizes','How much you put on each bet',dis || !P.show_picks)}${sw('show_friends','Friends','Usernames of your friends',dis)}</div>
+    <div class="cchips"><button class="on" data-prof="${esc(S.login)}">Preview my page</button><button id="profCopy" ${dis?'disabled':''}>Copy link</button></div>
+    <p class="disclaimer">Picks stay hidden until kickoff so nobody can copy them. Switching the profile off hides the page straight away. Your balance is never shown.</p>`;
+}
+function renderPub(){
+  const back = '<button class="back" data-ppage="">‹ Profile</button>', P = Y.pub;
+  if (P === undefined) return back + wait;
+  if (!P) return back + `<div class="empty"><b>No player called @${esc(Y.pubName)}</b>Check the spelling of the username.</div>`;
+  if (P.private) return back + `<div class="empty"><b>@${esc(P.name)} keeps their profile private</b>They can switch it on under Profile › Public profile.</div>`;
+  const pick = p => ({ sel: fullSel({ market_key:p.market_key, label:p.sel_label, player:p.sel_player, point:p.sel_point }), market: marketTitle(p.market_key) });
+  const top = P.own ? (P.public ? `<div class="linkbar"><span>${esc(profLink(P.name).replace(/^https?:\/\//,''))}</span><button class="mini on" id="profCopy">Copy link</button></div>`
+      : `<div class="linkbar"><span>Only you can see this page.</span><button class="mini on" data-ppage="privacy">Make it public</button></div>`) : '';
+  const isFr = X.fr?.friends.some(f=>f.name===P.name), sent = X.fr?.outgoing.includes(P.name);
+  const acts = P.own || !S.login ? '' : `<div class="cchips" style="margin-top:10px">${isFr ? `<button class="on" data-chal="${esc(P.name)}">Challenge to a duel</button>` : sent ? '<button disabled>Request sent</button>' : `<button class="on" data-pfadd="${esc(P.name)}">Add friend</button>`}</div>`;
+  const gv = P.graph?.length ? [100, ...P.graph.map(Number)] : null, end = gv ? gv.at(-1) - 100 : 0;
+  const graph = gv && gv.length > 1 ? `${yLines([{ v:gv, col:'var(--accent-ink)', w:3 }], 100, `${P.name}’s bankroll over time`, 110)}<div class="pjr" style="border:0;padding:0;font-size:12px"><span>Start</span><span>Now · ${end>=0?'up':'down'} ${Math.abs(end).toFixed(1).replace('.0','')}% from the start</span></div>` : '';
+  const head = `<div class="card"><div class="lrow" style="border:0;padding:0"><span class="fav big" aria-hidden="true">${esc(P.name.slice(0,2).toUpperCase())}</span><span class="t"><b class="cond" style="font-size:24px;line-height:1">${esc(P.name.toUpperCase())}</b><small>Playing since ${new Date(P.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${P.n} settled bet${P.n===1?'':'s'}</small></span></div>${acts}${graph}</div>`;
+  const n = (P.w ?? 0) + (P.l ?? 0), wr = n ? Math.round(P.w/n*100)+'%' : '—';
+  const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${P.w}–${P.l}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>` : '';
+  const badges = P.badges?.length ? `<div class="card"><div class="gcap">BADGES</div><div class="badges">${P.badges.filter(b=>BADGES[b]).map(b=>`<div><i>${BADGES[b][0]}</i><small>${BADGES[b][1]}</small></div>`).join('')}</div></div>` : '';
+  const me = myStats(), favName = k => !k ? '—' : k==='parlay' ? 'Parlays' : betType({ market_key:k });
+  const h2 = (k, a, b) => `<div class="h2h"><b>${a}</b><small>${k}</small><b>${b}</b></div>`;
+  const cmp = !P.own && P.w != null ? `<div class="card"><div class="h2h" style="border:0"><b>${esc(P.name)}</b><small></small><b>You</b></div>${h2('Return', pctTxt(Number(P.ret)), pctTxt(me.ret))}${h2('Record', `${P.w}–${P.l}`, `${me.w}–${me.l}`)}${h2('Win rate', wr, me.n ? Math.round(me.w/me.n*100)+'%' : '—')}${h2('Favourite bet', esc(favName(P.fav)), esc(me.fav))}</div>` : '';
+  const both = P.both?.length ? `<div class="card"><div class="gcap">GAMES YOU BOTH BET</div>${P.both.map(g=>`<div class="bvr"><small>${esc(vs(g))} · ${new Date(g.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small><div><span><b>${esc(fullSel({ market_key:g.t_market, label:g.t_label, player:g.t_player, point:g.t_point }))}</b> <b class="${stCls(g.t_status)}">${stWord(g.t_status)}</b></span><span class="bb">You: ${esc(fullSel({ market_key:g.m_market, label:g.m_label, player:g.m_player, point:g.m_point }))} <b class="${stCls(g.m_status)}">${stWord(g.m_status)}</b></span></div></div>`).join('')}</div>` : '';
+  const picks = P.picks ? `<div class="card"><div class="lmh"><span>Recent picks</span><span class="muted small">${P.shows?.stakes ? 'with stakes' : 'amounts hidden'}</span></div>${P.picks.length ? P.picks.map(p=>{ const t = pick(p);
+      return `<div class="lrow"><span class="t"><b>${esc(t.sel)} <span class="muted">${fmtOdds(p.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(p))}${p.stake != null ? ' · '+f$(Number(p.stake))+' stake' : ''}</small></span><b class="${stCls(p.status)}">${p.stake != null && (p.status==='won'||p.status==='lost') ? signedMoney(Number(p.payout)-Number(p.stake)) : stWord(p.status)}</b></div>`; }).join('')
+      : '<p class="muted small" style="margin:6px 0 0">No picks to show yet. Picks appear after kickoff.</p>'}</div>` : '';
+  const frs = P.friends?.length ? `<div class="card"><div class="gcap">FRIENDS</div><div class="cchips" style="margin-top:8px">${P.friends.map(f=>`<button data-prof="${esc(f)}">@${esc(f)}</button>`).join('')}</div></div>` : '';
+  return back + top + head + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A public page shows a username, record and picks after kickoff. It never shows a balance, and stakes only if the player switched them on.</p>`;
+}
+
+async function yClick(t){
+  const d = t.dataset;
+  if (d.bot){ S.botKey = d.bot; store.set('betsim_bot', d.bot); S.scrub = null; if (d.bot==='off') S.bot = null; else { const r = await sb.rpc('get_bot', { p_key: d.bot }); if (!r.error) S.bot = r.data || null; } render(); }
+  else if (d.cstake){ $('#stake').value = d.cstake; updateRet(); xSlipBE(); ySlipCoach(); }
+  else if (d.ckeep != null){ Y.coachOk = Number(d.ckeep); ySlipCoach(); }
+  else if (d.recap==='open'){ openStory(0); render(); }
+  else if (d.recap==='x'){ const R = recapData(); if (R) store.set('betsim_recap_seen', R.key); render(); }
+  else if (d.story != null) openStory(Number(d.story));
+  else if (d.ropt){ Y.shareOpt[d.ropt] = !Y.shareOpt[d.ropt]; openStory(Y.story.i); }
+  else if (t.id==='recShare'){ const f = S.shareBlob && new File([S.shareBlob], 'betsim-week.png', { type:'image/png' });
+    try { if (f && navigator.canShare?.({ files:[f] })) await navigator.share({ files:[f], title:'My week on BetSim' }); else if (f){ saveBlob(); toast('Image saved — share it from your photos'); } } catch {} }
+  else if (t.id==='recSave'){ if (S.shareBlob){ saveBlob(); toast('Image saved'); } }
+  else if (t.id==='recCopy' || t.id==='profCopy'){ const url = S.login && (t.id==='profCopy' || Y.prefs?.is_public) ? profLink(S.login) : location.origin+location.pathname;
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url); } }
+  else if (d.prof) await openProfile(d.prof);
+  else if (d.pp){ const P = Y.prefs; if (!P) return true; P[d.pp] = !P[d.pp]; render();
+    const r = await rpc('set_profile_prefs', { p_player: pid, p_public: P.is_public, p_record: P.show_record, p_graph: P.show_graph, p_picks: P.show_picks, p_stakes: P.show_stakes, p_friends: P.show_friends });
+    if (r) Y.prefs = r; else await yLoadPrefs(); render(); }
+  else if (d.pfadd){ const r = await rpc('friend_request', { p_player: pid, p_name: d.pfadd }); if (r){ toast(r==='friends' ? `You and ${d.pfadd} are now friends` : 'Request sent'); await xLoadFriends(); render(); } }
+  else return false;
+  return true;
+}
+
+const yRecapLink = () => recapData() ? '<button class="showall" data-recap="open" style="padding:0 2px 10px">Last week’s recap ›</button>' : '';
 // ----- wiring -----
 const XPAGES = { friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
-  limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'] };
+  limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'],
+  privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'] };
 function xProfileRows(row){
   const req = (X.fr?.incoming.length || 0) + (X.duels || []).filter(d=>d.status==='pending' && d.incoming).length, live = (X.duels || []).filter(d=>d.status==='active').length, L = X.limits || {};
   const nl = ['daily_limit','max_bet','max_legs'].filter(k=>L[k]!=null).length;
-  return `<div class="list">${row('friends','Friends & duels', req ? req+' waiting' : live ? live+' live duel'+(live>1?'s':'') : X.fr ? X.fr.friends.length+' friend'+(X.fr.friends.length===1?'':'s') : '')}${row('leagues','Leagues', X.leagues ? (X.leagues.length || 'None')+'' : '')}</div>
+  return `<div class="list">${row('friends','Friends & duels', req ? req+' waiting' : live ? live+' live duel'+(live>1?'s':'') : X.fr ? X.fr.friends.length+' friend'+(X.fr.friends.length===1?'':'s') : '')}${row('leagues','Leagues', X.leagues ? (X.leagues.length || 'None')+'' : '')}${row('privacy','Public profile', Y.prefs ? (Y.prefs.is_public ? 'On' : 'Off') : '')}</div>
     <div class="list">${row('limits','Limits', nl ? nl+' set' : 'Off')}${row('break','Take a break', onBreak() ? 'Until '+onBreak().toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '')}${row('check','Reality check','')}</div>
     <div class="list">${row('calc','Calculator','Payouts and odds')}</div>`;
 }
@@ -2752,7 +3011,7 @@ async function xClick2(t){
   else return false;
   return true;
 }
-document.addEventListener('input', e=>{ const id = e.target.id; if (id==='cStake' || id==='cOdds') calcOut(); else if (/^cv[ADFP]$/.test(id)) convFrom(id); else if (id==='stake') xSlipBE(); });
+document.addEventListener('input', e=>{ const id = e.target.id; if (id==='cStake' || id==='cOdds') calcOut(); else if (/^cv[ADFP]$/.test(id)) convFrom(id); else if (id==='stake'){ xSlipBE(); ySlipCoach(); } });
 document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.id==='chatIn'){ e.preventDefault(); $('#chatSend')?.click(); } });
 
 async function xGo(k){
@@ -2763,6 +3022,7 @@ async function xGo(k){
 }
 async function xClick(t){
   const d = t.dataset;
+  if (await yClick(t)) return true;
   if (await xClick2(t)) return true;
   if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
   else if (d.gview==='leaders' || d.gview==='popular'){ S.gview=d.gview; render(); await (d.gview==='leaders' ? xLoadLb() : xLoadPop()); render(); }
@@ -2810,7 +3070,7 @@ async function xBoot(){
   X.t0 = new Date(); X.bal0 = Number(S.player?.balance ?? 0);
   setInterval(sessionTick, 60000); setInterval(maybeCoach, 1500);
   setInterval(chatPoll, 15000); setInterval(()=>{ if (!document.hidden && S.tab==='bets') xLoadClose(); }, 300000);
-  await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues(), xLoadClose(), xLoadMyRx()]);
+  await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues(), xLoadClose(), xLoadMyRx(), yLoadPrefs()]);
   if (S.tab==='bets') render();
   if (S.tab==='profile' || onBreak()) render();
   maybeWeekly();
@@ -2832,6 +3092,7 @@ await route();
 xLoadBox().then(()=>{ if (S.tab==='bets') render(); });
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
 const lr = await sb.rpc('get_login', { p_player: pid }); S.login = lr.error ? null : lr.data;
+{ const u = new URLSearchParams(location.search).get('u'); if (u) openProfile(u); }
 if (!lr.error && !S.login) xIntro(()=>openLogin('create'));
 else if (S.player && S.player.onboarded === false) openStart('welcome');
 initPush().catch(()=>{});
