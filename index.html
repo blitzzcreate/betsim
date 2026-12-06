@@ -427,6 +427,7 @@
   nav.tabs .td{position:absolute;top:1px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--bar);display:none}nav.tabs .td.show{display:block}
   nav.tabs .ti{width:52px}
   .mvft{font-family:var(--num);font-weight:700;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.mvft s{text-decoration:none;color:var(--muted)}.mvft i{font-style:normal;color:var(--muted);margin:0 5px}
+  .card>.mvrow:first-child{border-top:0;padding-top:4px}
   .dmore{display:block;margin:8px 4px 0 auto;background:none;border:0;color:var(--text);font-weight:600;font-size:13px;padding:8px 0}.ldots{text-align:center;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding:3px 0}
   .nearh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.nearh b{font-family:var(--num);font-weight:700;font-size:40px;line-height:1}.nearh span{font-size:13px;font-weight:600}
   .prow .popbar{margin-top:6px}.popbar.blue i{background:var(--blue,#8AB4FF)}.prow .t small{display:block}
@@ -613,7 +614,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', dview:'movers', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
+  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -896,7 +897,7 @@ function renderChips(){
   }
   if (S.tab==='discover'){
     el.classList.remove('cats'); el.style.display='flex';
-    el.innerHTML = [['movers','Movers'],['leaders','Leaders'],['popular','Popular']].map(([k,n])=>`<button class="chip ${S.dview===k?'on':''}" data-dview="${k}">${n}</button>`).join('');
+    el.innerHTML = [['top','Top'],['movers','Movers'],['leaders','Leaders'],['popular','Popular']].map(([k,n])=>`<button class="chip ${S.dview===k?'on':''}" data-dview="${k}">${n}</button>`).join('');
     return;
   }
   if (S.tab==='bets'){
@@ -1401,7 +1402,7 @@ function render(){
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -1537,12 +1538,18 @@ function renderMovers(){
   const rows = moverRows();
   if (!S.movers) return '<div class="loading">Loading line moves…</div>';
   if (!rows.length) return '<div class="empty"><b>No line moves yet</b>Moves from the last 24 hours show up here as sportsbooks change their lines.<br><button class="btn ghost" data-tab="games">All games ›</button></div>';
-  return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(({r})=>{
+  return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(mvRow).join('')}</div>
+    <p class="disclaimer">The number 24 hours ago, and the number now. Biggest change first. Tap a row to open the game.</p>`;
+}
+function mvParts(r){
     const game = `${nick(r.away)} at ${nick(r.home)}`, pt = r.market_key!=='h2h' && Number(r.from_point)!==Number(r.to_point), f = v => r.market_key==='spreads' ? signed(Number(v)) : num(v);
     const title = r.market_key==='h2h' ? `${nick(r.label)} to win` : r.market_key==='spreads' ? (pt ? `${nick(r.label)} spread` : `${nick(r.label)} ${f(r.to_point)} price`) : pt ? `${game} total` : `Over ${f(r.to_point)} price`;
     const [a, b] = pt ? [f(r.from_point), f(r.to_point)] : [fmtOdds(r.from_price), fmtOdds(r.to_price)];
-    return `<button class="mvrow" data-game="${r.match_id}" aria-label="${esc(title)}, ${esc(game)}, from ${esc(a)} to ${esc(b)}"><span class="t"><b style="font-family:inherit;font-size:15px;font-weight:600">${esc(title)}</b><small>${esc(r.market_key==='totals' && pt ? 'Points total' : game)} · moved ${ago(r.changed_at)}</small></span><span class="mvft"><s>${esc(a)}</s><i>→</i>${esc(b)}</span></button>`; }).join('')}</div>
-    <p class="disclaimer">The number 24 hours ago, and the number now. Biggest change first. Tap a row to open the game.</p>`;
+    return { game, pt, title, a, b };
+}
+function mvRow({r}){
+    const { game, pt, title, a, b } = mvParts(r);
+    return `<button class="mvrow" data-game="${r.match_id}" aria-label="${esc(title)}, ${esc(game)}, from ${esc(a)} to ${esc(b)}"><span class="t"><b style="font-family:inherit;font-size:15px;font-weight:600">${esc(title)}</b><small>${esc(r.market_key==='totals' && pt ? 'Points total' : game)} · moved ${ago(r.changed_at)}</small></span><span class="mvft"><s>${esc(a)}</s><i>→</i>${esc(b)}</span></button>`;
 }
 function spark(vals, dir){
   if (vals.length<2) vals = [vals[0], vals[0]];
@@ -2183,15 +2190,36 @@ function renderPopular(){
       + '<p class="disclaimer">Open bets from your friends on games that have not kicked off. Usernames only.</p>';
   }
   if (!X.pop.length) return segs + '<div class="empty"><b>No open picks yet</b>The picks most players are on show up here.</div>';
-  return segs + `<div class="card"><div class="lmh"><span>Most bet right now</span><span class="muted small">all BetSim players</span></div>${X.pop.map(r=>{
-    const n = r.bets ?? r.players, sh = popShare(r);
-    return `<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))}${isFut(r)?'':' · '+esc(vs(r))} · ${n} bet${n===1?'':'s'}</small>
-      ${sh==null ? '' : `<span class="popbar blue"><i style="width:${sh}%"></i></span><small>${sh}% of bets on this market</small>`}</span>${oddBtn(r, null)}</div>`; }).join('')}</div>
+  return segs + `<div class="card"><div class="lmh"><span>Most bet right now</span><span class="muted small">all BetSim players</span></div>${X.pop.map(popRow).join('')}</div>
     <p class="disclaimer">Tap a price to add it to your slip at today’s odds. Popular is not the same as likely.</p>`;
+}
+function popRow(r){
+    const n = r.bets ?? r.players, sh = popShare(r), team = r => isFut(r) || [r.home, r.away].includes(r.label) ? r.label : r.home;
+    return `<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))}${isFut(r)?'':' · '+esc(vs(r))} · ${n} bet${n===1?'':'s'}</small>
+      ${sh==null ? '' : `<span class="popbar blue"><i style="width:${sh}%"></i></span><small>${sh}% of bets on this market</small>`}</span>${oddBtn(r, null)}</div>`;
+}
+
+// ----- Discover › Top: the headline, then a few rows from each section -----
+function renderTop(){
+  if (!S.movers || !X.lb || !X.pop) return wait;
+  const sec = (t, k, n) => `<div class="lmh" style="margin:14px 4px 6px"><span class="gcap" style="margin:0">${t}</span><button class="dmore" style="margin:0;padding:0" data-dview="${k}">${n} ›</button></div>`;
+  const rows = moverRows(); let html = '';
+  if (rows.length){
+    const r = rows[0].r, { game, pt, title, a, b } = mvParts(r), by = Math.abs(Number(r.to_point)-Number(r.from_point));
+    html += `<button class="card" data-game="${r.match_id}" style="display:block;width:100%;text-align:left;border:0;color:var(--text);font:inherit"><span class="gcap" style="display:block">TOP STORY</span>
+      <b style="display:block;margin-top:3px">${esc(title)} moved ${pt ? `${by===1 ? 'a full point' : by===0.5 ? 'half a point' : num(by)+' points'}, to ${esc(b)}` : `from ${esc(a)} to ${esc(b)}`}</b><small class="muted">Biggest move on the board in the last 24 hours · ${esc(game)}</small></button>`;
+    html += sec('BIGGEST LINE MOVES', 'movers', 'Movers') + `<div class="card">${rows.slice(0,5).map(mvRow).join('')}</div>`;
+  }
+  const ranked = lbRank(X.lb, 'profit', false), at = ranked.findIndex(r=>r.me);
+  const lrow = (r, k) => `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
+  if (ranked.length) html += sec('LEADERS', 'leaders', 'Leaders') + `<div class="card">${ranked.slice(0,3).map(lrow).join('')}${at>=3 ? lrow(ranked[at], at) : ''}</div>`;
+  if (X.pop.length) html += sec('MOST BET', 'popular', 'Popular') + `<div class="card">${X.pop.slice(0,4).map(popRow).join('')}</div>`;
+  return html || '<div class="empty"><b>Nothing to show yet</b>Line moves, the leaderboard and the most-bet picks appear here as the week gets going.<br><button class="btn ghost" data-tab="games">All games ›</button></div>';
 }
 
 // ----- Discover tab: loading, and the dot that says something changed -----
-async function discLoad(){ await (S.dview==='leaders' ? xLoadLb() : S.dview==='popular' ? xLoadPop() : loadMovers()); }
+async function discLoad(){ if (S.dview==='top') return Promise.all([loadMovers(), xLoadLb(), xLoadPop()]);
+  await (S.dview==='leaders' ? xLoadLb() : S.dview==='popular' ? xLoadPop() : loadMovers()); }
 // what the dot watches: line moves on games you have an open bet on, and your place on this week's board
 function discSig(){
   if (!S.movers || !S.dlb) return null;
