@@ -20,8 +20,8 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Share any bet as a ticket image (drawn on a canvas in the browser)
 - My Bets › Insights: profit by bet type, favorites vs underdogs, record by team, and plain-word findings, all from the player's own settled bets
 - Reminders by web push (`sw.js`, `notify` edge function every 5 minutes): game starting, bet settled, new lines. On iPhone the site must be added to the Home Screen first. The push signing key is kept in Supabase Vault, never in this repo (the public key in the code is meant to be public)
-- Sign-in screen on first open: create an account (email + 4-digit PIN; the email is only a sign-in name, nothing is sent to it) or sign in; Profile has Sign out
-- Keep or move an account without email: one-time transfer code (10 minutes), or an email + 4-digit PIN (stored hashed; 5 wrong tries lock sign-in for 15 minutes)
+- Sign-in screen on first open: create an account (player name + 4-digit PIN) or sign in; Profile has Sign out
+- Keep or move an account without email: one-time transfer code (10 minutes), or a player name + 4-digit PIN (stored hashed; 5 wrong tries lock sign-in for 15 minutes)
 - My Bets history with win rate and P/L
 - Each device gets its own player (ID stored in localStorage), starting with $1,000
 
