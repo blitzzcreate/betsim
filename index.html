@@ -1021,7 +1021,8 @@ function renderMarket(key, outs, open){
   }
   const more = gl.length > shown.length ? `<button class="showall" data-expand="${esc(key)}">Show all ${gl.length} ›</button>` : '';
   const count = isPlayer ? `${gl.length} player${gl.length>1?'s':''}` : `${outs.length}`;
-  return `<details class="mk" ${open?'open':''}><summary>${esc(marketTitle(key))}<span class="n">${count}</span></summary><div class="mkb">${body}${more}</div></details>`;
+  const mo = S.mkOpen?.[`${S.game?.id}:${key}`]; if (mo != null && !S.q) open = mo;
+  return `<details class="mk" data-mk="${esc(key)}" ${open?'open':''}><summary>${esc(marketTitle(key))}<span class="n">${count}</span></summary><div class="mkb">${body}${more}</div></details>`;
 }
 
 function renderGame(){
@@ -1041,7 +1042,7 @@ function renderGame(){
   let html = head + xInfoStrip(m) + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '');
   if (hasPlayers) html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const hasMain = keys.some(k=>FEATURED.includes(k));
-  const parts = keys.map((k,i)=>renderMarket(k, byMarket.get(k), FEATURED.includes(k) || (!hasMain && i===0) || !!S.q)).filter(Boolean);
+  const parts = keys.map((k,i)=>renderMarket(k, byMarket.get(k), FEATURED.includes(k) || !!S.q)).filter(Boolean);
   if (parts.length) html += parts.join('') + (['Popular','Game Lines'].includes(S.cat) && !S.q ? lineMoves(m) : '');
   else if (S.gameLoading) html += '<div aria-hidden="true">' + [0,1,2].map(()=>'<div class="skmk"><span class="sk" style="width:110px"></span><div class="g"><span class="sk" style="height:46px;border-radius:12px"></span><span class="sk" style="height:46px;border-radius:12px"></span></div></div>').join('') + '</div>';
   else html += `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'No markets in this section yet.'}</div>`;
@@ -2787,6 +2788,7 @@ function insClick(d){
   else return false;
   return true;
 }
+document.addEventListener('toggle', e=>{ const d = e.target; if (d.matches?.('details.mk[data-mk]') && S.game) (S.mkOpen ??= {})[`${S.game.id}:${d.dataset.mk}`] = d.open; }, true);
 document.addEventListener('change', e=>{ const k = e.target.dataset?.if; if (k){ Y.insF[k] = e.target.value; render(); } });
 
 // ----- 1A + 13A: sortable breakdown table; small groups faded -----
