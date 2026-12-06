@@ -3,6 +3,8 @@
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
 //    that game (alt lines, team totals, quarters/halves, all player props), rate-limited and budgeted.
+//  - action "quote" (called when a player taps Cash out): makes sure the picks in that bet have a current price,
+//    fetching only the markets that need one, at most once a minute per market and within a daily credit budget.
 // The Odds API key is read from the Supabase secret ODDS_API_KEY — it is never stored in the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -25,12 +27,13 @@ const json = (body: unknown, status = 200) =>
 const scrub = (e: unknown) => String(e instanceof Error ? e.message : e).replaceAll(apiKey, "***");
 
 // ---------- Odds API helpers ----------
-async function oddsGet(path: string, params: Record<string, string>) {
+async function oddsGet(path: string, params: Record<string, string>, cash = false) {
   const qs = new URLSearchParams({ apiKey, ...params });
   const res = await fetch(`${API}${path}?${qs}`);
   const cost = Number(res.headers.get("x-requests-last") ?? 0);
   const remaining = res.headers.get("x-requests-remaining");
   if (cost) await db.rpc("add_api_usage", { p_credits: cost });
+  if (cost && cash) await db.rpc("add_cashout_usage", { p_credits: cost });
   if (remaining) await db.from("sync_state").upsert({ key: SPORT, requests_remaining: remaining });
   if (!res.ok) throw new Error(`${path} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return { data: await res.json(), cost, remaining: remaining ? Number(remaining) : null };
@@ -321,7 +324,9 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
 async function gradeMatch(m: any) {
   const { data: pend } = await db.from("bets").select("outcome_id").eq("match_id", m.id).eq("status", "pending").not("outcome_id", "is", null);
   const { data: legs } = await db.from("parlay_legs").select("outcome_id").eq("match_id", m.id).eq("status", "pending");
-  const ids = [...new Set([...(pend ?? []), ...(legs ?? [])].map((b: any) => b.outcome_id))];
+  // cashed-out bets are graded too, so the app can show what letting them ride would have done
+  const { data: cashed } = await db.from("bets").select("outcome_id").eq("match_id", m.id).eq("status", "cashed").not("outcome_id", "is", null);
+  const ids = [...new Set([...(pend ?? []), ...(legs ?? []), ...(cashed ?? [])].map((b: any) => b.outcome_id))];
   if (!ids.length) return 0;
   const outs: any[] = [];
   for (let i = 0; i < ids.length; i += 200) {
@@ -350,8 +355,9 @@ async function gradePending() {
     .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api");
   const { data: pendingLegs } = await db.from("parlay_legs").select("match_id, matches!inner(status, source)")
     .eq("status", "pending").eq("matches.status", "settled").eq("matches.source", "odds_api");
+  const { data: cashedMatches } = await db.rpc("cashed_ungraded");
   let graded = 0;
-  for (const mid of [...new Set([...(pendingMatches ?? []), ...(pendingLegs ?? [])].map((r: any) => r.match_id))]) {
+  for (const mid of [...new Set([...(pendingMatches ?? []), ...(pendingLegs ?? [])].map((r: any) => r.match_id).concat((cashedMatches ?? []).map(Number)))]) {
     const { data: m } = await db.from("matches").select("*").eq("id", mid).single();
     graded += await gradeMatch(m);
   }
@@ -495,6 +501,90 @@ async function eventMarkets(matchId: number, force = false) {
   }
 }
 
+// ---------- Cash out prices ----------
+// A cash out offer needs the current price of the exact pick. Only a price a sportsbook is quoting right now is used:
+// if no book has that pick (line moved, betting paused, game over) the answer is "unavailable", never an estimate.
+type Want = { outcome_id: number; ext: string; market_key: string; label: string; player: string | null; point: number | null };
+const bookRank = (k: string) => (BOOKS.indexOf(k) === -1 ? 99 : BOOKS.indexOf(k));
+const samePoint = (a: unknown, b: unknown) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
+
+function priceFor(ev: any, w: Want) {
+  if (!ev) return { outcome_id: w.outcome_id, price: null, book: null, reason: "closed", detail: null };
+  const books = [...(ev.bookmakers ?? [])].sort((a: any, b: any) => bookRank(a.key) - bookRank(b.key));
+  let offered = false, line: string | null = null;
+  for (const b of books) {
+    const m = (b.markets ?? []).find((x: any) => x.key === w.market_key);
+    if (!m) continue;
+    offered = true;
+    const mine = (m.outcomes ?? []).filter((o: any) => o.name === w.label && (o.description ?? null) === (w.player ?? null));
+    const hit = mine.find((o: any) => samePoint(o.point, w.point) && o.price > 1);
+    if (hit) return { outcome_id: w.outcome_id, price: hit.price, book: b.title, reason: null, detail: null };
+    if (line == null && mine[0]?.point != null) line = String(mine[0].point);
+  }
+  return { outcome_id: w.outcome_id, price: null, book: null, reason: offered ? "no_line" : "paused", detail: line };
+}
+
+async function storePrices(markets: string[], matchId: number | null, events: any[]) {
+  const { data: wanted, error } = await db.rpc("cash_wanted", { p_markets: markets, p_match: matchId });
+  if (error) throw new Error(`cash_wanted: ${error.message}`);
+  const byExt = new Map(events.map((g: any) => [g.id, g]));
+  const rows = (wanted ?? []).map((w: Want) => priceFor(byExt.get(w.ext), w));
+  if (rows.length) { const { error: e2 } = await db.rpc("cash_store", { p_rows: rows }); if (e2) throw new Error(`cash_store: ${e2.message}`); }
+}
+
+async function cashQuote(player: string, kind: string, id: number) {
+  const calc = async () => { const { data, error } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id }); if (error) throw new Error(`cash_need: ${error.message}`); return data as any; };
+  const out = (c: any) => { const { need: _n, ...rest } = c ?? { ok: false, reason: "gone" }; return rest; };
+  let c = await calc();
+  const need: any[] = c?.need ?? [];
+  if (!need.length) return out(c);
+
+  const feat = need.filter((n) => FEATURED.includes(n.market_key)), other = need.filter((n) => !FEATURED.includes(n.market_key));
+  const featKeys = [...new Set(feat.map((n) => n.market_key))];
+  const byMatch = new Map<number, { ext: string; keys: Set<string> }>();
+  for (const n of other) (byMatch.get(n.match_id) ?? byMatch.set(n.match_id, { ext: n.ext, keys: new Set() }).get(n.match_id)!).keys.add(n.market_key);
+
+  // Budget guard: cash out has its own daily credit cap, and the monthly reserve is never touched
+  const estimate = featKeys.length + [...byMatch.values()].reduce((a, v) => a + v.keys.size, 0);
+  const { data: cfg } = await db.from("app_config").select("*");
+  const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
+  const { data: usage } = await db.from("api_usage").select("cashout").eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+  const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", SPORT).maybeSingle();
+  if ((usage?.cashout ?? 0) + estimate > (conf.cashout_daily_credit_budget ?? 300)) return { ok: false, reason: "budget" };
+  if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { ok: false, reason: "budget" };
+
+  // Claim each market so that many players asking at once share one paid request
+  const claim = async (key: string) => (await db.rpc("cash_claim", { p_key: key, p_secs: 60 })).data === true;
+  const release = async (keys: string[]) => { if (keys.length) await db.from("cash_refresh").delete().in("key", keys); };
+  let waiting = false;
+  const mine: string[] = [];
+  for (const k of featKeys) { if (await claim(`f:${k}`)) mine.push(k); else waiting = true; }
+  if (mine.length) {
+    try {
+      // Game lines: one request covers every game, and its cost is the number of markets asked for
+      const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, { bookmakers: BOOKS.join(","), markets: mine.join(","), oddsFormat: "decimal", dateFormat: "iso" }, true);
+      await storePrices(mine, null, games ?? []);
+    } catch (e) { await release(mine.map((k) => `f:${k}`)); throw e; }
+  }
+  for (const [matchId, { ext, keys }] of byMatch) {
+    const got: string[] = [];
+    for (const k of keys) { if (await claim(`e:${matchId}:${k}`)) got.push(k); else waiting = true; }
+    if (!got.length) continue;
+    try {
+      // Props and other markets: one request per game, only the markets open bets are on
+      let ev: any = null;
+      try { ev = (await oddsGet(`/sports/${SPORT}/events/${ext}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, true)).data; }
+      catch (e) { if (!/ (404|422): /.test(String((e as Error).message))) throw e; } // the game is no longer listed
+      await storePrices(got, matchId, ev ? [ev] : []);
+    } catch (e) { await release(got.map((k) => `e:${matchId}:${k}`)); throw e; }
+  }
+  c = await calc();
+  // someone else's request is in flight: give it a moment to land
+  for (let i = 0; waiting && i < 3 && (c?.need ?? []).length; i++) { await new Promise((r) => setTimeout(r, 1200)); c = await calc(); }
+  if ((c?.need ?? []).length || c?.reason === "tap") return { ok: false, reason: "busy" };
+  return out(c);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!apiKey) return json({ error: "ODDS_API_KEY secret is not set" }, 500);
@@ -502,6 +592,10 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) { /* cron sends {} */ }
   try {
     if (body.action === "event") return json(await eventMarkets(Number(body.match_id)));
+    if (body.action === "quote") {
+      if (!/^[0-9a-f-]{36}$/i.test(String(body.player)) || !Number.isFinite(Number(body.id))) return json({ ok: false, reason: "gone" });
+      return json(await cashQuote(String(body.player), body.kind === "parlay" ? "parlay" : "single", Number(body.id)));
+    }
     return json(await sync());
   } catch (e) {
     const msg = scrub(e);

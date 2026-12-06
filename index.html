@@ -220,6 +220,16 @@
   .h2h{display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.h2h small{text-align:center;font-size:12px;color:var(--muted)}.h2h b:last-child{text-align:right}
   .ichips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px}.ichips::-webkit-scrollbar{display:none}.ichip{flex:none;position:relative;color:var(--text)}.ichip.on{color:var(--onaccent)}.ichip::after{content:'▾';position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:11px;pointer-events:none}
   .ichip select{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;min-height:36px;padding:8px 28px 8px 12px;font:inherit;font-size:13px;font-weight:700;background:var(--card2);color:inherit}.ichip.on select{background:var(--accent)}
+  .cob{padding:0 14px 10px 16px}.cobtn{width:100%;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;padding:11px;min-height:44px;font-weight:700;font-size:14px}.cobtn:disabled{background:none;color:var(--muted)}
+  .cob small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:5px;line-height:1.4}.cob .linkb{min-height:24px}
+  .coline{margin:0 0 4px!important;font-size:13px!important}.cobig{text-align:center;padding:4px 0 2px}.cobig b{display:block;font-family:var(--num);font-weight:700;font-size:52px;line-height:1.05}.cobig small{font-size:13px;font-weight:600}
+  .cowarn{font-size:13px;font-weight:700;color:var(--warn);margin-top:4px}
+  .cosl{display:block;margin:10px 2px 0}.cosl input{width:100%;height:28px;margin:0;accent-color:var(--accent)}.cosl>span{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--muted)}.cosl b{font-size:12px;color:var(--text)}
+  .costay{background:var(--bg);border-radius:12px;padding:0 12px;margin-top:8px}.costay:empty{display:none}.costay .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.costay .kv:first-child{border-top:0}.costay .kv b{color:var(--text)}
+  .cotimer{margin:12px 0}.cotimer>div{height:4px;border-radius:2px;background:var(--card2);overflow:hidden}.cotimer i{display:block;height:4px;width:100%;border-radius:2px;background:var(--accent);transition:width .2s linear}.cotimer small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:5px;min-height:16px}
+  .cohead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 10px}.cohead .big{font-family:var(--num);font-size:36px;line-height:1}.cohead small{font-size:13px;font-weight:600;color:var(--muted)}
+  .codv{display:grid;grid-template-columns:112px 1fr 66px;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.codv .t b{display:block;font-weight:600}.codv .t small{font-size:12px;color:var(--muted)}.codv>b{text-align:right;white-space:nowrap}
+  .codv .bar{position:relative;height:10px}.codv .bar::before{content:"";position:absolute;left:50%;top:-3px;width:1px;height:16px;background:var(--muted)}.codv .bar i{position:absolute;top:0;height:10px}.codv .bar i.pos{left:50%;border-radius:0 4px 4px 0;background:var(--accent-ink)}.codv .bar i.neg{right:50%;border-radius:4px 0 0 4px;background:var(--danger)}
   .ifnote{font-size:12px;color:var(--muted);margin:-4px 2px 10px}.linkb{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--text);text-decoration:underline}
   .idims{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}.ichip2{border:0;border-radius:999px;min-height:36px;padding:8px 10px;white-space:nowrap;font-size:12px;font-weight:700;background:var(--card2);color:var(--text)}.ichip2.on{background:var(--accent);color:var(--onaccent)}
   .itr{display:grid;grid-template-columns:minmax(0,1.5fr) 44px 50px 78px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.itr>span:first-child{font-weight:600;min-width:0;display:flex;flex-direction:column}.itr>*:not(:first-child){text-align:right;white-space:nowrap}.itr small{font-size:11px;color:var(--muted);font-weight:600}.itr.few{opacity:.55}
@@ -806,17 +816,20 @@ function renderFutures(){
     + '<p class="disclaimer">Futures settle after the Super Bowl: the champion’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
 }
 async function loadBets(){
-  const [b, p] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), loadBots()]);
+  const [b, p, cv] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots()]);
   if (b.error) return toast(b.error.message);
-  const parlays = (p.data || []).map(x=>({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
-  S.bets = [...b.data, ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
-  const key = 'betsim_won_'+pid, prev = store.get(key), won = S.bets.filter(x=>x.status==='won');
+  S.cash = new Map((cv.data || []).map(v=>[String(v.id), v]));
+  // a cashed-out bet counts as a win if it returned at least the stake, otherwise a loss; x.cashed marks it
+  const norm = x => x.status==='cashed' ? { ...x, cashed:true, status: Number(x.payout) >= Number(x.stake) ? 'won' : 'lost' } : x;
+  const parlays = (p.data || []).map(x=>norm({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
+  S.bets = [...b.data.map(norm), ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
+  const key = 'betsim_won_'+pid, prev = store.get(key), won = S.bets.filter(x=>x.status==='won' && !x.cashed);
   let cheered = false;
   if (prev != null){ const seen = new Set(JSON.parse(prev)), fresh = won.filter(x=>!seen.has(String(x.id)));
     if (fresh.length){ cheered = true; celebrate(fresh.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0), fresh.length); } }
   store.set(key, JSON.stringify(won.slice(0,400).map(x=>String(x.id))));
   // losses and refunds get a sound only (no message), and never on top of a win
-  const key2 = 'betsim_done_'+pid, prev2 = store.get(key2), done = S.bets.filter(x=>x.status==='lost'||x.status==='void');
+  const key2 = 'betsim_done_'+pid, prev2 = store.get(key2), done = S.bets.filter(x=>(x.status==='lost'||x.status==='void') && !x.cashed);
   if (prev2 != null && !cheered){ const seen = new Set(JSON.parse(prev2)), fresh = done.filter(x=>!seen.has(String(x.id)));
     if (fresh.length) sfx(fresh.some(x=>x.status==='lost') ? 'loss' : 'refund'); }
   store.set(key2, JSON.stringify(done.slice(0,400).map(x=>String(x.id))));
@@ -1081,14 +1094,15 @@ function renderBets(){
   const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   return head + (f==='settled' ? '' : xProjected()) + xTagChips() + shown.map(x=>{
     const stake = Number(x.stake), id = String(x.id), open = S.openBets.has(id);
-    const res = x.status==='won' ? ['+'+money(Number(x.payout)-stake), 'Won'] : x.status==='lost' ? ['−'+money(stake), 'Lost']
+    const cpl = Number(x.payout)-stake;
+    const res = x.cashed ? [(cpl>=0?'+':'−')+money(Math.abs(cpl)), 'Cashed out'] : x.status==='won' ? ['+'+money(Number(x.payout)-stake), 'Won'] : x.status==='lost' ? ['−'+money(stake), 'Lost']
               : x.status==='void' ? [money(x.payout), 'Refunded'] : [money(stake*x.odds), 'To return'];
     let title, sub, detail;
     if (x.legs){
       const sels = x.legs.map(l=>fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}));
       title = `${x.legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i>`; sub = esc(sels.join(' · '));
       detail = xParlayTrack(x) + x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
-        + kv('Stake', money(stake)) + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
+        + kv('Stake', money(stake)) + (x.cashed ? kv('Cashed out for', money(x.payout)) : '') + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
       title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = `${esc(t.market)} · ${esc(vs(x))}`;
@@ -1096,12 +1110,12 @@ function renderBets(){
                  : x.commence_time ? (new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
       const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles after the Super Bowl.' : 'Settles automatically after the game.') : '';
       detail = (isFut(x) ? kv('Market', 'Super Bowl winner') : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Super Bowl':'Kickoff', when) : '') + kv('Stake', money(stake))
-        + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
+        + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
-        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${xLiveLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
+        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
       <div class="bcd">${detail}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
   }).join('') + reset;
 }
@@ -1241,7 +1255,7 @@ function gProjCard(P, now){ // 9B
     <p class="muted small" style="margin:8px 0 0">Built from your last ${P.n} settled bets. You would land inside this range about 8 times in 10 if your results stay the same. A short hot or cold streak skews it. Not a prediction.</p></div>`;
 }
 function gLuck(){ // 2B: wins compared with what the prices you took implied
-  const done = S.bets.filter(x=>(x.status==='won' || x.status==='lost') && Number(x.odds) > 1); if (done.length < 10) return '';
+  const done = S.bets.filter(x=>(x.status==='won' || x.status==='lost') && !x.cashed && Number(x.odds) > 1); if (done.length < 10) return '';
   const ps = done.map(x=>1/Number(x.odds)), exp = ps.reduce((a,b)=>a+b,0), sd = Math.sqrt(ps.reduce((a,p)=>a+p*(1-p),0)), wins = done.filter(x=>x.status==='won').length, d = wins-exp, z = sd ? d/sd : 0;
   const hot = z >= .5, cold = z <= -.5, pos = 50 + Math.max(-1, Math.min(1, z/3))*50, c = hot ? 'ok' : cold ? 'no' : '';
   const say = Math.abs(z) < 1 ? 'That is well within normal luck.' : Math.abs(z) < 2 ? `A gap like this is common from luck alone over ${done.length} bets.` : z > 0 ? 'A gap this big is unusual. It could be skill or a rare lucky run; more bets will tell.' : 'A gap this big is unusual. It could be a rare unlucky run, or the picks are worse than their prices.';
@@ -1561,7 +1575,7 @@ function ticketData(x){
   const head = x.legs ? `${x.legs.length}-PICK PARLAY  ${fmtOdds(x.odds)}` : betTitle(x).market.toUpperCase();
   const foot = x.legs ? '' : vs(x).toUpperCase();
   const stake = Number(x.stake), win = stake*Number(x.odds)-stake;
-  const right = x.status==='won' ? `WON +${money(Number(x.payout)-stake)}` : x.status==='lost' ? 'LOST' : x.status==='void' ? 'REFUNDED' : `TO WIN ${money(win)}`;
+  const right = x.cashed ? `CASHED OUT ${money(x.payout)}` : x.status==='won' ? `WON +${money(Number(x.payout)-stake)}` : x.status==='lost' ? 'LOST' : x.status==='void' ? 'REFUNDED' : `TO WIN ${money(win)}`;
   return { date, legs, head, foot, left: `STAKE ${money(stake).replace('.00','')}`, right };
 }
 function drawTicket(x){
@@ -2256,7 +2270,7 @@ function renderFeed(){
     const title = x.kind==='parlay' ? `${legs.length}-Pick Parlay` : sel(legs[0]), sub = x.kind==='parlay' ? legs.map(sel).join(' · ') : `${marketTitle(legs[0].market_key)} · ${vs(legs[0])}`;
     return `<div class="card feed"><div class="fh">${fav(x.name)}<b>${esc(x.name)}</b><small>${ago(x.at)}</small></div>
       <div class="fb"><span class="t"><b>${esc(title)} <i>${fmtOdds(x.odds)}</i></b><small>${esc(sub)} · ${money(x.stake).replace('.00','')}</small></span>${
-        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : lsum[i] ? '' : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':'Refunded'}</span>`}</div>${
+        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : lsum[i] ? '' : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':x.status==='cashed'?'Cashed out':'Refunded'}</span>`}</div>${
         lsum[i] ? `<div class="clv livel" style="padding:8px 0 0"><small>${lsum[i].small}</small>${lsum[i].pill}</div>` : ''}${x.id!=null ? rxRow(x, i) : ''}</div>`; }).join('')
     + '<p class="disclaimer">Copying uses today’s real odds, which may differ from what your friend got.</p>';
 }
@@ -2677,7 +2691,7 @@ function myStats(){
   return { w, l: done.length-w, n: done.length, ret: st > 0 ? done.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0)/st*100 : 0, fav: [...m].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—' };
 }
 const BADGES = { streak5:['5','5 wins in a row'], parlay:['P','Parlay hit'], bets25:['25','25 settled bets'], beatbot:['B','Ahead of the Coin-Flip Bot'] };
-const stWord = s => s==='won' ? 'Won' : s==='lost' ? 'Lost' : s==='void' ? 'Refunded' : 'Open', stCls = s => s==='won' ? 'sw-ok' : s==='lost' ? 'sw-no' : '';
+const stWord = s => s==='won' ? 'Won' : s==='lost' ? 'Lost' : s==='void' ? 'Refunded' : s==='cashed' ? 'Cashed out' : 'Open', stCls = s => s==='won' ? 'sw-ok' : s==='lost' ? 'sw-no' : '';
 function renderPrivacy(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + '<div class="empty"><b>Sign in first</b>A public profile uses your username. Set one up under Profile › Account.</div>';
@@ -2787,7 +2801,7 @@ function renderInsightsTab(){
   const list = insFiltered(all), chips = insChips(all, list);
   if (!list.some(isDone)) return chips + '<div class="empty"><b>No settled bets match</b>Try a wider date range or clear the filters.<br><button class="btn ghost" data-ifclear="1">Clear filters</button></div>';
   S.bets = list;
-  try { return chips + link + insHeadline() + renderInsights() + insLuck() + insExpected() + xCloseInsights() + insCloseStrip() + insCloseCalls() + insTiming() + xSizing() + insStakes() + insParlayReplay() + insDrawdown() + xTagInsights(); }
+  try { return chips + link + insHeadline() + renderInsights() + insLuck() + insExpected() + xCloseInsights() + insCloseStrip() + insCloseCalls() + insTiming() + xSizing() + insStakes() + insParlayReplay() + insCashOut() + insDrawdown() + xTagInsights(); }
   finally { S.bets = all; }
 }
 function insClick(d){
@@ -2820,7 +2834,7 @@ function insTable(done){
 
 // ----- 4A + 4B: wins and profit the prices implied, margin removed using the other side's real price -----
 function insFair(done){
-  return done.filter(x=>!x.legs && X.fair?.[x.id] > 1 && Number(x.odds) > 1).map(x=>{ const a = 1/Number(x.odds), b = 1/Number(X.fair[x.id]); return { x, p: a/(a+b) }; }).sort((a,b)=>gTime(a.x)-gTime(b.x));
+  return done.filter(x=>!x.legs && !x.cashed && X.fair?.[x.id] > 1 && Number(x.odds) > 1).map(x=>{ const a = 1/Number(x.odds), b = 1/Number(X.fair[x.id]); return { x, p: a/(a+b) }; }).sort((a,b)=>gTime(a.x)-gTime(b.x));
 }
 function insLuck(){
   const done = S.bets.filter(isDone), F = insFair(done); if (F.length < 5) return '';
@@ -2880,7 +2894,7 @@ function marginOf(x){
   return x.sel_label==='Over' ? hs+as-pt : x.sel_label==='Under' ? pt-(hs+as) : null;
 }
 function insCloseCalls(){
-  const L = S.bets.filter(isDone).map(x=>({ x, m:marginOf(x) })).filter(q=>q.m!=null); if (L.length < 5) return '';
+  const L = S.bets.filter(x=>isDone(x) && !x.cashed).map(x=>({ x, m:marginOf(x) })).filter(q=>q.m!=null); if (L.length < 5) return '';
   const C = L.filter(q=>Math.abs(q.m) <= 3), w = C.filter(q=>q.x.status==='won').length, net = C.reduce((a,q)=>a+plOf(q.x),0);
   const top = [...C].sort((a,b)=>Math.abs(a.m)-Math.abs(b.m) || gTime(b.x)-gTime(a.x)).slice(0,4);
   const score = x => `${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`;
@@ -2930,7 +2944,7 @@ function insStakes(){
 
 // ----- 9B: the same parlay legs as single bets, stake split evenly -----
 function insParlayReplay(){
-  const P = S.bets.filter(x=>x.legs?.length && isDone(x) && x.legs.every(l=>['won','lost','void'].includes(l.status))); if (!P.length) return '';
+  const P = S.bets.filter(x=>x.legs?.length && isDone(x) && !x.cashed && x.legs.every(l=>['won','lost','void'].includes(l.status))); if (!P.length) return '';
   const R = P.map(x=>{ const n = x.legs.length, each = Number(x.stake)/n, ret = x.legs.reduce((a,l)=>a + (l.status==='won' ? each*Number(l.odds) : l.status==='void' ? each : 0), 0);
     return { x, n, each, single: ret - Number(x.stake), par: plOf(x), won: x.legs.filter(l=>l.status==='won').length }; }).sort((a,b)=>gTime(b.x)-gTime(a.x));
   const S1 = R.reduce((a,r)=>a+r.single,0), P1 = R.reduce((a,r)=>a+r.par,0);
@@ -3006,6 +3020,122 @@ function insHeadline(){
     ${more.length ? `<div class="card ins"><div class="gcap">MORE FINDINGS</div>${more.map(c=>`<div class="crow"><span class="t"><b>${esc(c.t)}</b><small>${nb(c.n)} · ${wrOf(c)}% won</small></span><b class="${cls(c.p)}">${pm2(c.p)}</b></div>`).join('')}
       <p class="ifoot">The headline is the finding with the largest dollar effect among groups with at least ${IMIN} settled bets.</p></div>` : ''}`;
 }
+
+// ----- cash out -----
+// The amount always comes from a real sportsbook price for the exact pick. The card shows what saved prices imply ("about");
+// tapping asks the server for a live price, which is fetched at most once a minute per market and shared by everyone.
+const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is no longer open for betting.', grading:'Waiting for the final result.',
+  lost:'A pick in this parlay has lost.', budget:'Live prices are used up for today. Try again tomorrow.', busy:'Couldn’t get a live price. Try again in a minute.',
+  low:'This bet has no cash out value right now.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
+function cashWhy(v, x){
+  if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
+  if (x.legs) return 'No sportsbook is offering one of these picks right now.';
+  const pt = x.sel_point == null ? null : Number(x.sel_point), f = n => x.market_key==='spreads' ? signed(n) : String(n);
+  return pt == null || x.sel_player ? 'No sportsbook is offering this pick right now.'
+    : `No sportsbook is offering ${f(pt)} right now.` + (v.detail != null && Number(v.detail)!==pt ? ` The line is ${f(Number(v.detail))}.` : '');
+}
+const cashAgo = at => { const m = Math.round((Date.now() - new Date(at).getTime())/60000); return m < 1 ? 'under a minute ago' : m < 90 ? `${m} min ago` : `${Math.round(m/60)} hr ago`; };
+function cashLine(x){
+  if (x.status!=='pending') return '';
+  const v = S.cash?.get(String(x.id)); if (!v || ['unsupported','settled','gone','lost','grading'].includes(v.reason)) return '';
+  const id = esc(String(x.id));
+  if (v.amount != null) return `<div class="cob"><button class="cobtn" data-cash="${id}">Cash out · about <b class="${Number(v.amount) >= Number(x.stake) ? 'sw-ok' : 'sw-no'}">${money(v.amount)}</b></button><small>From the price ${cashAgo(v.at)} · tap for a live offer</small></div>`;
+  if (v.reason==='tap') return `<div class="cob"><button class="cobtn" data-cash="${id}">Cash out</button><small>Tap for a live offer</small></div>`;
+  return `<div class="cob"><button class="cobtn" disabled>Cash out unavailable</button><small>${esc(cashWhy(v, x))} <button class="linkb" data-cash="${id}">Check again</button></small></div>`;
+}
+const cashMode = () => ['higher','pct2'].includes(store.get('betsim_comode')) ? store.get('betsim_comode') : 'ask';
+const cashKey = x => ({ kind: x.legs ? 'parlay' : 'single', id: Number(String(x.id).replace(/^p/, '')) });
+function cashEnd(){ clearInterval(S.coT); S.co = null; }
+function cashOpen(id){ const x = S.bets.find(b=>String(b.id)===String(id) && b.status==='pending'); if (!x) return; cashEnd(); S.co = { x, st:'load', pct:100 }; cashQuote(); }
+async function cashQuote(){
+  const c = S.co; if (!c) return; c.st = 'load'; clearInterval(S.coT); cashDraw();
+  let q;
+  try { const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'quote', player: pid, ...cashKey(c.x) } }); q = error || !data ? { ok:false, reason:'busy' } : data; }
+  catch { q = { ok:false, reason:'busy' }; }
+  if (S.co !== c) return;
+  if (q.ok && q.amount != null){ c.st = 'offer'; c.q = q; c.old = null; cashHold(); }
+  else { c.st = 'none'; c.q = q.reason ? q : { ok:false, reason:'busy' };
+    if (!['busy','budget'].includes(c.q.reason)){ S.cash?.set(String(c.x.id), { ...c.q, id:String(c.x.id) }); render(); } }
+  cashDraw();
+}
+function cashHold(){ // an offer can be confirmed for 15 seconds
+  const c = S.co; c.until = Date.now() + 15000; clearInterval(S.coT);
+  S.coT = setInterval(()=>{ const k = S.co; if (!k || !['offer','changed'].includes(k.st) || !$('#dlg2').classList.contains('open')) return clearInterval(S.coT);
+    const left = k.until - Date.now(); if (left <= 0){ clearInterval(S.coT); k.st = 'expired'; return cashDraw(); }
+    const bar = $('#coBar'), sec = $('#coSec'); if (bar) bar.style.width = (left/150)+'%'; if (sec) sec.textContent = `Offer holds for ${Math.ceil(left/1000)} more second${Math.ceil(left/1000)===1?'':'s'}`; }, 200);
+}
+function cashPart(){ const c = S.co, st = Number(c.x.stake); let cs = Math.round(st*c.pct)/100; if (cs < 0.01 || st - cs < 0.01) cs = st; return { st, cs, pay: Math.round(Number(c.q.amount)*cs/st*100)/100 }; }
+function cashFill(){
+  const c = S.co; if (!c || !$('#coAmt')) return; const { st, cs, pay } = cashPart(), d = pay - cs, part = cs < st, kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  $('#coAmt').textContent = money(pay);
+  $('#coSub').className = d >= 0 ? 'sw-ok' : 'sw-no'; $('#coSub').textContent = `${d>=0?'+':'−'}${money(Math.abs(d))} on ${part ? 'that' : 'your'} ${money(cs)} stake`;
+  $('#coPctL').textContent = part ? `${c.pct}% of the bet` : 'The whole bet';
+  $('#coStay').innerHTML = part ? kv('Cash out now', `<span class="sw-ok">${money(pay)}</span>`) + kv(`Stays on at ${fmtOdds(c.x.odds)}`, money(st-cs)) + kv('Still to win', money((st-cs)*(Number(c.x.odds)-1))) : '';
+  $('#coGo').textContent = `${c.st==='changed' ? 'Accept' : 'Cash out'} ${money(pay)}`;
+}
+function cashDraw(){
+  const c = S.co; if (!c) return; const x = c.x;
+  const line = `<p class="coline">${esc(x.legs ? `${x.legs.length}-pick parlay` : betTitle(x).sel)} · ${money(x.stake)} at ${fmtOdds(x.odds)}</p>`;
+  const keep = t => `<button class="btn ghost" id="dlgClose" style="margin-top:8px">${t}</button>`;
+  let h;
+  if (c.st==='load') h = `<h2 class="cond">CASH OUT</h2>${line}<div class="loading small" role="status">Getting a live price…</div>${keep('Cancel')}`;
+  else if (c.st==='offer' || c.st==='changed') h = `<h2 class="cond">${c.st==='changed' ? 'OFFER CHANGED' : 'CASH OUT'}</h2>${line}`
+    + (c.st==='changed' ? `<div class="cowarn">The price moved while you were deciding${c.old != null ? ` · was ${money(c.old)}` : ''}</div>` : '')
+    + `<div class="cobig"><b id="coAmt"></b><small id="coSub"></small></div>
+      <label class="cosl"><input type="range" id="coPct" min="5" max="100" step="5" value="${c.pct}" aria-label="Share of the bet to cash out"><span><span>5%</span><b id="coPctL"></b><span>All</span></span></label>
+      <div class="costay" id="coStay"></div>
+      <div class="gcap" style="margin-top:12px">IF THE PRICE MOVES BEFORE I CONFIRM</div>${xseg([['ask','Ask me'],['higher','Accept higher'],['pct2','Within 2%']], cashMode(), 'comode')}
+      <div class="cotimer"><div><i id="coBar"></i></div><small id="coSec" role="status"></small></div>
+      <button class="btn" id="coGo"></button>${keep('Keep my bet')}`;
+  else if (c.st==='expired') h = `<h2 class="cond">CASH OUT</h2>${line}<p>That offer has expired. Prices move quickly, so an offer only holds for a few seconds.</p><button class="btn" id="coAgain">Get a new offer</button>${keep('Keep my bet')}`;
+  else h = `<h2 class="cond">CASH OUT UNAVAILABLE</h2>${line}<p>${esc(cashWhy(c.q, x))} Your bet is still on.</p>`
+    + (['no_line','paused','busy'].includes(c.q.reason) ? '<button class="btn ghost" id="coAgain">Try again</button>' : '') + keep('Close');
+  openDlg(h); cashFill();
+}
+async function cashGo(){
+  const c = S.co; if (!c || c.busy || !c.q) return; c.busy = true; $('#coGo').disabled = true;
+  const { data, error } = await sb.rpc('cash_out', { p_player: pid, p_kind: cashKey(c.x).kind, p_id: cashKey(c.x).id, p_pct: c.pct, p_expect: c.q.amount, p_mode: cashMode() });
+  c.busy = false; if (S.co !== c) return;
+  if (error){ cashEnd(); closeDlg(); toast(error.message); await loadBets(); return render(); }
+  if (data.ok){ const part = Number(data.left) > 0; cashEnd(); closeDlg(); setPlayer({ ...S.player, balance: data.balance });
+    toast(`Cashed out ${money(data.paid)}` + (part ? ` · ${money(data.left)} still on` : '')); await loadBets(); return render(); }
+  if (data.changed){ c.old = c.q.amount; c.q = { ...c.q, amount: data.amount, full: data.full }; c.st = 'changed'; cashHold(); return cashDraw(); }
+  if (data.reason==='expired'){ clearInterval(S.coT); c.st = 'expired'; return cashDraw(); }
+  clearInterval(S.coT); c.st = 'none'; c.q = data; cashDraw();
+}
+function cashClick(t){
+  const d = t.dataset;
+  if (d.cash) cashOpen(d.cash);
+  else if (t.id==='coGo') cashGo();
+  else if (t.id==='coAgain') cashQuote();
+  else if (d.comode && S.co){ store.set('betsim_comode', d.comode); cashDraw(); }
+  else { if (t.id==='dlgClose' && S.co) cashEnd(); return false; }
+  return true;
+}
+document.addEventListener('input', e=>{ if (e.target.id==='coPct' && S.co){ S.co.pct = Number(e.target.value); cashFill(); } });
+// What a cashed-out bet would have paid if left alone (null until every pick is decided)
+function rideOf(x){
+  const st = Number(x.stake);
+  if (x.legs){ if (x.legs.some(l=>l.status==='lost')) return 0; if (!x.legs.every(l=>l.status==='won' || l.status==='void')) return null;
+    return r2(st * x.legs.reduce((a,l)=>a * (l.status==='won' ? Number(l.odds) : 1), 1)); }
+  const r = x.final_result; return r==='won' ? r2(st*Number(x.odds)) : r==='lost' ? 0 : r==='void' ? st : null;
+}
+function insCashOut(){
+  const C = S.bets.filter(x=>x.cashed); if (!C.length) return '';
+  const K = C.map(x=>({ x, got:Number(x.payout), ride:rideOf(x) })), D = K.filter(k=>k.ride != null), open = K.length - D.length;
+  const lost = D.filter(k=>k.ride < k.got), won = D.filter(k=>k.ride > k.got), sum = (a, f) => a.reduce((t,k)=>t+f(k), 0);
+  const saved = sum(lost, k=>k.got-k.ride), gave = sum(won, k=>k.ride-k.got), net = saved - gave, mx = Math.max(saved, gave, 0.01);
+  const taken = Math.round(sum(K, k=>k.got/(Number(k.x.stake)*Number(k.x.odds)))/K.length*100), n = (a, w) => `${a} ${w}${a===1?'':'s'}`;
+  const row = (l, s, v) => `<div class="codv"><span class="t"><b>${l}</b><small>${s}</small></span><span class="bar"><i class="${v>=0?'pos':'neg'}" style="width:${Math.max(2, Math.abs(v)/mx*50)}%"></i></span><b class="${cls(v)}">${pm2(v)}</b></div>`;
+  const head = D.length ? `<b class="big ${cls(net)}">${pm2(net)}</b><small>${net >= 0 ? 'better off' : 'worse off'} than letting ${D.length===1 ? 'it' : 'all '+D.length} ride</small>`
+    : `<b class="big">${C.length}</b><small>${n(C.length, 'cash out').replace(/^\d+ /, '')} so far · results still to come</small>`;
+  return `<div class="card ins"><div class="lmh"><span>Cash out record</span><span class="muted small">${n(C.length, 'cash out')}</span></div>
+    <div class="cohead">${head}</div>
+    ${D.length ? `<div class="gcap">AGAINST LETTING IT RIDE</div>${row('Bet then lost', n(lost.length, 'cash out'), saved)}${row('Bet then won', n(won.length, 'cash out'), -gave)}` : ''}
+    <div class="tiles three" style="margin-top:10px"><div class="tile"><b>${C.length}</b><small>Cash outs</small></div><div class="tile"><b>${taken}%</b><small>Avg taken</small></div><div class="tile"><b class="${D.length && lost.length*2 >= D.length ? 'sw-ok' : ''}">${D.length ? `${lost.length} of ${D.length}` : '—'}</b><small>In front</small></div></div>
+    <p class="ifoot">Compares what you took with what the bet would have paid at the final whistle.${open ? ` ${n(open, 'bet')} still to finish.` : ''} “Avg taken” is the cash out as a share of the full payout.</p></div>`;
+}
+
 // ----- wiring -----
 const XPAGES = { friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
   limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'],
@@ -3300,6 +3430,7 @@ async function xGo(k){
 }
 async function xClick(t){
   const d = t.dataset;
+  if (cashClick(t)) return true;
   if (await yClick(t)) return true;
   if (await xClick2(t)) return true;
   if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
