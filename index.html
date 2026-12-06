@@ -252,10 +252,10 @@
   .rrow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;width:100%;background:none;border:0;text-align:left;color:var(--text)}
   .rrow.on{background:var(--hl)}
   .rrow .mk{width:12px;height:12px;border-radius:50%;flex:none;box-sizing:border-box}
-  .mk.won{background:var(--up)}.mk.lost{border:2.5px solid var(--down)}.mk.void{border:2.5px solid var(--muted)}
+  .mk.won{background:var(--accent-ink)}.mk.lost{border:2.5px solid var(--danger)}.mk.void{border:2.5px solid var(--muted)}
   .rrow .t{flex:1;min-width:0}.rrow .t div{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rrow .t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rrow .a{font-size:15px;font-weight:700;flex:none}.a.won{color:var(--up)}.a.lost{color:var(--down)}.a.void{color:var(--muted)}
+  .rrow .a{font-size:15px;font-weight:700;flex:none}.a.won{color:var(--accent-ink)}.a.lost{color:var(--danger)}.a.void{color:var(--muted)}
   .startedw{text-align:center;color:var(--muted);font-size:12px;margin:-2px 0 4px}
   /* loading: pulsing placeholders + sliding bar */
   .pbar{height:3px;margin:10px -18px 0;position:relative;overflow:hidden;visibility:hidden}
@@ -1137,17 +1137,19 @@ function renderGraphs(){
   const vals = G.pts.map(p=>p.v).concat(P ? [P.lo[P.M], P.hi[P.M]] : [], BT ? BT.v.filter(v=>v!=null) : []), lo = Math.min(...vals, G.pts[0].v), hi = Math.max(...vals, G.pts[0].v), pad = Math.max((hi-lo)*0.08, 5);
   G.x = j => 14 + j*(PW-28)/(n-1); G.y = v => T + (hi+pad-v)/((hi+pad)-(lo-pad))*(B-T); G.W = W; G.PW = PW;
   const line = G.pts.map((p,j)=>`${G.x(j).toFixed(1)},${G.y(p.v).toFixed(1)}`).join(' ');
-  const area = `M${G.x(0)},${B} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${B} Z`;
+  const y0 = G.y(G.pts[0].v), area0 = `M${G.x(0)},${y0.toFixed(1)} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${y0.toFixed(1)} Z`;
+  G.dotCol = j => G.pts[j].v < G.pts[0].v ? 'var(--danger)' : 'var(--accent-ink)';
   const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.status==='won'?'var(--accent-ink)':p.bet.status==='lost'?'var(--danger)':'var(--muted)';
     return p.bet.status==='won' ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
   const chart = `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bankroll after each settled bet. Drag to explore.">
     <line x1="0" x2="${W}" y1="${G.y(G.pts[0].v)}" y2="${G.y(G.pts[0].v)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/>
-    <path d="${area}" fill="var(--accent-ink)" fill-opacity=".10"/>
-    ${gBotLine(G)}<polyline points="${line}" fill="none" stroke="var(--accent-ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <defs><clipPath id="gUp"><rect x="0" y="0" width="${W}" height="${y0.toFixed(1)}"/></clipPath><clipPath id="gDn"><rect x="0" y="${y0.toFixed(1)}" width="${W}" height="${(H-y0).toFixed(1)}"/></clipPath></defs>
+    <path d="${area0}" fill="var(--accent-ink)" fill-opacity=".10" clip-path="url(#gUp)"/><path d="${area0}" fill="var(--danger)" fill-opacity=".10" clip-path="url(#gDn)"/>
+    ${gBotLine(G)}<polyline points="${line}" fill="none" stroke="var(--accent-ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" clip-path="url(#gUp)"/><polyline points="${line}" fill="none" stroke="var(--danger)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" clip-path="url(#gDn)"/>
     ${dots}${gFan(G, P, W, T, B)}${gMarks(G, PW, B)}
     <line id="scrubLine" x1="${G.x(i)}" x2="${G.x(i)}" y1="${T-12}" y2="${B+6}" stroke="var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="${S.scrub!=null?1:0}"/>
     ${BT ? `<circle id="scrubDotB" cx="${G.x(i)}" cy="${G.y(BT.v[i] ?? G.pts[i].v)}" r="5" fill="var(--up)" stroke="var(--bg)" stroke-width="3" opacity="${BT.v[i]==null?0:1}"/>` : ''}
-    <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="var(--accent-ink)" stroke="var(--bg)" stroke-width="3"/>
+    <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="${G.dotCol(i)}" stroke="var(--bg)" stroke-width="3"/>
   </svg></div>`;
   const inRange = G.pts.slice(1).map(p=>p.bet);
   const won = inRange.filter(b=>b.status==='won').length, lost = inRange.filter(b=>b.status==='lost').length;
@@ -1163,7 +1165,7 @@ function renderGraphs(){
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
   return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div>${BT ? `<div class="gbot" id="gb">${gBotHero(i)}</div>` : ''}</div>
-    ${chart}${P || BT ? `<div class="gleg">${BT ? `<span><i class="ln"></i>You</span><span><i class="ln bot"></i>${esc(BT.name)}</span>` : ''}${P ? '<span><i></i>Likely range after your next 20 bets</span>' : ''}</div>` : ''}${ranges}${gRoster()}${gBotCard()}${tiles}
+    ${chart}${P || BT ? `<div class="gleg">${BT ? `<span><i class="ln"></i>You</span><span><i class="ln bot"></i>${esc(BT.name)}</span>` : ''}${P ? '<span><i style="background:var(--muted)"></i>Likely range after your next 20 bets</span>' : ''}</div>` : ''}${ranges}${gRoster()}${gBotCard()}${tiles}
     ${gStreaks(G)}${gProjCard(P, G.pts[n-1].v)}${gLuck()}${gCloseTrend()}${gTypes(G)}${gCrowd()}
     <div class="report"><h3 class="cond">SETTLED BETS</h3>${shown.join('')}
     ${rows.length>shown.length?`<button class="showall" style="padding:8px 10px" data-expand="report">Show all ${rows.length} ›</button>`:''}</div>
@@ -1210,7 +1212,7 @@ function gStreaks(G){
   const R = gRuns(G), row = (k, v, c) => `<div class="pjr"><span>${k}</span><b class="${c ? 'sw-'+c : ''}">${v}</b></div>`, runTxt = r => r.n ? `${r.n} bet${r.n===1?'':'s'} · ${sm(r.p)}` : '—';
   const cur = R.cur ? `${R.cur.n} ${R.cur.k==='w' ? (R.cur.n===1?'win':'wins') : (R.cur.n===1?'loss':'losses')}` : '—';
   return `<div class="card gcard"><div class="gcap">HIGHS, LOWS AND RUNS</div><div style="margin-top:4px">${row('Peak bankroll', gm0(R.peak), 'ok')}${row('Low point', gm0(R.low), R.low < G.pts[0].v ? 'no' : '')}
-    ${row('From peak now', R.end >= R.peak ? 'At your peak' : sm(R.end-R.peak), R.end >= R.peak ? 'ok' : 'warn')}${row('Longest winning run', runTxt(R.run.w), R.run.w.n ? 'ok' : '')}${row('Longest losing run', runTxt(R.run.l), R.run.l.n ? 'no' : '')}${row('Current run', cur)}</div></div>`;
+    ${row('From peak now', R.end >= R.peak ? 'At your peak' : sm(R.end-R.peak), R.end >= R.peak ? 'ok' : 'no')}${row('Longest winning run', runTxt(R.run.w), R.run.w.n ? 'ok' : '')}${row('Longest losing run', runTxt(R.run.l), R.run.l.n ? 'no' : '')}${row('Current run', cur)}</div></div>`;
 }
 function gProj(now){ // 9: where the next 20 bets could land, from the player's own last 30 results. An estimate, never a prediction.
   const done = S.bets.filter(x=>x.status==='won' || x.status==='lost').sort((a,b)=>gTime(a)-gTime(b) || a.id-b.id).slice(-30);
@@ -1223,19 +1225,19 @@ function gFan(G, P, W, T, B){ // 9A: the range drawn as a widening band after th
   const n = G.pts.length, x0 = G.x(n-1), x1 = W-50, X = k => x0 + k*(x1-x0)/P.M, pt = (k, v) => `${X(k).toFixed(1)},${G.y(v).toFixed(1)}`, ks = [...Array(P.M+1).keys()];
   const lab = (v, bold) => `<text x="${x1+5}" y="${(G.y(v)+4).toFixed(1)}" font-size="11" font-weight="${bold?700:500}" fill="var(--${bold?'text':'muted'})">${gm0(v)}</text>`;
   const sep = G.y(P.hi[P.M]) < G.y(P.mid[P.M])-13 && G.y(P.lo[P.M]) > G.y(P.mid[P.M])+13;
-  return `<g aria-label="Likely range after your next 20 bets: ${gm0(P.lo[P.M])} to ${gm0(P.hi[P.M])}"><path d="M${ks.map(k=>pt(k, P.hi[k])).join(' L')} L${ks.slice().reverse().map(k=>pt(k, P.lo[k])).join(' L')} Z" fill="var(--accent-ink)" fill-opacity=".2"/>
-    <polyline points="${ks.map(k=>pt(k, P.mid[k])).join(' ')}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-dasharray="5 5"/>
+  return `<g aria-label="Likely range after your next 20 bets: ${gm0(P.lo[P.M])} to ${gm0(P.hi[P.M])}"><path d="M${ks.map(k=>pt(k, P.hi[k])).join(' L')} L${ks.slice().reverse().map(k=>pt(k, P.lo[k])).join(' L')} Z" fill="var(--muted)" fill-opacity=".2"/>
+    <polyline points="${ks.map(k=>pt(k, P.mid[k])).join(' ')}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-dasharray="5 5" clip-path="url(#gUp)"/><polyline points="${ks.map(k=>pt(k, P.mid[k])).join(' ')}" fill="none" stroke="var(--danger)" stroke-width="2" stroke-dasharray="5 5" clip-path="url(#gDn)"/>
     <line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${T-12}" y2="${B+6}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 4"/>
     <text x="${(x0+6).toFixed(1)}" y="${T-4}" font-size="11" fill="var(--muted)">Next 20 bets</text>${sep ? lab(P.hi[P.M]) + lab(P.lo[P.M]) : ''}${lab(P.mid[P.M], true)}</g>`;
 }
 function gProjCard(P, now){ // 9B
   if (!P) return '';
-  const lo = P.lo[P.M], mid = P.mid[P.M], hi = P.hi[P.M], at = hi > lo ? Math.max(0, Math.min(100, (now-lo)/(hi-lo)*100)) : 50, tl = (k, v) => `<div><b class="cond">${gm0(v)}</b><small>${k}</small></div>`;
+  const lo = P.lo[P.M], mid = P.mid[P.M], hi = P.hi[P.M], at = hi > lo ? Math.max(0, Math.min(100, (now-lo)/(hi-lo)*100)) : 50, s0 = S.G?.pts?.[0]?.v ?? now, tl = (k, v) => `<div><b class="cond ${v > s0 ? 'sw-ok' : v < s0 ? 'sw-no' : ''}">${gm0(v)}</b><small>${k}</small></div>`;
   return `<div class="card gcard"><div class="lmh" style="margin:0"><span class="gcap">AFTER YOUR NEXT 20 BETS</span><span class="xpill" style="color:var(--accent-ink)">Estimate</span></div>
     <div class="ptiles">${tl('Cold run', lo)}${tl('Typical', mid)}${tl('Hot run', hi)}</div>
-    <div class="lmeter" style="height:42px"><div class="trk"></div><div class="fill" style="left:0;right:0;background:var(--accent-ink);opacity:.5"></div><div class="pin" style="left:${at.toFixed(0)}%"></div>
+    <div class="lmeter" style="height:42px"><div class="trk"></div><div class="fill" style="left:0;right:0;background:var(--muted);opacity:.5"></div><div class="pin" style="left:${at.toFixed(0)}%"></div>
       <small style="left:${Math.max(12, Math.min(88, at)).toFixed(0)}%;transform:translateX(-50%);white-space:nowrap">now ${gm0(now)}</small></div>
-    <div><div class="pjr"><span>Your average per bet</span><b>${sm(P.mean)}</b></div><div class="pjr"><span>Typical swing per bet</span><b>±${gm0(P.sd)}</b></div></div>
+    <div><div class="pjr"><span>Your average per bet</span><b class="${P.mean > 0 ? 'sw-ok' : P.mean < 0 ? 'sw-no' : ''}">${sm(P.mean)}</b></div><div class="pjr"><span>Typical swing per bet</span><b>±${gm0(P.sd)}</b></div></div>
     <p class="muted small" style="margin:8px 0 0">Built from your last ${P.n} settled bets. You would land inside this range about 8 times in 10 if your results stay the same. A short hot or cold streak skews it. Not a prediction.</p></div>`;
 }
 function gLuck(){ // 2B: wins compared with what the prices you took implied
@@ -1254,13 +1256,13 @@ function gCloseTrend(){ // 3A: share of the last 10 tracked bets that beat the c
   const roll = []; for (let j=4;j<rows.length;j++){ const w = rows.slice(Math.max(0, j-9), j+1); roll.push(w.filter(q=>q.c.r>0).length/w.length*100); }
   const beat = rows.filter(q=>q.c.r>0).length, share = Math.round(beat/rows.length*100), W = 340, H = 150, X = j => 8 + j*(W-52)/(roll.length-1), Y = v => 14 + (100-v)/100*(H-28), last = roll[roll.length-1];
   const pts = roll.map((v,j)=>`${X(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), ln = (clip, col) => `<polyline clip-path="url(#${clip})" points="${pts}" fill="none" stroke="var(--${col})" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-  return `<div class="card gcard"><div class="gcap">BEAT THE CLOSE</div><div class="clvbig"><b class="xnum pos">${share}%</b><small>${beat} of ${rows.length} tracked bets got a better price than the final line</small></div>
+  return `<div class="card gcard"><div class="gcap">BEAT THE CLOSE</div><div class="clvbig"><b class="xnum ${share >= 50 ? 'pos' : 'neg'}">${share}%</b><small>${beat} of ${rows.length} tracked bets got a better price than the final line</small></div>
     <div class="lmh" style="margin:10px 0 0"><span style="font-size:13px">Last 10 bets, rolling</span><span class="muted small">higher is better</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%" role="img" aria-label="Share of your last 10 tracked bets that beat the closing line, over time. Now ${Math.round(last)} percent.">
       <defs><clipPath id="cvUp"><rect x="0" y="0" width="${W}" height="${Y(50)}"/></clipPath><clipPath id="cvDn"><rect x="0" y="${Y(50)}" width="${W}" height="${H}"/></clipPath></defs>
       <rect x="0" y="${Y(100)}" width="${W-40}" height="${Y(50)-Y(100)}" fill="var(--accent-ink)" fill-opacity=".06"/><rect x="0" y="${Y(50)}" width="${W-40}" height="${Y(0)-Y(50)}" fill="var(--danger)" fill-opacity=".06"/>
       <line x1="0" x2="${W-40}" y1="${Y(50)}" y2="${Y(50)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5"/>${Math.abs(last-50) < 9 ? '' : `<text x="${W-36}" y="${Y(50)+4}" font-size="11" fill="var(--muted)">50%</text>`}
-      ${ln('cvUp','accent-ink')}${ln('cvDn','accent-ink')}<circle cx="${X(roll.length-1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="5" fill="var(--accent-ink)" stroke="var(--card)" stroke-width="2"/>
+      ${ln('cvUp','accent-ink')}${ln('cvDn','danger')}<circle cx="${X(roll.length-1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="5" fill="var(--${last >= 50 ? 'accent-ink' : 'danger'})" stroke="var(--card)" stroke-width="2"/>
       <text x="${(X(roll.length-1)+9).toFixed(1)}" y="${(Y(last)+4).toFixed(1)}" font-size="12" font-weight="700" fill="var(--text)">${Math.round(last)}%</text></svg>
     <div class="lmh" style="margin:2px 0 0"><span class="muted small" style="font-weight:500">Tracked bet 5</span><span class="muted small" style="font-weight:500;margin-right:40px">Bet ${rows.length}</span></div>
     <p class="muted small" style="margin:8px 0 0">Above the dashed 50% line, more than half of your recent bets beat the closing line; below it, fewer. Counts single bets on the winner, spread or total that have a recorded closing line.</p></div>`;
@@ -1273,10 +1275,11 @@ function gTypes(G){ // 4B: one small graph per bet type, all on the same scale
   const cum = pl => { let v = 0; return [0, ...pl.map(p=>v+=p)]; }, all = { k:'All bets', w:ts.reduce((a,t)=>a+t.w,0), l:ts.reduce((a,t)=>a+t.l,0), c:cum(bets.map((_,j)=>ts.reduce((a,t)=>a+t.pl[j],0))) };
   const S_ = [all, ...ts.map(t=>({ ...t, c:cum(t.pl) }))], lo = Math.min(0, ...S_.flatMap(t=>t.c)), hi = Math.max(0, ...S_.flatMap(t=>t.c)), span = (hi-lo) || 1, W = 150, H = 60;
   const X = j => 2 + j*(W-4)/bets.length, Y = v => 5 + (hi-v)/span*(H-10);
-  const mini = t => { const end = t.c[t.c.length-1], col = end>=0 ? 'accent-ink' : 'danger', pts = t.c.map((v,j)=>`${X(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const mini = t => { const end = t.c[t.c.length-1], pts = t.c.map((v,j)=>`${X(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), id = 'yc' + (++yClipN), y0 = Y(0).toFixed(1), area = `M${X(0)},${y0} L${pts.replaceAll(' ',' L')} L${X(bets.length).toFixed(1)},${y0} Z`;
     return `<div class="gmini"><div><span>${esc(t.k)}</span><b class="cond sw-${end>=0?'ok':'no'}">${sm(end)}</b></div><small>${t.w}–${t.l} record</small>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.k)}: running profit, now ${sm(end)}"><line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5"/>
-      <path d="M${X(0)},${Y(0).toFixed(1)} L${pts.replaceAll(' ',' L')} L${X(bets.length).toFixed(1)},${Y(0).toFixed(1)} Z" fill="var(--${col})" fill-opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--${col})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`; };
+      <clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath>
+      ${['a','b'].map(k=>`<path d="${area}" fill="var(--${k==='a'?'accent-ink':'danger'})" fill-opacity=".12" clip-path="url(#${id}${k})"/><polyline points="${pts}" fill="none" stroke="var(--${k==='a'?'accent-ink':'danger'})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#${id}${k})"/>`).join('')}</svg></div>`; };
   return `<div class="swhead" style="padding-bottom:6px"><b>Profit by bet type</b><small>same scale · ${S.range==='week'?'this week':S.range==='month'?'this month':'all time'}</small></div><div class="gminis">${S_.map(mini).join('')}</div>`;
 }
 // ----- Coin-Flip Bot: a real account that bets $2 on a random side of every game's spread. Its history is never backfilled. -----
@@ -1317,7 +1320,7 @@ function setScrub(i, scroll){
   $('#gv').textContent = h.v; $('#gd').innerHTML = `${esc(h.d)} · <span>drag to explore</span>`; $('#gd').classList.toggle('neg', h.neg);
   const l = $('#scrubLine'), d = $('#scrubDot');
   l.setAttribute('x1', G.x(i)); l.setAttribute('x2', G.x(i)); l.setAttribute('opacity', 1);
-  d.setAttribute('cx', G.x(i)); d.setAttribute('cy', G.y(G.pts[i].v));
+  d.setAttribute('cx', G.x(i)); d.setAttribute('cy', G.y(G.pts[i].v)); d.setAttribute('fill', G.dotCol(i));
   const gb = $('#gb'), db = $('#scrubDotB'), bv = G.bot?.v[i]; if (gb) gb.innerHTML = gBotHero(i);
   if (db){ db.setAttribute('cx', G.x(i)); db.setAttribute('cy', G.y(bv ?? G.pts[i].v)); db.setAttribute('opacity', bv==null ? 0 : 1); }
   document.querySelectorAll('.rrow').forEach(r=>r.classList.toggle('on', Number(r.dataset.pt)===i));
@@ -2530,7 +2533,7 @@ function yLines(series, base, label, H=150){
 function gRoster(){
   const L = S.bots; if (!L?.length) return '';
   const rows = L.map(b=>{ let v = Number(b.start); const vals = [v, ...b.pts.map(p=>v += Number(p[1]))], pr = v - Number(b.start), on = b.key===S.botKey;
-    return `<button class="brow ${on?'on':''}" data-bot="${esc(b.key)}" role="radio" aria-checked="${on}">${bav(b.key)}<span class="t"><b>${esc(botShort(b.name))}</b><small>${esc(b.rule)}</small></span>${ySpark(vals, on ? 'var(--up)' : 'var(--muted)', Number(b.start))}<span class="p ${pr>0?'sw-ok':pr<0?'sw-no':''}">${signedMoney(pr)}</span><i class="rad" aria-hidden="true"></i></button>`; }).join('');
+    return `<button class="brow ${on?'on':''}" data-bot="${esc(b.key)}" role="radio" aria-checked="${on}">${bav(b.key)}<span class="t"><b>${esc(botShort(b.name))}</b><small>${esc(b.rule)}</small></span>${ySpark(vals, 'sign', Number(b.start))}<span class="p ${pr>0?'sw-ok':pr<0?'sw-no':''}">${signedMoney(pr)}</span><i class="rad" aria-hidden="true"></i></button>`; }).join('');
   const off = `<button class="brow ${S.botKey==='off'?'on':''}" data-bot="off" role="radio" aria-checked="${S.botKey==='off'}"><span class="t"><b>No bot</b><small>Hide the bot line</small></span><i class="rad" aria-hidden="true"></i></button>`;
   const since = new Date(Math.min(...L.map(b=>new Date(b.since)))).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">COMPARE WITH</span><small class="muted">profit since ${since}</small></div>
