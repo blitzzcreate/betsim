@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101114">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BetSim">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -218,6 +223,44 @@
   .skmk .g{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
   @media (prefers-reduced-motion:reduce){.sk,.pbar i{animation:none}}
   button:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+  /* line moves, movers, insights, sharing, accounts, reminders */
+  .mv{font-style:normal;font-size:9px;margin-left:3px;vertical-align:1px}.mv.up,.mvd.up{color:var(--good)}.mv.dn,.mvd.dn{color:var(--danger)}
+  .odd.sel .mv,.hb.sel .mv{color:var(--onsel)}
+  .mvd{font-style:normal;font-size:13px;flex:none;width:18px;text-align:center}
+  .lmh{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14px;margin-bottom:6px}
+  .lmrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .lmrow .t{flex:1;min-width:0}.lmrow .t b{display:block;font-size:14px}.lmrow .t small{color:var(--muted);font-size:12px}
+  .lmrow .now{font-size:16px;font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+  .mvrow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:var(--text);text-align:left;font:inherit}
+  .mvrow .t{flex:1;min-width:0}.mvrow .t b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.mvrow small{color:var(--muted);font-size:12px}
+  .leg .o s{display:block;color:var(--muted);font-weight:500;font-size:12px;text-align:right}
+  .leg.chg{background:var(--notice-bg);margin:0 -16px;padding-left:16px;padding-right:16px}.leg.chg .t div,.leg.chg .o{color:var(--notice-text)}
+  .leg.chg .t small,.leg.chg .o s,.leg.chg .rm{color:var(--notice-text)}
+  .linkbtn{background:none;border:0;color:var(--muted);font-size:13px;font-weight:600;text-decoration:underline;padding:10px 0 0;display:block;margin:0 auto}
+  .swbox{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .swbox small{display:block;color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase}.swbox:last-of-type{margin-bottom:14px}
+  .share{background:none;border:1px solid var(--line);border-radius:999px;color:var(--text);font-size:12px;font-weight:600;padding:5px 12px;margin-top:8px}
+  .ticket{display:block;width:100%;max-width:340px;margin:0 auto 14px;border-radius:6px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tiles.two{grid-template-columns:1fr 1fr}
+  .tile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ibar{display:grid;grid-template-columns:96px 1fr 64px;align-items:center;gap:8px;padding:6px 0}
+  .ibar .l{font-size:13px;font-weight:600}.ibar .l small{display:block;color:var(--muted);font-weight:500;font-size:11px}
+  .ibar .trk{position:relative;height:16px;background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat}
+  .ibar .trk i{position:absolute;top:2px;bottom:2px;min-width:2px}.ibar .trk i.pos{left:50%;background:var(--up);border-radius:0 4px 4px 0}.ibar .trk i.neg{right:50%;background:var(--down);border-radius:4px 0 0 4px}
+  .ibar b{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+  .ileg{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:6px}.ileg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.ileg i.pos{background:var(--up)}.ileg i.neg{background:var(--down)}
+  .say{padding:8px 0;border-top:1px solid var(--line)}.say b{display:block;font-size:14px}.say small{color:var(--muted);font-size:12px}
+  .trow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.trow i{width:4px;height:22px;border-radius:2px;flex:none}
+  .trow span{flex:1;font-size:18px;text-transform:uppercase}.trow small{color:var(--muted);font-size:12px}.trow b{min-width:60px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+  .swrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+  .swrow b{display:block;font-size:14px}.swrow small{color:var(--muted);font-size:12px}
+  .sw{flex:none;width:48px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--card2);position:relative;padding:0}
+  .sw i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s}
+  .sw.on{background:var(--text);border-color:var(--text)}.sw.on i{transform:translateX(20px);background:var(--bg)}
+  .fld{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:10px}
+  .fld input{display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:16px;font-weight:500;padding:10px 12px;width:100%;margin-top:4px}
+  .codebox{display:flex;gap:6px;justify-content:center;margin:8px 0 10px}.codebox span{width:40px;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:30px}
+  .dlg .box{max-height:92vh;overflow-y:auto}
 </style>
 </head>
 <body>
@@ -249,6 +292,7 @@
   <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
   <div class="slipnote" id="slipNote" role="status"></div>
   <button class="btn" id="placeBtn">Place bet</button>
+  <button class="linkbtn" id="rmChanged" style="display:none">Remove changed pick</button>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="addMore" style="flex:2">+ Add more picks</button><button class="btn ghost" id="clearSlip" style="flex:1">Clear</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -263,6 +307,7 @@
     <button class="btn ghost" id="startCancel" style="margin-top:8px">Cancel</button>
   </div>
 </div>
+<div class="dlg" id="dlg2" role="dialog" aria-modal="true"><div class="box" id="dlg2Box"></div></div>
 
 <script src="supabase.js"></script>
 <script type="module">
@@ -274,7 +319,8 @@ let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
-  fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null };
+  fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
+  gview:'games', movers:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false}, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -455,7 +501,7 @@ async function loadBets(){
 async function loadOutcomes(matchId){
   const all = [];
   for (let from = 0; ; from += 1000){
-    const { data, error } = await sb.from('outcomes').select('id,match_id,market_key,label,player,point,price,book,updated_at')
+    const { data, error } = await sb.from('outcomes').select('id,match_id,market_key,label,player,point,price,prev_price,price_changed_at,book,updated_at')
       .eq('match_id', matchId).eq('active', true).order('id').range(from, from + 999);
     if (error) { toast(error.message); break; }
     all.push(...data);
@@ -468,6 +514,8 @@ async function openGame(id){
   S.game = S.matches.find(m=>m.id===id) || (await sb.from('matches').select('*').eq('id',id).maybeSingle()).data;
   if (!S.game) { location.hash=''; return; }
   S.cat='Popular'; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote='';
+  S.hist = [];
+  sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', id).order('at').order('id').then(r=>{ if (!r.error && S.game?.id===id){ S.hist = r.data; render(); } });
   S.outs = await loadOutcomes(id); render();
   if (!started(S.game)){
     const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'event', match_id:id } });
@@ -490,7 +538,7 @@ function oddBtn(o, top, disabled, row){
   const lab = ln ? (row ? `<small>${top.n?esc(top.n)+' ':''}<span class="v">${esc(top.v)}</span></small>`
                         : `${top.n?`<small>${esc(top.n)}</small>`:''}<span class="v">${esc(top.v)}</span>`)
                  : top!=null ? `<small>${esc(top)}</small>` : '';
-  return `<button class="odd ${row?'row':''} ${ln?'ln':''} ${sel?'sel':''}" data-o="${o.id}" ${disabled?'disabled':''} aria-label="${esc(fullSel(o))} at ${fmtOdds(o.price)}">${lab}<b>${fmtOdds(o.price)}</b></button>`;
+  return `<button class="odd ${row?'row':''} ${ln?'ln':''} ${sel?'sel':''}" data-o="${o.id}" ${disabled?'disabled':''} aria-label="${esc(fullSel(o))} at ${fmtOdds(o.price)}${mvLabel(o)}">${lab}<b>${fmtOdds(o.price)}${mvIcon(o)}</b></button>`;
 }
 
 function renderChips(){
@@ -503,14 +551,16 @@ function renderChips(){
   }
   if (S.tab==='bets'){
     el.classList.remove('cats'); el.style.display='flex';
-    el.innerHTML = [['list','Bets'],['graphs','Graphs']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
+    el.innerHTML = [['list','Bets'],['graphs','Graphs'],['insights','Insights']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
     return;
   }
   const days = ['All', ...new Set(S.matches.filter(m=>gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
   if (!days.includes(S.day)) S.day='All';
   el.classList.remove('cats');
-  el.style.display = S.tab==='games' && days.length>2 ? 'flex' : 'none';
-  el.innerHTML = days.map(d=>`<button class="chip ${d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('');
+  el.style.display = S.tab==='games' ? 'flex' : 'none';
+  const mov = S.gview==='movers';
+  el.innerHTML = (days.length>2 ? days : ['All']).map(d=>`<button class="chip ${!mov && d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('')
+    + `<button class="chip ${mov?'on':''}" data-gview="movers">Movers</button>`;
 }
 
 const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
@@ -527,7 +577,7 @@ function untilStr(t){
 function homeBtn(o, top, name){
   if (!o) return `<span class="hb na"></span>`;
   const sel = S.slip.some(x=>x.id===o.id);
-  return `<button class="hb ${sel?'sel':''}" data-o="${o.id}" aria-label="${esc(name)} at ${fmtOdds(o.price)}">${top!=null?`<b>${esc(top)}</b><small>${fmtOdds(o.price)}</small>`:`<b>${fmtOdds(o.price)}</b>`}</button>`;
+  return `<button class="hb ${sel?'sel':''}" data-o="${o.id}" aria-label="${esc(name)} at ${fmtOdds(o.price)}${mvLabel(o)}">${top!=null?`<b>${esc(top)}</b><small>${fmtOdds(o.price)}${mvIcon(o)}</small>`:`<b>${fmtOdds(o.price)}${mvIcon(o)}</b>`}</button>`;
 }
 function gameCard(m){
   const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
@@ -651,7 +701,7 @@ function renderGame(){
   if (hasPlayers) html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const hasMain = keys.some(k=>FEATURED.includes(k));
   const parts = keys.map((k,i)=>renderMarket(k, byMarket.get(k), FEATURED.includes(k) || (!hasMain && i===0) || !!S.q)).filter(Boolean);
-  if (parts.length) html += parts.join('');
+  if (parts.length) html += parts.join('') + (['Popular','Game Lines'].includes(S.cat) && !S.q ? lineMoves(m) : '');
   else if (S.gameLoading) html += '<div aria-hidden="true">' + [0,1,2].map(()=>'<div class="skmk"><span class="sk" style="width:110px"></span><div class="g"><span class="sk" style="height:46px;border-radius:12px"></span><span class="sk" style="height:46px;border-radius:12px"></span></div></div>').join('') + '</div>';
   else html += `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'No markets in this section yet.'}</div>`;
   if (S.gameLoading && parts.length) html += '<div class="loading small">Refreshing props…</div>';
@@ -693,6 +743,7 @@ function renderBets(){
         <div class="legs">${legs}</div>
         <div class="row small"><span>Stake ${money(x.stake)}</span><span>${right}</span></div>
         ${x.status==='pending'?'<div class="muted small" style="margin-top:6px">Settles when every pick is decided — one miss loses the parlay. Void picks drop out.</div>':''}
+        <button class="share" data-share="${x.id}">Share</button>
       </div>`;
     }
     const t = betTitle(x);
@@ -706,6 +757,7 @@ function renderBets(){
       <div class="muted small" style="margin:4px 0 6px">🏈 ${score}${when}</div>
       <div class="row small"><span>Stake ${money(x.stake)}</span><span>${right}</span></div>
       ${note?`<div class="muted small" style="margin-top:6px">${note}</div>`:''}
+      <button class="share" data-share="${x.id}">Share</button>
     </div>`;
   }).join('') + reset;
 }
@@ -797,6 +849,7 @@ function renderProfile(){
     <input class="name" id="nameIn" maxlength="24" value="${esc(S.player?.name)}">
     <button class="btn ghost" id="saveName">Save name</button>
   </div>
+  ${accountCards()}${pushCard()}
   <div class="card">
     <div class="muted small">Appearance</div>
     <div class="seg"><button data-theme-set="light" class="${(store.get('betsim_theme')||'dark')==='light'?'on':''}">Light</button><button data-theme-set="dark" class="${(store.get('betsim_theme')||'dark')==='dark'?'on':''}">Dark</button><button data-theme-set="auto" class="${store.get('betsim_theme')==='auto'?'on':''}">Match phone</button></div>
@@ -810,7 +863,7 @@ function renderProfile(){
     <div style="font-size:26px;font-weight:800;margin:4px 0 12px">${money(S.player?.balance ?? 0)}</div>
     <button class="btn ghost" id="resetAll">Start over (reset bets &amp; balance)</button>
   </div>
-  <p class="disclaimer">Your account lives on this device. Player ID: ${pid.slice(0,8)}…</p>${used}`;
+  <p class="disclaimer">Your bets live on this device unless you save a name and PIN. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
 
 function render(){
@@ -820,7 +873,7 @@ function render(){
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='insights' ? renderInsights() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -835,9 +888,10 @@ function togglePick(o){
     const j = S.slip.findIndex(x=>legKey(x)===legKey(o));
     if (j>=0){ S.slip[j]=o; toast('Swapped pick in this market'); }
     else if (S.slip.length>=12) return toast('A parlay can have up to 12 picks');
-    else { const c = conflictsOf(o); S.slip.push(o);
-      if (c.length) toast(`Can’t parlay with ${fullSel(c[0])} — same game. Bet as singles or remove one.`);
-      else if (S.slip.length>1 && !$('#slip').classList.contains('open')) toast(`Added — ${S.slip.length}-pick parlay`); }
+    else { const c = conflictsOf(o);
+      if (c.length && S.slipMode==='parlay') return openSwap(o, c);
+      S.slip.push(o);
+      if (S.slip.length>1 && !$('#slip').classList.contains('open')) toast(`Added — ${S.slip.length}-pick parlay`); }
     if (S.slip.length===1) $('#slip').classList.add('open');
   }
   if (!S.slip.length) $('#slip').classList.remove('open');
@@ -869,14 +923,17 @@ function syncSlip(){
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — same game</small>`:''}</div>
-      <span class="o">${fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — same game</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
+      <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
   $('#stake').setAttribute('aria-label', multi && !parlay ? 'Stake per bet' : 'Stake');
-  $('#placeBtn').textContent = !multi ? 'Place bet' : parlay ? (clash ? 'Related picks can’t be parlayed' : 'Place parlay') : `Place ${n} bets`;
-  $('#placeBtn').disabled = parlay && clash;
+  const gone = S.slip.some(o=>o.gone), chg = S.slip.some(o=>o.was);
+  $('#placeBtn').textContent = gone ? 'Remove unavailable picks first' : chg && !(parlay && clash) ? 'Accept new odds & place' : !multi ? 'Place bet' : parlay ? (clash ? 'Related picks can’t be parlayed' : 'Place parlay') : `Place ${n} bets`;
+  $('#placeBtn').disabled = (parlay && clash) || gone;
   $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.' : '';
+  $('#rmChanged').style.display = gone || chg ? 'block' : 'none';
+  $('#rmChanged').textContent = S.slip.filter(o=>o.gone||o.was).length>1 ? 'Remove changed picks' : 'Remove changed pick';
   $('#addMore').textContent = multi ? '+ Add more picks' : '+ Add picks for a parlay';
   const bar = $('#slipBar');
   bar.classList.toggle('show', n>0 && !$('#slip').classList.contains('open'));
@@ -903,6 +960,257 @@ function openStart(mode){
   $('#startDlg').classList.add('open'); $('#startDlg').dataset.mode = mode;
 }
 
+// ---------- generic dialog ----------
+function openDlg(html){ $('#dlg2Box').innerHTML = html; $('#dlg2').classList.add('open'); }
+function closeDlg(){ $('#dlg2').classList.remove('open'); S.swap = null; }
+
+// ---------- odds movement ----------
+const MOVE_WINDOW = 6*3600e3;   // an arrow shows for 6 hours after a price change
+function mvOf(o){
+  if (!o?.prev_price || !o.price_changed_at || Date.now()-new Date(o.price_changed_at) > MOVE_WINDOW) return 0;
+  return Math.sign(Number(o.price)-Number(o.prev_price));
+}
+const mvIcon = o => { const d=mvOf(o); return d ? `<i class="mv ${d>0?'up':'dn'}" aria-hidden="true">${d>0?'▲':'▼'}</i>` : ''; };
+const mvLabel = o => { const d=mvOf(o); return d>0 ? ', odds went up' : d<0 ? ', odds went down' : ''; };
+// Re-check the slip against live prices; marks picks whose odds moved (o.was) or that closed (o.gone)
+async function refreshSlip(){
+  if (!S.slip.length) return false;
+  const { data, error } = await sb.from('outcomes').select('id,price,active,result').in('id', S.slip.map(o=>o.id));
+  if (error) return false;
+  let changed = false;
+  for (const o of S.slip){
+    const r = data.find(x=>x.id===o.id);
+    if (!r || !r.active || r.result!=null){ if (!o.gone){ o.gone = true; changed = true; } }
+    else if (Number(r.price)!==Number(o.price)){ S.slip[S.slip.indexOf(o)] = { ...o, was: o.was ?? o.price, price: r.price }; changed = true; }
+  }
+  return changed;
+}
+async function loadMovers(){ const { data, error } = await sb.rpc('get_movers'); if (!error) S.movers = data || []; }
+function moverRows(){
+  const seen = new Set(), rows = [];
+  const list = [...(S.movers||[])].sort((a,b)=>(a.market_key==='spreads' && Number(b.to_point)<0 ? 1 : 0) - (b.market_key==='spreads' && Number(a.to_point)<0 ? 1 : 0));
+  for (const r of S.movers||[]){
+    if (r.market_key==='totals' && r.label!=='Over') continue;
+    if (r.market_key==='spreads'){ const fav = list.find(x=>x.match_id===r.match_id && x.market_key==='spreads' && Number(x.to_point)<0) || r; if (fav!==r) continue; }
+    const k = r.match_id+'|'+r.market_key+'|'+(r.market_key==='h2h'?r.label:''); if (seen.has(k)) continue; seen.add(k);
+    const ptMoved = r.market_key!=='h2h' && Number(r.from_point)!==Number(r.to_point);
+    const dir = ptMoved ? Math.sign(r.to_point-r.from_point) : Math.sign(r.to_price-r.from_price);
+    const f = p => r.market_key==='spreads' ? signed(Number(p)) : num(p);
+    const who = r.market_key==='totals' ? 'Over' : nick(r.label);
+    const text = r.market_key==='h2h' ? `${who} ${fmtOdds(r.from_price)} → ${fmtOdds(r.to_price)}`
+               : ptMoved ? `${who} ${f(r.from_point)} → ${f(r.to_point)}` : `${who} ${f(r.to_point)}: ${fmtOdds(r.from_price)} → ${fmtOdds(r.to_price)}`;
+    rows.push({ r, dir, text, sub: `${r.market_key==='h2h'?'To win':r.market_key==='spreads'?'Spread':'Total'} · ${nick(r.away)} @ ${nick(r.home)}` });
+  }
+  return rows;
+}
+function renderMovers(){
+  const rows = moverRows();
+  if (!S.movers) return '<div class="loading">Loading line moves…</div>';
+  if (!rows.length) return '<div class="empty">No line moves in the last 24 hours.<br><span class="small">Moves show up here as sportsbooks change their lines.</span></div>';
+  return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(x=>
+    `<button class="mvrow" data-game="${x.r.match_id}"><i class="mvd ${x.dir>0?'up':'dn'}" aria-hidden="true">${x.dir>0?'▲':'▼'}</i><span class="t"><b>${esc(x.text)}</b><small>${esc(x.sub)}</small></span><small class="muted">${ago(x.r.changed_at).replace(' ago','')}</small></button>`).join('')}</div>
+    <p class="disclaimer"><span class="mvd up">▲</span> the number went up · <span class="mvd dn">▼</span> it went down</p>`;
+}
+function spark(vals, dir){
+  if (vals.length<2) vals = [vals[0], vals[0]];
+  const mn=Math.min(...vals), mx=Math.max(...vals), W=70, H=26;
+  const pts = vals.map((v,i)=>`${(2+i*(W-4)/(vals.length-1)).toFixed(1)},${(mx===mn?H/2:H-4-(v-mn)/(mx-mn)*(H-8)).toFixed(1)}`).join(' ');
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${dir>0?'Trending up':dir<0?'Trending down':'No change'}"><polyline points="${pts}" fill="none" stroke="var(${dir>0?'--good':dir<0?'--danger':'--muted'})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function lineMoves(m){
+  const H = S.hist || []; if (!H.length) return '';
+  const ser = (mk, label) => H.filter(h=>h.market_key===mk && h.label===label);
+  const sa = ser('spreads', m.away), sh = ser('spreads', m.home);
+  const fav = sh.length && Number(sh.at(-1).point) < 0 ? [m.home, sh] : [m.away, sa];
+  const defs = [[`${nick(fav[0])} spread`, 'spreads', fav[1]], ['Total points', 'totals', ser('totals','Over')], [`${nick(m.away)} to win`, 'h2h', ser('h2h', m.away)], [`${nick(m.home)} to win`, 'h2h', ser('h2h', m.home)]];
+  const rows = defs.filter(d=>d[2].length).map(([name, mk, s])=>{
+    const a = s[0], z = s.at(-1), ptMoved = mk!=='h2h' && s.some(x=>Number(x.point)!==Number(a.point));
+    const vals = s.map(x=>Number(ptMoved ? x.point : x.price)), dir = Math.sign(vals.at(-1)-vals[0]);
+    const f = x => mk==='h2h' ? fmtOdds(x.price) : `${mk==='spreads'?signed(Number(x.point)):num(x.point)} (${fmtOdds(x.price)})`;
+    const now = mk==='h2h' ? fmtOdds(z.price) : mk==='spreads' ? signed(Number(z.point)) : num(z.point);
+    return `<div class="lmrow"><div class="t"><b>${esc(name)}</b><small>${dir ? `Opened ${f(a)} · now ${f(z)}` : `No movement yet · ${f(z)}`}</small></div>${spark(vals, dir)}<b class="now">${now}</b></div>`;
+  }).join('');
+  const since = new Date(Math.min(...H.map(h=>new Date(h.at)))).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return rows ? `<div class="card lm"><div class="lmh"><span>Line moves</span><span class="muted small">since ${since}</span></div>${rows}</div>` : '';
+}
+
+// ---------- same-game picks: swap prompt ----------
+function openSwap(o, c){
+  S.swap = { o, c };
+  const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
+  openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
+    <p>These picks are from the same game and depend on each other, so a parlay can only hold one of them.</p>
+    ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
+    <button class="btn" id="swapYes">Swap to the new pick</button>
+    <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
+    <button class="btn ghost" id="swapSingles" style="margin-top:8px">Bet both as singles</button>`);
+}
+
+// ---------- share a bet (ticket image) ----------
+function ticketData(x){
+  const date = x.created_at ? new Date(x.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase() : '';
+  const legs = x.legs ? x.legs.map(l=>[fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}), fmtOdds(l.odds)])
+                      : [[betTitle(x).sel, fmtOdds(x.odds)]];
+  const head = x.legs ? `${x.legs.length}-PICK PARLAY  ${fmtOdds(x.odds)}` : betTitle(x).market.toUpperCase();
+  const foot = x.legs ? '' : `${nick(x.away)} @ ${nick(x.home)}`.toUpperCase();
+  const stake = Number(x.stake), win = stake*Number(x.odds)-stake;
+  const right = x.status==='won' ? `WON +${money(Number(x.payout)-stake)}` : x.status==='lost' ? 'LOST' : x.status==='void' ? 'REFUNDED' : `TO WIN ${money(win)}`;
+  return { date, legs, head, foot, left: `STAKE ${money(stake).replace('.00','')}`, right };
+}
+function drawTicket(x){
+  const d = ticketData(x), W = 720, P = 40, LH = 40;
+  const H = 150 + 30 + LH*(1+d.legs.length) + (d.foot?LH:0) + 30 + LH + 50;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), mono = '26px ui-monospace, Menlo, Consolas, monospace';
+  g.fillStyle = '#F3F1EC'; g.fillRect(0,0,W,H); g.fillStyle = '#16181D'; g.textBaseline = 'alphabetic';
+  g.textAlign = 'center'; g.font = '800 68px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('BETSIM', W/2, 84);
+  g.font = '22px ui-monospace, Menlo, Consolas, monospace'; g.fillText('PLAY MONEY' + (d.date ? ' · '+d.date : ''), W/2, 120);
+  const dash = y => { g.save(); g.setLineDash([8,8]); g.strokeStyle = '#555'; g.lineWidth = 2; g.beginPath(); g.moveTo(P,y); g.lineTo(W-P,y); g.stroke(); g.restore(); };
+  let y = 150; dash(y); y += 46;
+  g.textAlign = 'left'; g.font = mono; g.fillText(d.head, P, y); y += LH;
+  for (let [t, o] of d.legs){
+    const ow = g.measureText(o).width, max = W-2*P-ow-30;
+    while (g.measureText(t).width > max && t.length > 4) t = t.slice(0,-2)+'…';
+    let dots = ' '; while (g.measureText(t+dots+'.').width < max+18) dots += '.';
+    g.fillText(t+dots, P, y); g.textAlign = 'right'; g.fillText(o, W-P, y); g.textAlign = 'left'; y += LH;
+  }
+  if (d.foot){ g.fillText(d.foot, P, y); y += LH; }
+  y -= 14; dash(y); y += 48;
+  g.fillText(d.left, P, y); g.textAlign = 'right'; g.font = 'bold '+mono; g.fillText(d.right, W-P, y);
+  return c;
+}
+function openShare(id){
+  const x = S.bets.find(b=>String(b.id)===String(id)); if (!x) return;
+  const c = drawTicket(x), d = ticketData(x);
+  S.shareBlob = null; c.toBlob(b=>{ S.shareBlob = b; }, 'image/png');
+  openDlg(`<h2 class="cond">SHARE BET</h2>
+    <img class="ticket" src="${c.toDataURL('image/png')}" alt="Bet ticket: ${esc(d.legs.map(l=>l.join(' ')).join(', '))}. ${esc(d.left)}, ${esc(d.right)}.">
+    <div class="two"><button class="btn" id="shareGo">Share</button><button class="btn ghost" id="shareSave">Save image</button></div>
+    <button class="btn ghost" id="dlgClose" style="margin-top:8px">Close</button>`);
+}
+function saveBlob(){ const a = document.createElement('a'); a.href = URL.createObjectURL(S.shareBlob); a.download = 'betsim-bet.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); }
+
+// ---------- insights ----------
+function betType(x){
+  if (x.legs) return 'Parlays';
+  const b = parseKey(x.market_key).base;
+  if (b==='spreads') return 'Spread';
+  if (b==='totals' || b==='team_totals') return 'Total';
+  if (b.startsWith('h2h')) return 'Moneyline';
+  if (/^player_(anytime_td|1st_td|last_td|tds_over)$/.test(b)) return 'TD scorers';
+  if (b.startsWith('player_')) return 'Player props';
+  return 'Other';
+}
+function insightData(){
+  const done = S.bets.filter(x=>x.status==='won'||x.status==='lost');
+  const agg = (list, keyFn) => { const m = new Map();
+    for (const x of list){ const k = keyFn(x); if (!k) continue; const a = m.get(k) ?? m.set(k,{k,w:0,l:0,p:0,n:0}).get(k);
+      a.n++; x.status==='won' ? a.w++ : a.l++; a.p += Number(x.payout)-Number(x.stake); }
+    return [...m.values()]; };
+  const types = agg(done, betType).sort((a,b)=>b.p-a.p);
+  const teamOf = x => x.legs ? null : [x.home, x.away].includes(x.sel_label) ? x.sel_label : [x.home, x.away].includes(x.sel_player) ? x.sel_player : null;
+  const teams = agg(done, teamOf).sort((a,b)=>b.p-a.p);
+  const sides = agg(done.filter(x=>!x.legs), x=>Number(x.odds)<2 ? 'fav' : 'dog');
+  const singles = agg(done.filter(x=>!x.legs), ()=>'s')[0], parlays = agg(done.filter(x=>x.legs), ()=>'p')[0];
+  const avg = done.length ? done.reduce((a,x)=>a+Number(x.stake),0)/done.length : 0;
+  const big = agg(done.filter(x=>Number(x.stake) >= avg*1.5 && avg>0), ()=>'b')[0];
+  const bestOdds = Math.max(0, ...done.filter(x=>x.status==='won').map(x=>Number(x.odds)));
+  return { done, types, teams, fav: sides.find(s=>s.k==='fav'), dog: sides.find(s=>s.k==='dog'), singles, parlays, avg, big, bestOdds };
+}
+const rec = a => `${a.w}–${a.l}`, pct = a => Math.round(a.w/a.n*100)+'%', sm = n => signedMoney(Math.round(n));
+function renderInsights(){
+  const D = insightData();
+  if (!D.done.length) return '<div class="empty">No settled bets yet.<br><span class="small">Insights appear once your first bets are graded.</span></div>';
+  const mx = Math.max(1, ...D.types.map(t=>Math.abs(t.p)));
+  const bars = D.types.map(t=>`<div class="ibar"><span class="l">${esc(t.k)}<small>${rec(t)}</small></span>
+      <span class="trk"><i class="${t.p>=0?'pos':'neg'}" style="width:${(Math.abs(t.p)/mx*48).toFixed(1)}%"></i></span><b>${sm(t.p)}</b></div>`).join('');
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`;
+  const bt = D.types[0], wt = D.types.at(-1), bteam = D.teams[0], wteam = D.teams.at(-1);
+  const tiles = [D.fav && tile(pct(D.fav), `Favorites · ${rec(D.fav)}`), D.dog && tile(pct(D.dog), `Underdogs · ${rec(D.dog)}`),
+    bt && bt.p>0 && tile(sm(bt.p), `Best: ${esc(bt.k.toLowerCase())}`), wt && wt.p<0 && wt!==bt && tile(sm(wt.p), `Worst: ${esc(wt.k.toLowerCase())}`),
+    bteam && bteam.p>0 && tile(esc(nick(bteam.k)), `Best team · ${rec(bteam)}`), wteam && wteam.p<0 && wteam!==bteam && tile(esc(nick(wteam.k)), `Worst team · ${rec(wteam)}`),
+    tile(money(D.avg).replace('.00',''), 'Average stake'), D.bestOdds && tile(fmtOdds(D.bestOdds), 'Longest odds you won at')].filter(Boolean).join('');
+  const say = [];
+  if (bt && bt.p>0 && bt.n>=3) say.push([`${bt.k} ${bt.k.endsWith('s')?'are':'is'} your best bet`, `${bt.w} ${bt.w===1?'win':'wins'}, ${bt.l} ${bt.l===1?'loss':'losses'}, up ${money(bt.p).replace('.00','')}.`]);
+  if (wt && wt.p<0 && wt.n>=3 && wt!==bt) say.push([`${wt.k} ${wt.k.endsWith('s')?'are':'is'} costing you`, `${wt.w} wins from ${wt.n} bets, down ${money(-wt.p).replace('.00','')}.`]);
+  if (D.fav && D.dog && D.fav.n>=3 && D.dog.n>=3) say.push([`You do better on ${D.fav.w/D.fav.n >= D.dog.w/D.dog.n ? 'favorites' : 'underdogs'}`, `${pct(D.fav)} on favorites, ${pct(D.dog)} on underdogs.`]);
+  if (D.parlays && D.parlays.n>=2) say.push([D.parlays.p>=0 ? 'Parlays are paying off' : 'Parlays rarely land', `${D.parlays.w} of ${D.parlays.n} won${D.singles ? `. Singles are ${D.singles.p>=0?'up':'down'} ${money(Math.round(Math.abs(D.singles.p))).replace('.00','')}` : ''}.`]);
+  if (D.big && D.big.n>=3) say.push([D.big.w >= D.big.l ? 'Your bigger bets hold up' : 'Bigger stakes, worse results', `Bets of ${money(D.avg*1.5).replace('.00','')} or more: ${rec(D.big)}.`]);
+  const words = say.length ? `<div class="card ins"><div class="lmh"><span>What your ${D.done.length} settled bets say</span></div>${say.map(([t,s])=>`<div class="say"><b>${esc(t)}</b><small>${esc(s)}</small></div>`).join('')}</div>` : '';
+  const teams = D.teams.length ? `<div class="card ins"><div class="lmh"><span>By team you bet on</span><span class="muted small">record · profit</span></div>${D.teams.map(t=>
+    `<div class="trow"><i style="background:${teamColor(t.k)}"></i><span class="cond">${esc(nick(t.k))}</span><small>${rec(t)}</small><b>${sm(t.p)}</b></div>`).join('')}</div>` : '';
+  return `<div class="card ins"><div class="lmh"><span>Profit by bet type</span></div>${bars}
+      <div class="ileg"><span><i class="pos"></i>Profit</span><span><i class="neg"></i>Loss</span></div></div>
+    <div class="tiles two">${tiles}</div>${words}${teams}
+    <p class="disclaimer">Built from your settled bets. Refunded bets aren’t counted.</p>`;
+}
+
+// ---------- reminders (web push) ----------
+const VAPID_PUBLIC = 'BPDjuGMd8Fr1-GvDB7nukhLo3Kqpf2YgGqvglUYXFBwdcVLZT24eFGEuml5VzHwcTrD9w0xhcWB7u5lvtOK-TGw';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol==='https:';
+const b64ToBytes = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0));
+async function initPush(){
+  if (!pushOK() || Notification.permission!=='granted') return;
+  const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
+  const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
+  if (data){ S.push = data; if (S.tab==='profile') render(); }
+}
+async function togglePush(kind){
+  const prefs = { ...S.push, [kind]: !S.push[kind] }, any = prefs.kickoff || prefs.settled || prefs.lines;
+  if (!pushOK()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Add BetSim to your Home Screen first, then open it from there.' : 'This browser can’t show notifications.');
+  if (any && await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked for this site in your browser settings.');
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && any) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+  if (!sub) { S.push = prefs; return render(); }
+  const j = sub.toJSON();
+  const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines });
+  if (error) return toast(error.message);
+  if (!any) await sub.unsubscribe();
+  S.push = prefs; render();
+}
+function pushCard(){
+  const sw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${S.push[k]?'on':''}" role="switch" aria-checked="${!!S.push[k]}" aria-label="${t}" data-push="${k}"><i></i></button></div>`;
+  return `<div class="card"><div class="lmh"><span>Notifications</span></div>
+    ${sw('kickoff','Game is starting','About 15 minutes before kickoff, for games you bet on')}
+    ${sw('settled','Bet settled','When a bet wins, loses or is refunded')}
+    ${sw('lines','Lines are up','When a new batch of games opens')}
+    <p class="muted small" style="margin:10px 0 0">${pushOK() ? 'Sent to this phone or browser only.' : 'On iPhone, add BetSim to your Home Screen (Share → Add to Home Screen) and open it from there to turn these on.'}</p></div>`;
+}
+
+// ---------- accounts: transfer code, name + PIN ----------
+function switchPlayer(id){ store.set('betsim_pid', id); store.set('betsim_saveasked', '1'); location.reload(); }
+const okToReplace = () => !S.bets.length || confirm('This phone will switch to the other player’s bets. The bets on this phone now will no longer show here. Continue?');
+function accountCards(){
+  const code = S.code ? `<div class="codebox" aria-label="Transfer code ${S.code.split('').join(' ')}">${S.code.split('').map(c=>`<span class="cond">${c}</span>`).join('')}</div><p class="muted small">Type this in BetSim on your other phone (Profile → Have a code?). It works once and expires in 10 minutes.</p>`
+                      : `<p class="muted small" style="margin:4px 0 10px">Get a one-time code, then type it in BetSim on your other phone. No email or sign-up.</p><button class="btn ghost" id="getCode">Get a code</button>`;
+  const login = S.login
+    ? `<div class="muted small">Signed in as</div><div style="font-weight:600;font-size:16px;margin-bottom:10px">${esc(S.login)}</div>
+       <label class="fld">New 4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+       <button class="btn ghost" id="saveLogin" data-name="${esc(S.login)}">Change PIN</button>`
+    : `<label class="fld">Player name<input id="loginName" maxlength="20" autocomplete="username" value="${esc((S.player?.name||'').toLowerCase().replace(/[^a-z0-9_]/g,''))}"></label>
+       <label class="fld">4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+       <button class="btn" id="saveLogin">Save name &amp; PIN</button>
+       <p class="muted small" style="margin:10px 0 0">Sign in on another phone with the same name and PIN. Five wrong PINs lock sign-in for 15 minutes.</p>`;
+  return `<div class="card" id="acct"><div class="lmh"><span>${S.login ? 'Your sign-in' : 'Make it yours'}</span></div>${login}</div>
+    ${S.login ? '' : `<div class="card"><div class="lmh"><span>Already have a name and PIN?</span></div>
+      <label class="fld">Player name<input id="inName" maxlength="20" autocomplete="username"></label>
+      <label class="fld">PIN<input id="inPin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <button class="btn ghost" id="pinLogin">Sign in on this phone</button></div>`}
+    <div class="card"><div class="lmh"><span>Move to another phone</span></div>${code}</div>
+    <div class="card"><div class="lmh"><span>Have a code?</span></div>
+      <label class="fld">Code from your other phone<input id="codeIn" maxlength="6" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px"></label>
+      <button class="btn ghost" id="useCode">Bring my bets here</button></div>`;
+}
+function maybeAskSave(){
+  if (S.login || store.get('betsim_saveasked') || S.bets.length < 3 || $('#startDlg').classList.contains('open') || $('#dlg2').classList.contains('open')) return;
+  store.set('betsim_saveasked', '1');
+  openDlg(`<h2 class="cond">KEEP YOUR BETS SAFE</h2>
+    <p>You have ${S.bets.length} bets and ${money(S.player?.balance ?? 0).replace('.00','')} riding on this browser. Save them so a cleared browser or a new phone doesn’t wipe them.</p>
+    <button class="btn" id="saveGo">Save my bets</button><button class="btn ghost" id="dlgClose" style="margin-top:8px">Not now</button>
+    <p class="muted small" style="text-align:center;margin:10px 0 0">Asked once. You can always do it later in Profile.</p>`);
+}
+
 // ---------- routing & events ----------
 async function route(){
   const g = location.hash.match(/^#game-(\d+)$/);
@@ -918,7 +1226,8 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.bview){ S.bview=t.dataset.bview; S.scrub=null; render(); }
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
-  else if (t.dataset.day){ S.day=t.dataset.day; render(); }
+  else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
+  else if (t.dataset.gview){ S.gview='movers'; render(); await loadMovers(); render(); }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
@@ -929,7 +1238,8 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o) togglePick(o); }
   else if (t.dataset.rm){ const o=S.slip.find(x=>x.id===Number(t.dataset.rm)); if (o) togglePick(o); }
   else if (t.dataset.mode){ S.slipMode=t.dataset.mode; syncSlip(); }
-  else if (t.id==='slipBar'){ $('#slip').classList.add('open'); syncSlip(); }
+  else if (t.id==='slipBar'){ $('#slip').classList.add('open'); syncSlip(); if (await refreshSlip()) syncSlip(); }
+  else if (t.id==='rmChanged'){ S.slip = S.slip.filter(o=>!o.gone && !o.was); if (!S.slip.length) closeSlip(true); else { syncSlip(); render(); } }
   else if (t.id==='addMore'){ closeSlip(false); toast('Tap more odds to add them to your parlay'); }
   else if (t.id==='clearSlip'){ closeSlip(true); }
   else if (t.dataset.q){ $('#stake').value = t.dataset.q==='max' ? Math.floor(S.player.balance) : t.dataset.q; updateRet(); }
@@ -938,6 +1248,9 @@ document.addEventListener('click', async e=>{
     const stake = Number($('#stake').value);
     if (!(stake>0)) return toast('Enter a stake');
     t.disabled = true;
+    // odds may have moved since the pick was tapped: show the new price and ask before placing
+    if (await refreshSlip()){ t.disabled = false; syncSlip(); return toast('Odds changed — check the new price'); }
+    S.slip = S.slip.map(({ was, ...o })=>o);
     const n = S.slip.length, parlay = n>1 && S.slipMode==='parlay';
     let data, error, placed = 0;
     if (n===1 || parlay){
@@ -954,7 +1267,43 @@ document.addEventListener('click', async e=>{
     t.disabled = false;
     if (data) setPlayer(data);
     if (error){ syncSlip(); render(); loadBets(); return toast(placed ? `${placed} placed — ${error.message}` : error.message); }
-    loadBets(); toast(parlay ? `${n}-pick parlay placed: ${money(stake)} ✅` : n>1 ? `${n} bets placed ✅` : `Bet placed: ${money(stake)} ✅`); closeSlip(true);
+    loadBets().then(maybeAskSave); toast(parlay ? `${n}-pick parlay placed: ${money(stake)} ✅` : n>1 ? `${n} bets placed ✅` : `Bet placed: ${money(stake)} ✅`); closeSlip(true);
+  }
+  else if (t.id==='dlgClose') closeDlg();
+  else if (t.id==='swapYes' || t.id==='swapSingles'){ const { o, c } = S.swap; closeDlg();
+    if (t.id==='swapYes') S.slip = S.slip.filter(x=>!c.includes(x)); else S.slipMode = 'singles';
+    S.slip.push(o); syncSlip(); render(); toast(t.id==='swapYes' ? 'Swapped pick' : 'Added — betting these as singles'); }
+  else if (t.id==='swapKeep') closeDlg();
+  else if (t.dataset.share) openShare(t.dataset.share);
+  else if (t.id==='shareSave'){ if (S.shareBlob) saveBlob(); }
+  else if (t.id==='shareGo'){
+    const f = S.shareBlob && new File([S.shareBlob], 'betsim-bet.png', { type:'image/png' });
+    try { if (f && navigator.canShare?.({ files:[f] })) await navigator.share({ files:[f], title:'My BetSim bet' });
+          else if (navigator.share) await navigator.share({ title:'My BetSim bet', text:'My play-money bet on BetSim', url: location.origin+location.pathname });
+          else if (f) { saveBlob(); toast('Image saved — share it from your photos'); } } catch {}
+  }
+  else if (t.dataset.push) await togglePush(t.dataset.push);
+  else if (t.id==='saveGo'){ closeDlg(); S.tab='profile'; S.game=null; if (location.hash) history.replaceState(null,'',location.pathname); render(); $('#acct')?.scrollIntoView({ block:'center' }); $('#pinNew')?.focus(); }
+  else if (t.id==='getCode'){ const { data, error } = await sb.rpc('create_transfer_code', { p_player: pid }); if (error) return toast(error.message); S.code = data; render(); }
+  else if (t.id==='useCode'){
+    const code = $('#codeIn').value.trim().toUpperCase(); if (code.length!==6) return toast('Enter the 6-character code');
+    if (!okToReplace()) return;
+    const { data, error } = await sb.rpc('redeem_transfer_code', { p_code: code }); if (error || !data) return toast(error?.message || 'That code didn’t work');
+    switchPlayer(data);
+  }
+  else if (t.id==='saveLogin'){
+    const name = t.dataset.name || $('#loginName').value.trim().toLowerCase(), pin = $('#pinNew').value.trim();
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return toast('Name: 3–20 letters, numbers or _');
+    if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
+    const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); if (error) return toast(error.message);
+    const first = !S.login; S.login = data || name; store.set('betsim_saveasked', '1'); await loadPlayer(); render(); toast(first ? 'Saved — sign in anywhere with your name and PIN' : 'PIN changed');
+  }
+  else if (t.id==='pinLogin'){
+    const name = $('#inName').value.trim().toLowerCase(), pin = $('#inPin').value.trim();
+    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your name and 4-digit PIN');
+    const { data, error } = await sb.rpc('login_with_pin', { p_name: name, p_pin: pin }); if (error || !data) return toast(error?.message || 'Wrong name or PIN');
+    if (data===pid) return toast('You’re already signed in as '+name);
+    if (okToReplace()) switchPlayer(data);
   }
   else if (t.id==='saveName'){ await loadPlayer($('#nameIn').value); toast('Name saved'); render(); }
   else if (t.id==='resetAll') openStart('reset');
@@ -995,6 +1344,8 @@ S.booted = true;
 await route();
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
 if (S.player && S.player.onboarded === false) openStart('welcome');
+sb.rpc('get_login', { p_player: pid }).then(r=>{ if (!r.error){ S.login = r.data; if (S.tab==='profile') render(); maybeAskSave(); } });
+initPush().catch(()=>{});
 </script>
 </body>
 </html>
