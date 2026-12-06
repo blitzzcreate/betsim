@@ -531,6 +531,9 @@
   .copied{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.copied:not(:empty){margin:6px 0 2px}.copied .warn{font-weight:600}
   .bnote{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 14px 10px 16px}.bnote small{color:var(--muted);font-size:12px;flex-basis:100%}
   .share+.share{margin-left:6px}
+  .lmh+.irow .lrow{border-top:0}.inote{margin:-4px 0 8px;font-size:12px;line-height:1.45;color:var(--muted)}.inote.lt{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)}.inote.lt b{color:var(--text);font-weight:600}
+  .ikey{font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--warn);border:1px solid currentColor;border-radius:4px;padding:0 4px;vertical-align:2px}
+  .itag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.3px;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:2px;background:var(--card2)}.itag.warn{color:var(--warn)}.itag.no{color:var(--danger)}
   .istrip{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border:0;border-radius:12px;padding:11px 12px;margin:0 0 8px;font-size:12px;color:var(--text);min-height:44px}.istrip b{font-size:15px}
   .cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:center}.lmh+.cmp{border-top:0}.cmp b:last-child,.cmp span:last-child{text-align:right}.cmp small{color:var(--muted);font-size:12px}
   .cmp.l5 i{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;background:var(--card2);color:var(--muted);margin:0 1px}.cmp.l5 i.w{background:var(--accent);color:var(--onaccent)}
@@ -1011,7 +1014,7 @@ function renderMarket(key, outs, open){
       const pts = [...new Set(os.map(o=>+o.point))].sort((a,b)=>a-b);
       for (const p of pts){
         const ov = os.find(o=>o.label==='Over'&&+o.point===p), un = os.find(o=>o.label==='Under'&&+o.point===p);
-        body += `<div class="prow"><div class="pname">${esc(g || (pts.length>1?'Line '+num(p):'Total'))}${g&&pts.length>1?`<small>${num(p)}</small>`:''}</div>
+        body += `<div class="prow"><div class="pname">${esc(g || (pts.length>1?'Line '+num(p):'Total'))}${isPlayer ? injTag(g) : ''}${g&&pts.length>1?`<small>${num(p)}</small>`:''}</div>
           <div class="ou">${oddBtn(ov,{n:'Over',v:num(p)})}${oddBtn(un,{n:'Under',v:num(p)})}</div></div>`;
       }
     }
@@ -1019,16 +1022,16 @@ function renderMarket(key, outs, open){
     // alternate milestones: "250+" style ladder per player
     for (const [g, os] of shown){
       os.sort((a,b)=>+a.point-+b.point);
-      body += `${g?`<div class="glabel">${esc(g)}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, +o.point%1 ? {v:Math.ceil(+o.point)+'+'} : {n:'Over',v:num(o.point)})).join('')}</div>`;
+      body += `${g?`<div class="glabel">${esc(g)}${isPlayer ? injTag(g) : ''}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, +o.point%1 ? {v:Math.ceil(+o.point)+'+'} : {n:'Over',v:num(o.point)})).join('')}</div>`;
     }
   } else if (yesNo && isPlayer){
     for (const [g, os] of shown){
       const y = os.find(o=>o.label==='Yes'), n = os.find(o=>o.label==='No');
-      body += `<div class="prow"><div class="pname">${esc(g)}</div><div class="ou">${oddBtn(y,'Yes')}${n?oddBtn(n,'No'):'<span></span>'}</div></div>`;
+      body += `<div class="prow"><div class="pname">${esc(g)}${injTag(g)}</div><div class="ou">${oddBtn(y,'Yes')}${n?oddBtn(n,'No'):'<span></span>'}</div></div>`;
     }
   } else if (isPlayer){
     for (const [g, os] of shown){
-      body += `<div class="prow"><div class="pname">${esc(g)}</div><div class="ou">${os.map(o=>oddBtn(o, selText(o))).join('')}</div></div>`;
+      body += `<div class="prow"><div class="pname">${esc(g)}${injTag(g)}</div><div class="ou">${os.map(o=>oddBtn(o, selText(o))).join('')}</div></div>`;
     }
   } else if (base==='spreads' && alt){
     for (const [g, os] of shown){
@@ -2455,6 +2458,30 @@ function xTagInsights(){
 }
 
 // ----- 13. game info from ESPN -----
+// ESPN's game summary lists at most five injuries a team. The full report comes from each team's roster (everyone's current
+// status) plus that player's latest injury record (body part, latest news). All free, no API credits.
+const injRank = s => /^out$/i.test(s) ? 0 : /doubt/i.test(s) ? 1 : /question/i.test(s) ? 2 : /reserve|pup|suspen|non-football|exempt/i.test(s) ? 4 : 3;
+// long-term: injured reserve and similar lists, or ruled out more than three weeks ago (season-ending, PUP)
+const isLT = p => injRank(p.status)===4 || (injRank(p.status)===0 && p.date && Date.now()-new Date(p.date).getTime() > 21*864e5);
+const injShort = s => /^out$/i.test(s) ? 'OUT' : /doubt/i.test(s) ? 'D' : /question/i.test(s) ? 'Q' : /reserve/i.test(s) ? 'IR' : '';
+async function xTeamInjuries(teamId){
+  const [ro, list] = await Promise.all([
+    fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${teamId}/roster`).then(r=>r.json()),
+    fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/teams/${teamId}/injuries?limit=300`).then(r=>r.json()).catch(()=>({}))]);
+  const rec = new Map(); // newest injury record per player
+  for (const it of list.items || []){ const x = String(it.$ref).match(/athletes\/(\d+)\/injuries\/(\d+)/); if (x && !(Number(rec.get(x[1])?.n) > Number(x[2]))) rec.set(x[1], { n:x[2], url:it.$ref.replace(/^http:/, 'https:') }); }
+  const out = [];
+  for (const g of ro.athletes || []) for (const a of g.items || []){
+    const i = a.injuries?.[0]; if (!i?.status) continue;
+    out.push({ name:a.fullName || a.displayName, pos:a.position?.abbreviation, status:i.status, date:i.date, what:null, note:null, back:null, url:rec.get(String(a.id))?.url });
+  }
+  if (!out.length && !(ro.athletes || []).length) throw new Error('no roster');
+  // details only for players whose status matters this week; long-term lists stay names only
+  await Promise.all(out.filter(p=>p.url && !isLT(p)).map(async p=>{
+    try { const d = await (await fetch(p.url)).json(); p.what = d.details?.type || null; p.note = d.shortComment || null; p.back = d.details?.returnDate || null; } catch {}
+  }));
+  return out.map(({ url, ...p }) => p);
+}
 async function xLoadInfo(m){
   if (X.info[m.id] !== undefined) return;
   const ev = m.espn_id || S.live?.[m.away+'|'+m.home]?.id;
@@ -2472,6 +2499,11 @@ async function xLoadInfo(m){
       return { rec: rec('total'), split: rec('home') || rec('road'), ppg: st.totalPointsPerGame, papg: st.totalPointsPerGameAllowed, l5, streak, inj };
     };
     const d = { away: side(m.away), home: side(m.home) };
+    const tid = name => s.header?.competitions?.[0]?.competitors?.find(x=>same(x.team, name))?.team?.id;
+    await Promise.all(['away','home'].map(async k => { const id = tid(m[k]); if (!id) return;
+      try { const full = await xTeamInjuries(id), brief = d[k].inj;
+        for (const p of full) if (!p.what) p.what = brief.find(b=>pnorm(b.name)===pnorm(p.name))?.what || null;
+        d[k].inj = full; } catch { /* keep the summary's short list */ } }));
     X.info[m.id] = d.away.rec || d.home.rec || d.away.inj.length || d.home.inj.length ? d : null;
   } catch { X.info[m.id] = null; }
   if (S.game?.id === m.id) render();
@@ -2484,19 +2516,44 @@ function matchupCard(m, d){
     ${row(d.away.rec, 'Record', d.home.rec)}${row(d.away.split, 'Away / Home', d.home.split)}${row(d.away.ppg, 'Points per game', d.home.ppg)}${row(d.away.papg, 'Points allowed', d.home.papg)}
     ${d.away.l5.length || d.home.l5.length ? `<div class="cmp l5"><span>${dots(d.away.l5)}</span><small>Last ${Math.max(d.away.l5.length, d.home.l5.length)}</small><span>${dots(d.home.l5)}</span></div>` : ''}</div>`;
 }
+// key players: quarterbacks, and anyone the books offer props on for this game
+function keyPlayers(m){
+  const set = new Set();
+  if (S.game?.id === m.id) for (const o of S.outs) if (o.player && o.market_key.startsWith('player_')) set.add(pnorm(o.player));
+  return set;
+}
+const isKey = (p, keys) => p.pos==='QB' || keys.has(pnorm(p.name));
+const weekInj = d => [...d.away.inj, ...d.home.inj].filter(p=>!isLT(p));
+// injury status of a player in the game that's open, for the prop rows
+function injTag(name){
+  const m = S.game, d = m && infoOf(m); if (!d || !name) return '';
+  const p = [...d.away.inj, ...d.home.inj].find(x=>pnorm(x.name)===pnorm(name)); if (!p || injRank(p.status)>2 && injRank(p.status)!==4) return '';
+  return ` <span class="itag ${injRank(p.status)<=1 || injRank(p.status)===4 ? 'no' : 'warn'}" title="${esc(p.status+(p.what?' · '+p.what:''))}">${injShort(p.status)}</span>`;
+}
 function xInfoStrip(m){
   const d = infoOf(m); if (!d) return '';
-  const n = d.away.inj.length + d.home.inj.length;
-  return `<button class="istrip" data-xinfo="1" aria-expanded="${X.infoOpen}"><span><b>${esc(d.away.rec || '')}</b>${d.away.streak ? ' · '+d.away.streak : ''}</span><span class="${n?'warn':'muted'}">${n ? `${n} injur${n===1?'y':'ies'}` : 'Matchup'} ${X.infoOpen?'⌃':'⌄'}</span><span>${d.home.streak ? d.home.streak+' · ' : ''}<b>${esc(d.home.rec || '')}</b></span></button>`
+  const wk = weekInj(d), n = wk.length, keys = keyPlayers(m);
+  const top = wk.filter(p=>isKey(p, keys) && injRank(p.status)<=2).sort((a,b)=>(b.pos==='QB')-(a.pos==='QB') || injRank(a.status)-injRank(b.status))[0];
+  const last = s => s.split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).slice(1).join(' ') || s;
+  const mid = top ? `<b>${esc([top.pos, last(top.name)].filter(Boolean).join(' '))}</b> ${esc(top.status.toLowerCase())}${n>1 ? ` +${n-1} more` : ''}` : n ? `${n} injur${n===1?'y':'ies'}` : 'Matchup';
+  return `<button class="istrip" data-xinfo="1" aria-expanded="${X.infoOpen}"><span><b>${esc(d.away.rec || '')}</b>${d.away.streak ? ' · '+d.away.streak : ''}</span><span class="${n?'warn':'muted'}">${mid} ${X.infoOpen?'⌃':'⌄'}</span><span>${d.home.streak ? d.home.streak+' · ' : ''}<b>${esc(d.home.rec || '')}</b></span></button>`
     + (X.infoOpen ? matchupCard(m, d) + (n ? '<button class="linkbtn" data-cat="Info" style="display:block;margin:0 auto 8px">See the injury report ›</button>' : '') : '');
 }
 function xGameInfo(m){
   const d = infoOf(m);
   if (!d) return X.info[m.id]===null ? '<div class="empty"><b>No info yet</b>ESPN posts records and injuries closer to game week.</div>' : wait;
-  const tone = s => /out|reserve|ir/i.test(s) ? 'no' : /doubt|question/i.test(s) ? 'warn' : '';
-  const inj = (t, list) => `<div class="card"><div class="lmh"><span>${badge(t)} ${esc(nick(t))}</span><span class="muted small">${list.length} listed</span></div>${list.length ? list.slice(0,14).map(i=>
-    `<div class="lrow"><span class="t"><b>${esc(i.name)}</b><small>${esc([i.pos, i.what].filter(Boolean).join(' · '))}</small></span><span class="xpill ${tone(i.status)}">${esc(i.status)}</span></div>`).join('') : '<p class="muted small" style="margin:6px 0 0">Nobody on the report.</p>'}</div>`;
-  return matchupCard(m, d) + inj(m.away, d.away.inj) + inj(m.home, d.home.inj) + '<p class="disclaimer">Records, stats and injury report from ESPN. Bets on players who don’t record a stat are refunded.</p>';
+  const tone = s => injRank(s)<=1 || injRank(s)===4 ? 'no' : injRank(s)===2 ? 'warn' : '';
+  const keys = keyPlayers(m);
+  const inj = (t, list) => {
+    const wk = list.filter(p=>!isLT(p)).sort((a,b)=>isKey(b, keys)-isKey(a, keys) || (b.pos==='QB')-(a.pos==='QB') || injRank(a.status)-injRank(b.status) || a.name.localeCompare(b.name));
+    const lt = list.filter(isLT);
+    const row = i => { const k = isKey(i, keys);
+      return `<div class="irow${k?' key':''}"><div class="lrow"><span class="t"><b>${esc(i.name)}${k ? ' <span class="ikey">KEY</span>' : ''}</b><small>${esc([i.pos, i.what].filter(Boolean).join(' · '))}</small></span><span class="xpill ${tone(i.status)}">${esc(i.status)}</span></div>`
+        + (i.note && (k || injRank(i.status)<=1) ? `<p class="inote">${esc(i.note)}</p>` : '') + '</div>'; };
+    return `<div class="card"><div class="lmh"><span>${badge(t)} ${esc(nick(t))}</span><span class="muted small">${wk.length} this week</span></div>`
+      + (wk.length ? wk.map(row).join('') : '<p class="muted small" style="margin:6px 0 0">Nobody on this week’s report.</p>')
+      + (lt.length ? `<p class="inote lt"><b>Injured reserve and long-term (${lt.length}):</b> ${lt.map(p=>esc(p.name)+(p.pos?' ('+esc(p.pos)+')':'')).join(', ')}</p>` : '') + '</div>'; };
+  return matchupCard(m, d) + inj(m.away, d.away.inj) + inj(m.home, d.home.inj) + '<p class="disclaimer">Records, stats and injury report from ESPN. Key players are quarterbacks and anyone with props in this game. Bets on players who don’t record a stat are refunded.</p>';
 }
 
 // ----- 17. onboarding -----

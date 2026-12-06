@@ -39,6 +39,9 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Most-picked: what all players are betting right now
 - Head-to-head duels against a friend: Sunday ($100 of duel money), full week ($250) or pick'em against the spread. Duel bets use real spread/total/moneyline prices and never touch the bankroll; an opponent's picks stay hidden until kickoff
 - Game info from ESPN (records, points per game, last five, injuries) on each game page
+- Full injury report from ESPN for both teams: every player on the team's report (from the roster feed), each with the body part and the latest news note.
+  Key players (quarterbacks, and anyone with props in that game) are listed first and called out on the game page strip; injured players are flagged
+  (Q / D / OUT / IR) next to their props. Injured reserve and players ruled out for more than three weeks are grouped into one line. Free, no API credits.
 - Notes and tags on bets, a tag filter in My Bets, and results by tag in Insights
 - First-visit intro, on-screen pointers and a getting-started checklist
 - Responsible play: daily stake limit, biggest bet, most parlay picks (enforced in the database; lowering is instant, raising waits a day), take-a-break lockout, a 7-day reality check, session reminder and weekly summary
