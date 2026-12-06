@@ -195,6 +195,10 @@
   .chart svg{display:block;width:100%}
   .ranges{display:flex;gap:6px;margin:6px 0 12px}
   .gleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:0 2px 6px}.gleg span{display:inline-flex;align-items:center;gap:6px}.gleg i{width:10px;height:10px;border-radius:3px;background:var(--accent-ink);opacity:.4}
+  .gbot{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:13px;font-weight:600;color:var(--muted);margin-top:5px}
+  .gbot i,.gleg i.ln{width:16px;height:0;border-radius:0;background:none;opacity:1;border-top:3px solid var(--accent-ink);flex:none}.gbot i,.gleg i.ln.bot{border-top:3px dashed var(--up)}
+  .bvr{padding:8px 0;border-top:1px solid var(--line);font-size:14px}.bvr small{color:var(--muted);font-size:12px}.bvr>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;margin-top:2px}.bvr .bb{color:var(--muted)}
+  .gcard p.bn{margin:0;padding:8px 0 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.4}
   .gcap{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--muted)}.gcard{margin-bottom:12px}.gcard .pjr:first-of-type{border-top:0}
   .lmeter{position:relative;height:46px;margin-top:12px}.lmeter .trk{position:absolute;left:0;right:0;top:16px;height:10px;border-radius:5px;background:var(--card2)}.lmeter .fill{position:absolute;top:16px;height:10px;border-radius:5px}
   .lmeter .mid{position:absolute;left:50%;top:10px;width:2px;height:22px;background:var(--muted)}.lmeter .pin{position:absolute;top:8px;width:4px;height:26px;border-radius:2px;background:var(--text);margin-left:-2px}
@@ -766,7 +770,8 @@ function renderFutures(){
     + '<p class="disclaimer">Futures settle after the Super Bowl: the champion’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
 }
 async function loadBets(){
-  const [b, p] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid })]);
+  const [b, p, bot] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_bot')]);
+  if (!bot.error && bot.data) S.bot = bot.data;
   if (b.error) return toast(b.error.message);
   const parlays = (p.data || []).map(x=>({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
   S.bets = [...b.data, ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
@@ -1088,12 +1093,12 @@ function renderGraphs(){
   const G = S.G = graphData();
   const pend = S.bets.filter(x=>x.status==='pending').reduce((a,x)=>a+Number(x.stake),0);
   const ranges = `<div class="ranges">${[['week','Week'],['month','Month'],['all','All time']].map(([k,n])=>`<button data-range="${k}" class="${S.range===k?'on':''}">${n}</button>`).join('')}</div>`;
-  if (G.pts.length < 2) return `<div class="empty">${S.bets.some(x=>x.status!=='pending') ? 'No bets settled in this period.' : 'Your graph appears once your first bet settles.'}</div>${ranges}${pend?`<p class="startedw">Open bets (${money(pend)}) count once they settle.</p>`:''}`;
+  if (G.pts.length < 2) return `<div class="empty">${S.bets.some(x=>x.status!=='pending') ? 'No bets settled in this period.' : 'Your graph appears once your first bet settles.'}</div>${ranges}${pend?`<p class="startedw">Open bets (${money(pend)}) count once they settle.</p>`:''}${gBotCard()}`;
   const n = G.pts.length, i = S.scrub!=null && S.scrub<n ? S.scrub : n-1;
   const h = heroText(i);
   const W = Math.max(280, Math.min(720, $('#view').clientWidth || 390)), H = 260, T = 30, B = 240;
-  const P = gProj(G.pts[n-1].v), PW = P ? Math.round(W*0.62) : W;
-  const vals = G.pts.map(p=>p.v).concat(P ? [P.lo[P.M], P.hi[P.M]] : []), lo = Math.min(...vals, G.pts[0].v), hi = Math.max(...vals, G.pts[0].v), pad = Math.max((hi-lo)*0.08, 5);
+  const P = gProj(G.pts[n-1].v), PW = P ? Math.round(W*0.62) : W, BT = G.bot = gBot(G);
+  const vals = G.pts.map(p=>p.v).concat(P ? [P.lo[P.M], P.hi[P.M]] : [], BT ? BT.v.filter(v=>v!=null) : []), lo = Math.min(...vals, G.pts[0].v), hi = Math.max(...vals, G.pts[0].v), pad = Math.max((hi-lo)*0.08, 5);
   G.x = j => 14 + j*(PW-28)/(n-1); G.y = v => T + (hi+pad-v)/((hi+pad)-(lo-pad))*(B-T); G.W = W; G.PW = PW;
   const line = G.pts.map((p,j)=>`${G.x(j).toFixed(1)},${G.y(p.v).toFixed(1)}`).join(' ');
   const area = `M${G.x(0)},${B} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${B} Z`;
@@ -1102,9 +1107,10 @@ function renderGraphs(){
   const chart = `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bankroll after each settled bet. Drag to explore.">
     <line x1="0" x2="${W}" y1="${G.y(G.pts[0].v)}" y2="${G.y(G.pts[0].v)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/>
     <path d="${area}" fill="var(--accent-ink)" fill-opacity=".10"/>
-    <polyline points="${line}" fill="none" stroke="var(--accent-ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    ${gBotLine(G)}<polyline points="${line}" fill="none" stroke="var(--accent-ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     ${dots}${gFan(G, P, W, T, B)}${gMarks(G, PW, B)}
     <line id="scrubLine" x1="${G.x(i)}" x2="${G.x(i)}" y1="${T-12}" y2="${B+6}" stroke="var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="${S.scrub!=null?1:0}"/>
+    ${BT ? `<circle id="scrubDotB" cx="${G.x(i)}" cy="${G.y(BT.v[i] ?? G.pts[i].v)}" r="5" fill="var(--up)" stroke="var(--bg)" stroke-width="3" opacity="${BT.v[i]==null?0:1}"/>` : ''}
     <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="var(--accent-ink)" stroke="var(--bg)" stroke-width="3"/>
   </svg></div>`;
   const inRange = G.pts.slice(1).map(p=>p.bet);
@@ -1120,8 +1126,8 @@ function renderGraphs(){
       <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)}${b.legs?'':' · '+esc(vs(b))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
-  return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div></div>
-    ${chart}${P ? '<div class="gleg"><span><i></i>Likely range after your next 20 bets</span></div>' : ''}${ranges}${tiles}
+  return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div>${BT ? `<div class="gbot" id="gb">${gBotHero(i)}</div>` : ''}</div>
+    ${chart}${P || BT ? `<div class="gleg">${BT ? `<span><i class="ln"></i>You</span><span><i class="ln bot"></i>${esc(BT.name)}</span>` : ''}${P ? '<span><i></i>Likely range after your next 20 bets</span>' : ''}</div>` : ''}${ranges}${gBotCard()}${tiles}
     ${gStreaks(G)}${gProjCard(P, G.pts[n-1].v)}${gLuck()}${gCloseTrend()}${gTypes(G)}
     <div class="report"><h3 class="cond">SETTLED BETS</h3>${shown.join('')}
     ${rows.length>shown.length?`<button class="showall" style="padding:8px 10px" data-expand="report">Show all ${rows.length} ›</button>`:''}</div>
@@ -1237,6 +1243,37 @@ function gTypes(G){ // 4B: one small graph per bet type, all on the same scale
       <path d="M${X(0)},${Y(0).toFixed(1)} L${pts.replaceAll(' ',' L')} L${X(bets.length).toFixed(1)},${Y(0).toFixed(1)} Z" fill="var(--${col})" fill-opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--${col})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`; };
   return `<div class="swhead" style="padding-bottom:6px"><b>Profit by bet type</b><small>same scale · ${S.range==='week'?'this week':S.range==='month'?'this month':'all time'}</small></div><div class="gminis">${S_.map(mini).join('')}</div>`;
 }
+// ----- Coin-Flip Bot: a real account that bets $20 on a random side of every game's spread. Its history is never backfilled. -----
+function gBot(G){ // the bot's settled bankroll at the moment of each point on the graph (null before it started); the last point is now for both
+  const B = S.bot; if (!B) return null;
+  const st = (B.bets || []).filter(b=>['won','lost','void'].includes(b.status) && b.settled_at).map(b=>({ t:new Date(b.settled_at).getTime(), d:Number(b.payout)-Number(b.stake) }));
+  const t0 = new Date(B.since).getTime(), s0 = Number(B.start ?? 1000), at = t => t < t0 ? null : st.reduce((v,x)=>x.t<=t ? v+x.d : v, s0);
+  const n = G.pts.length, v = G.pts.map((p,j)=> j===n-1 ? at(Date.now()) : at(p.t ?? G.pts[1].t - 1));
+  return { name: B.name || 'Coin-Flip Bot', v };
+}
+function gBotLine(G){
+  const pts = (G.bot?.v || []).map((v,j)=>v==null ? null : `${G.x(j).toFixed(1)},${G.y(v).toFixed(1)}`).filter(Boolean);
+  return pts.length > 1 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--up)" stroke-width="2.5" stroke-dasharray="5 5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : '';
+}
+function gBotHero(i){
+  const G = S.G, BT = G.bot, b = BT.v[i]; if (b == null) return `<i></i>${esc(BT.name)} had not started yet`;
+  const d = Math.round(G.pts[i].v - b);
+  return `<i></i>${esc(BT.name)} ${gm0(b)} · <b class="${d>=0?'sw-ok':'sw-no'}">${d ? `you are ${gm0(Math.abs(d))} ${d>0?'ahead':'behind'}` : 'level'}</b>`;
+}
+function gBotCard(){ // same games, different picks: your biggest single on a game next to the bot's pick
+  const B = S.bot; if (!B) return '';
+  const bets = B.bets || [], w = bets.filter(b=>b.status==='won').length, l = bets.filter(b=>b.status==='lost').length, open = bets.filter(b=>b.status==='pending').length;
+  const bank = Number(B.start ?? 1000) + bets.filter(b=>b.status!=='pending').reduce((a,b)=>a+Number(b.payout)-Number(b.stake), 0);
+  const res = b => b.status==='pending' ? ['Open',''] : b.status==='void' ? ['Refunded',''] : [signedMoney(Number(b.payout)-Number(b.stake)), b.status==='won'?'sw-ok':'sw-no'];
+  const mine = new Map(); for (const x of S.bets) if (!x.legs && x.match_id != null && (!mine.has(x.match_id) || Number(x.stake) > Number(mine.get(x.match_id).stake))) mine.set(x.match_id, x);
+  const both = bets.filter(b=>mine.has(b.match_id)).sort((a,b)=>new Date(b.commence_time)-new Date(a.commence_time)).slice(0, 5);
+  const day = b => new Date(b.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const row = b => { const m = mine.get(b.match_id), a = res(m), c = res(b);
+    return `<div class="bvr"><small>${esc(vs(b))} · ${day(b)}</small><div><span><b>${esc(betTitle(m).sel)}</b> <b class="${a[1]}">${a[0]}</b></span><span class="bb">Bot: ${esc(betTitle({ ...b, outcome_id: 0 }).sel)} <b class="${c[1]}">${c[0]}</b></span></div></div>`; };
+  const none = `<div class="bvr"><small>No games in common yet.${open ? ` The bot has ${open} open bet${open===1?'':'s'}; bet on the same games to compare picks.` : ''}</small></div>`;
+  return `<div class="card gcard"><div class="pjr" style="padding:0;border:0;align-items:baseline"><span class="gcap">SAME GAMES, DIFFERENT PICKS</span><b style="font-size:12px">Bot ${w}–${l} · ${gm0(bank)}</b></div>
+    <div>${both.length ? both.map(row).join('') : none}<p class="bn">${esc(B.name || 'Coin-Flip Bot')} is a real account that started with ${gm0(Number(B.start ?? 1000))} on ${new Date(B.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. It bets $20 on a random side of the spread in every game, at the same odds you see.</p></div></div>`;
+}
 function setScrub(i, scroll){
   const G = S.G; if (!G || !G.pts.length) return;
   i = Math.max(0, Math.min(G.pts.length-1, i)); S.scrub = i;
@@ -1245,6 +1282,8 @@ function setScrub(i, scroll){
   const l = $('#scrubLine'), d = $('#scrubDot');
   l.setAttribute('x1', G.x(i)); l.setAttribute('x2', G.x(i)); l.setAttribute('opacity', 1);
   d.setAttribute('cx', G.x(i)); d.setAttribute('cy', G.y(G.pts[i].v));
+  const gb = $('#gb'), db = $('#scrubDotB'), bv = G.bot?.v[i]; if (gb) gb.innerHTML = gBotHero(i);
+  if (db){ db.setAttribute('cx', G.x(i)); db.setAttribute('cy', G.y(bv ?? G.pts[i].v)); db.setAttribute('opacity', bv==null ? 0 : 1); }
   document.querySelectorAll('.rrow').forEach(r=>r.classList.toggle('on', Number(r.dataset.pt)===i));
   if (scroll) document.querySelector(`.rrow[data-pt="${i}"]`)?.scrollIntoView({block:'nearest'});
 }
