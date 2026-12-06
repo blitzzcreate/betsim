@@ -6,6 +6,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - **Every gradeable market per game** (~120): moneyline, spread, total, alt spreads/totals, team totals, halves & quarters,
   correct score, HT/FT, first/last team to score, overtime, total TDs, longest TD, and player props — anytime/first/last TD
   (also by quarter/half), passing, rushing, receiving, combos, defense and kicking, including alternate milestone ladders
+- **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 - First visit asks how much play money to start with; "Reset bets & stats" on My Bets clears all bets and restarts with a new amount (`start_over` RPC)
 - My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report
 - Same-game picks that depend on each other (spread + alt spread, moneyline + spread, a player stat + its alt line, TD scorer markets for one player) can't share a parlay — see `supabase/sql/parlay_correlation_rules.sql`
@@ -60,7 +61,6 @@ The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_
 The only key in this repo is the Supabase **publishable** key in `index.html`. It is designed to be public and only grants what Row Level Security allows:
 - `matches` is read-only to the public.
 - `players` and `bets` cannot be read or written directly; all changes go through server-side functions that validate input (e.g. a stake can't exceed your balance).
-- **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 
 The Odds API key is stored only as the Supabase Edge Function secret `ODDS_API_KEY` — it is not in this repo.
 
