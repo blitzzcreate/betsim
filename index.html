@@ -424,6 +424,12 @@
   nav.tabs button.on .ti{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-ink)}
   nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   nav.tabs .tb{position:absolute;top:-3px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 12px/18px Inter,sans-serif;letter-spacing:0;display:none}
+  nav.tabs .td{position:absolute;top:1px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--bar);display:none}nav.tabs .td.show{display:block}
+  nav.tabs .ti{width:52px}
+  .mvft{font-family:var(--num);font-weight:700;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.mvft s{text-decoration:none;color:var(--muted)}.mvft i{font-style:normal;color:var(--muted);margin:0 5px}
+  .dmore{display:block;margin:8px 4px 0 auto;background:none;border:0;color:var(--text);font-weight:600;font-size:13px;padding:8px 0}.ldots{text-align:center;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding:3px 0}
+  .nearh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.nearh b{font-family:var(--num);font-weight:700;font-size:40px;line-height:1}.nearh span{font-size:13px;font-weight:600}
+  .prow .popbar{margin-top:6px}.popbar.blue i{background:var(--blue,#8AB4FF)}.prow .t small{display:block}
   nav.tabs .tb.show{display:block}.tb.bump{animation:pop .4s var(--spring)}
   /* bet cards */
   .bc{position:relative;background:var(--card);border-radius:16px;margin:8px 0;overflow:hidden}
@@ -554,6 +560,7 @@
 <div class="chips" id="chips"></div>
 <nav class="tabs cond" aria-label="Main">
   <button class="on" data-tab="games"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.5" ry="5.6" transform="rotate(-45 12 12)"/><path d="M9.6 14.4l4.8-4.8M10.6 10.9l2.5 2.5M12.4 9.1l2.5 2.5M8.8 12.7l2.5 2.5"/></svg></span><span>GAMES</span></button>
+  <button data-tab="discover"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg><i class="td" id="discDot"></i></span><span>DISCOVER</span></button>
   <button data-tab="bets"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14.5 5.5v13" stroke-dasharray="2 2.6"/></svg><b class="tb" id="openBadge"></b></span><span>MY BETS</span></button>
   <button data-tab="profile"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1-3.6 3.8-5 7-5s6 1.4 7 5"/></svg></span><span>PROFILE</span></button>
 </nav>
@@ -606,7 +613,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
+  gview:'games', dview:'movers', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -887,6 +894,11 @@ function renderChips(){
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
   }
+  if (S.tab==='discover'){
+    el.classList.remove('cats'); el.style.display='flex';
+    el.innerHTML = [['movers','Movers'],['leaders','Leaders'],['popular','Popular']].map(([k,n])=>`<button class="chip ${S.dview===k?'on':''}" data-dview="${k}">${n}</button>`).join('');
+    return;
+  }
   if (S.tab==='bets'){
     el.classList.remove('cats'); el.style.display='flex';
     el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
@@ -896,11 +908,8 @@ function renderChips(){
   if (!days.includes(S.day)) S.day='All';
   el.classList.remove('cats');
   el.style.display = S.tab==='games' ? 'flex' : 'none';
-  const mov = S.gview==='movers';
   el.innerHTML = (days.length>2 ? days : ['All']).map(d=>`<button class="chip ${S.gview==='games' && d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('')
-    + `<button class="chip ${mov?'on':''}" data-gview="movers">Movers</button>`
-    + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '')
-    + `<button class="chip ${S.gview==='leaders'?'on':''}" data-gview="leaders">Leaders</button><button class="chip ${S.gview==='popular'?'on':''}" data-gview="popular">Popular</button>`;
+    + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
 
 const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
@@ -1386,13 +1395,13 @@ function renderProfile(){
 
 function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
-  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
   $('#eyebrow').textContent = S.tab==='games' && !S.game && S.day!=='All' ? 'NFL · '+S.day : S.tab==='profile' ? (S.player?.name || 'Play money') : 'NFL · Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : S.gview==='leaders' ? renderLeaders() : S.gview==='popular' ? renderPopular() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -1527,10 +1536,13 @@ function moverRows(){
 function renderMovers(){
   const rows = moverRows();
   if (!S.movers) return '<div class="loading">Loading line moves…</div>';
-  if (!rows.length) return '<div class="empty"><b>No line moves yet</b>Moves from the last 24 hours show up here as sportsbooks change their lines.<br><button class="btn ghost" data-day="All">All games ›</button></div>';
-  return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(x=>
-    `<button class="mvrow" data-game="${x.r.match_id}"><i class="mvd ${x.dir>0?'up':'dn'}" aria-hidden="true">${x.dir>0?'▲':'▼'}</i><span class="t"><b>${esc(x.text)}</b><small>${esc(x.sub)}</small></span><small class="muted">${ago(x.r.changed_at).replace(' ago','')}</small></button>`).join('')}</div>
-    <p class="disclaimer"><span class="mvd up">▲</span> the number went up · <span class="mvd dn">▼</span> it went down</p>`;
+  if (!rows.length) return '<div class="empty"><b>No line moves yet</b>Moves from the last 24 hours show up here as sportsbooks change their lines.<br><button class="btn ghost" data-tab="games">All games ›</button></div>';
+  return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(({r})=>{
+    const game = `${nick(r.away)} at ${nick(r.home)}`, pt = r.market_key!=='h2h' && Number(r.from_point)!==Number(r.to_point), f = v => r.market_key==='spreads' ? signed(Number(v)) : num(v);
+    const title = r.market_key==='h2h' ? `${nick(r.label)} to win` : r.market_key==='spreads' ? (pt ? `${nick(r.label)} spread` : `${nick(r.label)} ${f(r.to_point)} price`) : pt ? `${game} total` : `Over ${f(r.to_point)} price`;
+    const [a, b] = pt ? [f(r.from_point), f(r.to_point)] : [fmtOdds(r.from_price), fmtOdds(r.to_price)];
+    return `<button class="mvrow" data-game="${r.match_id}" aria-label="${esc(title)}, ${esc(game)}, from ${esc(a)} to ${esc(b)}"><span class="t"><b style="font-family:inherit;font-size:15px;font-weight:600">${esc(title)}</b><small>${esc(r.market_key==='totals' && pt ? 'Points total' : game)} · moved ${ago(r.changed_at)}</small></span><span class="mvft"><s>${esc(a)}</s><i>→</i>${esc(b)}</span></button>`; }).join('')}</div>
+    <p class="disclaimer">The number 24 hours ago, and the number now. Biggest change first. Tap a row to open the game.</p>`;
 }
 function spark(vals, dir){
   if (vals.length<2) vals = [vals[0], vals[0]];
@@ -1862,7 +1874,7 @@ function celebrate(profit, n){
   const b = $('#balance'); b.classList.add('win'); setTimeout(()=>b.classList.remove('win'), 1600);
   navigator.vibrate?.([12, 60, 12]);
 }
-async function refreshAll(){ await Promise.all([loadPlayer(), loadGames(), loadFutures(), loadBets(), loadScores()]); if (S.gview==='movers') await loadMovers(); }
+async function refreshAll(){ await Promise.all([loadPlayer(), loadGames(), loadFutures(), loadBets(), loadScores()]); discCheck(); }
 
 // ---------- routing & events ----------
 async function route(){
@@ -1875,10 +1887,10 @@ window.addEventListener('hashchange', route);
 
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
-  if (t.dataset.tab || t.dataset.bview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
+  if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
-  else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); }
+  else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); if (S.tab==='discover'){ await discLoad(); discSeen(); render(); } }
   else if (t.dataset.bet){ const k=t.dataset.bet; S.openBets.has(k) ? S.openBets.delete(k) : S.openBets.add(k); render(); }
   else if (t.dataset.ppage!=null){ S.ppage=t.dataset.ppage || null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.bfilter){ S.bfilter=t.dataset.bfilter; render(); }
@@ -1886,7 +1898,8 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
-  else if (t.dataset.gview){ S.gview=t.dataset.gview; render(); if (S.gview==='movers'){ await loadMovers(); render(); } }
+  else if (t.dataset.gview){ S.gview=t.dataset.gview; render(); }
+  else if (t.dataset.dview){ S.dview=t.dataset.dview; X.lbAll=false; render(); window.scrollTo(0,0); await discLoad(); render(); }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
@@ -2107,8 +2120,8 @@ function lbList(rows, metric, scoped, from=0){
     return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}${r.me?' · you':''}</button><small>${r.w}–${r.l} · ${r.n} bet${r.n===1?'':'s'}</small></span>
       ${d ? `<i class="mvd ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</i>` : ''}${pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric))}</div>`; }).join('');
 }
-function renderLeaders(){
-  const segs = xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp') + xseg([['profit','Profit'],['roi','Return %'],['win','Win rate']], X.lbMetric, 'lbm')
+function renderLeadersAll(){
+  const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp') + xseg([['profit','Profit'],['roi','Return %'],['win','Win rate']], X.lbMetric, 'lbm')
     + xseg([['all','Everyone'],['friends','Friends']], X.lbScope, 'lbs');
   if (!X.lb) return segs + wait;
   const m = X.lbMetric, scoped = X.lbScope!=='all', ranked = lbRank(X.lb, m, scoped), me = X.lb.find(r=>r.me), at = ranked.findIndex(r=>r.me);
@@ -2125,17 +2138,74 @@ function renderLeaders(){
     + '<p class="disclaimer">Counts settled bets only. Play money.</p>';
 }
 
+function renderLeaders(){
+  if (X.lbAll) return renderLeadersAll();
+  const per = xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp'), view = xseg([['top','Top'],['near','Around you']], X.lbView || 'top', 'lbv');
+  if (!X.lb) return view + per + wait;
+  const ranked = lbRank(X.lb, 'profit', false), was = lbRank(X.lb, 'profit', false, true).map(r=>r.name), at = ranked.findIndex(r=>r.me), me = X.lb.find(r=>r.me);
+  const moved = (r, k) => { const p = was.indexOf(r.name); return p<0 || !r.prev_n ? 0 : p-k; };
+  const row = (r, k) => `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
+  const all = `<button class="dmore" data-lball="1">All ${ranked.length} player${ranked.length===1?'':'s'} ›</button>`;
+  const foot = `<p class="disclaimer">Ranked by profit on settled bets${X.lbPeriod==='week'?' this week (resets Tuesday)':X.lbPeriod==='season'?' this season':''}. Play money.</p>`;
+  const unranked = `<div class="card you"><div class="lrow" style="border:0">${fav(me?.name || S.login || '?', true)}<span class="t"><b>Not ranked yet</b><small>${!S.login ? 'Sign in to appear here' : 'Your first settled bet puts you on the board'}</small></span></div></div>`;
+  if (!ranked.length) return view + per + '<div class="empty"><b>Nobody on the board yet</b>Rankings appear once bets are graded.</div>' + unranked;
+  if ((X.lbView || 'top')==='top'){
+    const top = ranked.slice(0,5).map(row).join('');
+    return view + per + `<div class="card">${top}${at>=5 ? `<div class="ldots" aria-hidden="true">· · ·</div>${row(ranked[at], at).replace('class="lrow me"','class="lrow me" style="border-top:0"')}` : ''}</div>` + (at<0 ? unranked : '') + all + foot;
+  }
+  if (at<0) return view + per + unranked + all + foot;
+  const d = moved(ranked[at], at), up = ranked[at-1], dn = ranked[at+1], gap = (a,b) => money(Math.abs(a.v-b.v)).replace('.00','');
+  const head = `<div class="card"><div class="nearh"><b>${ord(at+1)}</b>${d ? `<span class="${d>0?'pos':'neg'}">${d>0?'up':'down'} ${Math.abs(d)} place${Math.abs(d)===1?'':'s'} since yesterday</span>` : '<span class="muted">same place as yesterday</span>'}</div>
+    <small class="muted">${[up ? `${gap(up,ranked[at])} behind ${ord(at)}` : 'Top of the board', dn ? `${gap(ranked[at],dn)} ahead of ${ord(at+2)}` : ''].filter(Boolean).join(' · ')}</small></div>`;
+  const from = Math.max(0, Math.min(at-2, ranked.length-5)), near = ranked.slice(from, from+5).map((r,i)=>row(r, from+i)).join('');
+  const climb = ranked.map((r,k)=>({ r, d: moved(r,k) })).filter(x=>x.d>0).sort((a,b)=>b.d-a.d)[0], lead = ranked[0];
+  const wk = `<div class="card"><div class="lmh"><span>${X.lbPeriod==='week'?'This week':X.lbPeriod==='season'?'This season':'All time'}</span></div>${climb ? `<div class="lrow"><span class="t"><b>Biggest climber</b><small>${esc(climb.r.name)} · up ${climb.d} place${climb.d===1?'':'s'} since yesterday</small></span>${pm(climb.r.v, lbVal(climb.r.v,'profit'))}</div>` : ''}
+    <div class="lrow"><span class="t"><b>Leader</b><small>${esc(lead.name)}${lead.me?' · you':''}</small></span>${pm(lead.v, lbVal(lead.v,'profit'))}</div></div>`;
+  return view + per + head + `<div class="card">${near}</div>` + wk + all + foot;
+}
+
 // ----- 3b. most-picked -----
-async function xLoadPop(){ X.pop = await rpc('get_popular') ?? []; index(X.pop); }
+async function xLoadPop(){ const [p, f] = await Promise.all([rpc('get_popular'), S.login ? rpc('get_friend_picks', { p_player: pid }) : null]); X.pop = p ?? []; X.fpop = f ?? []; index(X.pop); index(X.fpop); }
+const popShare = r => r.of_bets ? Math.round(r.bets/r.of_bets*100) : null;
 function renderPopular(){
-  if (!X.pop) return wait;
-  if (!X.pop.length) return '<div class="empty"><b>No open picks yet</b>The picks most players are on show up here.</div>';
-  const mx = Math.max(...X.pop.map(r=>r.players));
-  return `<div class="card"><div class="lmh"><span>Most-picked right now</span><span class="muted small">all BetSim players</span></div>${X.pop.map(r=>{
-    const team = isFut(r) || [r.home, r.away].includes(r.label) ? r.label : r.home;
-    return `<div class="prow">${badge(team)}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))}${isFut(r)?'':' · '+esc(vs(r))}</small>
-      <span class="popbar"><i style="width:${Math.round(r.players/mx*100)}%"></i></span><small>${r.players} player${r.players===1?'':'s'}</small></span>${oddBtn(r, null)}</div>`; }).join('')}</div>
+  const v = X.popView || 'all', segs = xseg([['all','Everyone'],['friends','Friends']], v, 'popv');
+  if (!X.pop) return segs + wait;
+  const team = r => isFut(r) || [r.home, r.away].includes(r.label) ? r.label : r.home;
+  if (v==='friends'){
+    if (!S.login) return segs + needLogin();
+    if (!X.fpop.length) return segs + `<div class="empty"><b>No open picks from friends</b>What your friends are betting shows here before kickoff.<br><button class="btn ghost" data-xgo="friends">Friends ›</button></div>`;
+    const names = r => r.names.slice(0,2).join(', ') + (r.names.length>2 ? ' +'+(r.names.length-2) : '');
+    // a friends' pick on the other side of a market where most open bets are on one pick
+    let clash = null;
+    for (const f of X.fpop){ const c = X.pop.find(p=>p.match_id===f.match_id && p.market_key===f.market_key && p.id!==f.id && !p.player && !f.player && popShare(p)>50); if (c){ clash = [c, f]; break; } }
+    return segs + `<div class="card">${X.fpop.map(r=>`<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${isFut(r)?'NFL futures':esc(vs(r))} · ${esc(names(r))}</small></span>${oddBtn(r, null)}</div>`).join('')}</div>`
+      + (clash ? `<div class="card"><b>Your friends disagree with the crowd</b><p class="muted small" style="margin:4px 0 0">${popShare(clash[0])}% of open ${esc(marketTitle(clash[0].market_key).toLowerCase())} bets on ${esc(vs(clash[0]))} are on ${esc(fullSel(clash[0]))}. Your friends have ${esc(fullSel(clash[1]))}.</p></div>` : '')
+      + '<p class="disclaimer">Open bets from your friends on games that have not kicked off. Usernames only.</p>';
+  }
+  if (!X.pop.length) return segs + '<div class="empty"><b>No open picks yet</b>The picks most players are on show up here.</div>';
+  return segs + `<div class="card"><div class="lmh"><span>Most bet right now</span><span class="muted small">all BetSim players</span></div>${X.pop.map(r=>{
+    const n = r.bets ?? r.players, sh = popShare(r);
+    return `<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))}${isFut(r)?'':' · '+esc(vs(r))} · ${n} bet${n===1?'':'s'}</small>
+      ${sh==null ? '' : `<span class="popbar blue"><i style="width:${sh}%"></i></span><small>${sh}% of bets on this market</small>`}</span>${oddBtn(r, null)}</div>`; }).join('')}</div>
     <p class="disclaimer">Tap a price to add it to your slip at today’s odds. Popular is not the same as likely.</p>`;
+}
+
+// ----- Discover tab: loading, and the dot that says something changed -----
+async function discLoad(){ await (S.dview==='leaders' ? xLoadLb() : S.dview==='popular' ? xLoadPop() : loadMovers()); }
+// what the dot watches: line moves on games you have an open bet on, and your place on this week's board
+function discSig(){
+  if (!S.movers || !S.dlb) return null;
+  const mine = new Set(S.bets.filter(x=>x.status==='pending').flatMap(x=>(x.legs?.length ? x.legs : [x]).map(l=>l.match_id)));
+  const mv = S.movers.filter(r=>mine.has(r.match_id)).map(r=>[r.match_id, r.market_key, r.label, r.to_point, r.to_price].join('|')).sort();
+  return JSON.stringify([mv, lbRank(S.dlb, 'profit', false).findIndex(r=>r.me)]);
+}
+function discDot(){ const sig = discSig(), seen = store.get('betsim_disc'); if (sig && seen==null) store.set('betsim_disc', sig); $('#discDot')?.classList.toggle('show', !!sig && seen!=null && sig!==seen && S.tab!=='discover'); }
+function discSeen(){ const sig = discSig(); if (sig) store.set('betsim_disc', sig); $('#discDot')?.classList.remove('show'); }
+async function discCheck(){
+  if (S.discAt && Date.now()-S.discAt < 300000) return discDot(); S.discAt = Date.now();
+  const [m, l] = await Promise.all([sb.rpc('get_movers'), S.login ? sb.rpc('get_leaderboard', { p_player: pid, p_period: 'week', p_league: null, p_friends: false }) : { data: [] }]);
+  if (m.error || l.error) return; S.movers = m.data || []; S.dlb = l.data || [];
+  S.tab==='discover' ? discSeen() : discDot();
 }
 
 // ----- 2. friends, 4. duels -----
@@ -2412,7 +2482,7 @@ function introStep(k){
   store.set('betsim_intro','1'); $('#xIntro')?.remove(); X.introDone?.();
 }
 const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, touchdown scorers and more.'],
-  ['#chips','More to explore','Movers shows prices that changed. Futures is the Super Bowl winner. Leaders ranks every player.'],
+  ['nav.tabs [data-tab=discover]','Discover','Line moves, the leaderboard and the picks most players are on.'],
   ['nav.tabs [data-tab=bets]','Your bets live here','Open and settled bets, your graph, and Insights on what works for you.'],
   ['nav.tabs [data-tab=profile]','Profile','Friends, leagues and duels, plus reminders and your own betting limits.']];
 function xCoach(){
@@ -3433,8 +3503,10 @@ async function xClick(t){
   if (cashClick(t)) return true;
   if (await yClick(t)) return true;
   if (await xClick2(t)) return true;
-  if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
-  else if (d.gview==='leaders' || d.gview==='popular'){ S.gview=d.gview; render(); await (d.gview==='leaders' ? xLoadLb() : xLoadPop()); render(); }
+  if (d.lbv){ X.lbView=d.lbv; render(); }
+  else if (d.lball){ X.lbAll = d.lball==='1'; if (!X.lbAll && (X.lbScope!=='all' || X.lbMetric!=='profit')){ X.lbScope='all'; X.lbMetric='profit'; X.lb=null; render(); await xLoadLb(); } render(); window.scrollTo(0,0); }
+  else if (d.popv){ X.popView=d.popv; render(); }
+  else if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
   else if (d.bview==='feed'){ S.bview='feed'; render(); await xLoadFeed(); render(); }
   else if (d.xgo) await xGo(d.xgo);
   else if (d.copy!=null) await xCopy(Number(d.copy));
@@ -3499,6 +3571,7 @@ dropSplash();
 fadeView();
 await route();
 xLoadBox().then(()=>{ if (S.tab==='bets') render(); });
+discCheck();
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
 const lr = await sb.rpc('get_login', { p_player: pid }); S.login = lr.error ? null : lr.data;
 { const u = new URLSearchParams(location.search).get('u'); if (u) openProfile(u); }
