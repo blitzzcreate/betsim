@@ -194,7 +194,7 @@
   .chart{margin:6px -14px 4px;touch-action:none;user-select:none;-webkit-user-select:none}
   .chart svg{display:block;width:100%}
   .ranges{display:flex;gap:6px;margin:6px 0 12px}
-  .gleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:0 2px 6px}.gleg span{display:inline-flex;align-items:center;gap:6px}.gleg i{width:10px;height:10px;border-radius:3px;background:var(--up);opacity:.4}
+  .gleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:0 2px 6px}.gleg span{display:inline-flex;align-items:center;gap:6px}.gleg i{width:10px;height:10px;border-radius:3px;background:var(--accent-ink);opacity:.4}
   .gcap{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--muted)}.gcard{margin-bottom:12px}.gcard .pjr:first-of-type{border-top:0}
   .lmeter{position:relative;height:46px;margin-top:12px}.lmeter .trk{position:absolute;left:0;right:0;top:16px;height:10px;border-radius:5px;background:var(--card2)}.lmeter .fill{position:absolute;top:16px;height:10px;border-radius:5px}
   .lmeter .mid{position:absolute;left:50%;top:10px;width:2px;height:22px;background:var(--muted)}.lmeter .pin{position:absolute;top:8px;width:4px;height:26px;border-radius:2px;background:var(--text);margin-left:-2px}
@@ -1181,17 +1181,17 @@ function gFan(G, P, W, T, B){ // 9A: the range drawn as a widening band after th
   const n = G.pts.length, x0 = G.x(n-1), x1 = W-50, X = k => x0 + k*(x1-x0)/P.M, pt = (k, v) => `${X(k).toFixed(1)},${G.y(v).toFixed(1)}`, ks = [...Array(P.M+1).keys()];
   const lab = (v, bold) => `<text x="${x1+5}" y="${(G.y(v)+4).toFixed(1)}" font-size="11" font-weight="${bold?700:500}" fill="var(--${bold?'text':'muted'})">${gm0(v)}</text>`;
   const sep = G.y(P.hi[P.M]) < G.y(P.mid[P.M])-13 && G.y(P.lo[P.M]) > G.y(P.mid[P.M])+13;
-  return `<g aria-label="Likely range after your next 20 bets: ${gm0(P.lo[P.M])} to ${gm0(P.hi[P.M])}"><path d="M${ks.map(k=>pt(k, P.hi[k])).join(' L')} L${ks.slice().reverse().map(k=>pt(k, P.lo[k])).join(' L')} Z" fill="var(--up)" fill-opacity=".2"/>
-    <polyline points="${ks.map(k=>pt(k, P.mid[k])).join(' ')}" fill="none" stroke="var(--up)" stroke-width="2" stroke-dasharray="5 5"/>
+  return `<g aria-label="Likely range after your next 20 bets: ${gm0(P.lo[P.M])} to ${gm0(P.hi[P.M])}"><path d="M${ks.map(k=>pt(k, P.hi[k])).join(' L')} L${ks.slice().reverse().map(k=>pt(k, P.lo[k])).join(' L')} Z" fill="var(--accent-ink)" fill-opacity=".2"/>
+    <polyline points="${ks.map(k=>pt(k, P.mid[k])).join(' ')}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-dasharray="5 5"/>
     <line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${T-12}" y2="${B+6}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 4"/>
     <text x="${(x0+6).toFixed(1)}" y="${T-4}" font-size="11" fill="var(--muted)">Next 20 bets</text>${sep ? lab(P.hi[P.M]) + lab(P.lo[P.M]) : ''}${lab(P.mid[P.M], true)}</g>`;
 }
 function gProjCard(P, now){ // 9B
   if (!P) return '';
   const lo = P.lo[P.M], mid = P.mid[P.M], hi = P.hi[P.M], at = hi > lo ? Math.max(0, Math.min(100, (now-lo)/(hi-lo)*100)) : 50, tl = (k, v) => `<div><b class="cond">${gm0(v)}</b><small>${k}</small></div>`;
-  return `<div class="card gcard"><div class="lmh" style="margin:0"><span class="gcap">AFTER YOUR NEXT 20 BETS</span><span class="xpill" style="color:var(--up)">Estimate</span></div>
+  return `<div class="card gcard"><div class="lmh" style="margin:0"><span class="gcap">AFTER YOUR NEXT 20 BETS</span><span class="xpill" style="color:var(--accent-ink)">Estimate</span></div>
     <div class="ptiles">${tl('Cold run', lo)}${tl('Typical', mid)}${tl('Hot run', hi)}</div>
-    <div class="lmeter" style="height:42px"><div class="trk"></div><div class="fill" style="left:0;right:0;background:var(--up);opacity:.5"></div><div class="pin" style="left:${at.toFixed(0)}%"></div>
+    <div class="lmeter" style="height:42px"><div class="trk"></div><div class="fill" style="left:0;right:0;background:var(--accent-ink);opacity:.5"></div><div class="pin" style="left:${at.toFixed(0)}%"></div>
       <small style="left:${Math.max(12, Math.min(88, at)).toFixed(0)}%;transform:translateX(-50%);white-space:nowrap">now ${gm0(now)}</small></div>
     <div><div class="pjr"><span>Your average per bet</span><b>${sm(P.mean)}</b></div><div class="pjr"><span>Typical swing per bet</span><b>±${gm0(P.sd)}</b></div></div>
     <p class="muted small" style="margin:8px 0 0">Built from your last ${P.n} settled bets. You would land inside this range about 8 times in 10 if your results stay the same. A short hot or cold streak skews it. Not a prediction.</p></div>`;
