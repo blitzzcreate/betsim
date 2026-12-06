@@ -47,6 +47,14 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin:12px 0;box-shadow:var(--shadow)}
   .muted{color:var(--muted)}.small{font-size:12px}
   .day{margin:20px 4px 0;font-size:22px;text-transform:uppercase}
+  .slot{margin:14px 4px 6px;font-size:16px;color:var(--muted);letter-spacing:.3px}
+  .grow{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 8px;margin:0 0 6px;text-align:left;color:var(--text);box-shadow:var(--shadow)}
+  .grow:active{transform:scale(.99)}
+  .grow .stripe{display:flex;flex-direction:column;width:8px;height:42px;border-radius:4px;overflow:hidden;flex:none}.grow .stripe i{flex:1}
+  .grow .gt{flex:1;min-width:0;display:flex;flex-direction:column;font-size:20px;font-weight:700;line-height:1.05}
+  .grow .gt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grow .gl{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .grow .chev{color:var(--muted);font-size:20px}
   .src{text-align:center;color:var(--muted);font-size:12px;margin:8px 0 2px}
   .empty{text-align:center;color:var(--muted);padding:40px 0}
   .disclaimer{text-align:center;color:var(--muted);font-size:11px;margin-top:20px}
@@ -444,36 +452,38 @@ function renderChips(){
   el.innerHTML = days.map(d=>`<button class="chip ${d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('');
 }
 
+const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
+  'Cincinnati Bengals':'CIN','Cleveland Browns':'CLE','Dallas Cowboys':'DAL','Denver Broncos':'DEN','Detroit Lions':'DET','Green Bay Packers':'GB',
+  'Houston Texans':'HOU','Indianapolis Colts':'IND','Jacksonville Jaguars':'JAX','Kansas City Chiefs':'KC','Las Vegas Raiders':'LV','Los Angeles Chargers':'LAC',
+  'Los Angeles Rams':'LAR','Miami Dolphins':'MIA','Minnesota Vikings':'MIN','New England Patriots':'NE','New Orleans Saints':'NO','New York Giants':'NYG',
+  'New York Jets':'NYJ','Philadelphia Eagles':'PHI','Pittsburgh Steelers':'PIT','San Francisco 49ers':'SF','Seattle Seahawks':'SEA','Tampa Bay Buccaneers':'TB',
+  'Tennessee Titans':'TEN','Washington Commanders':'WAS'};
+const tAbbr = t => ABBR[t] || nick(t).slice(0,3).toUpperCase();
+function untilStr(t){
+  const mins = Math.round((new Date(t)-Date.now())/60000);
+  return mins > 0 && mins < 12*60 ? ` · in ${mins>=60?Math.floor(mins/60)+'h ':''}${mins%60}m` : '';
+}
 function renderGames(){
   const list = S.matches.filter(m=>S.day==='All'||dayKey(m.commence_time)===S.day);
   const src = S.sync?.last_ok_at ? `<div class="src">Real NFL odds from US sportsbooks · lines updated ${ago(S.sync.last_ok_at)}</div>` : '';
   if (!list.length) return src + '<div class="empty">No upcoming NFL games right now.</div>';
-  let html = src, last = '', first = true;
+  let html = src, lastDay = '', lastSlot = '';
   for (const m of list){
-    const d = dayKey(m.commence_time);
-    if (S.day==='All' && d!==last){ html += `<div class="day cond">${esc(d)}</div>`; last=d; }
-    const L = S.lines[m.id] || [], closed = started(m);
-    const f = (mk, pred) => L.find(o=>o.market_key===mk && pred(o));
-    const sa = f('spreads',o=>o.label===m.away), sh = f('spreads',o=>o.label===m.home);
-    const ov = f('totals',o=>o.label==='Over'), un = f('totals',o=>o.label==='Under');
-    const ma = f('h2h',o=>o.label===m.away), mh = f('h2h',o=>o.label===m.home);
-    const ab = t => nick(t);
-    const fav = sa && sh ? (Number(sa.point) < 0 ? [m.away, -sa.point] : Number(sh.point) < 0 ? [m.home, -sh.point] : null) : null;
-    const feature = first && !closed; first = false;
-    html += `<article class="game ${feature?'feature':''}">${splitHead(m, feature)}
-      <div class="gbody">
-        <div class="gmeta"><span>${closed?'<span class="live">● In progress</span> · betting closed':'Kickoff '+esc(timeStr(m.commence_time))}</span><span>${fav?esc(nick(fav[0]))+' favored by '+num(fav[1]):sa?'Pick’em':''}</span></div>
-        <div class="lines">
-          <div class="lh">Spread</div>${oddBtn(sa, sa?{n:ab(m.away),v:signed(Number(sa.point))}:null, closed, 1)}${oddBtn(sh, sh?{n:ab(m.home),v:signed(Number(sh.point))}:null, closed, 1)}
-          <div class="lh">Total points</div>${oddBtn(ov, ov?{n:'Over',v:num(ov.point)}:null, closed, 1)}${oddBtn(un, un?{n:'Under',v:num(un.point)}:null, closed, 1)}
-          <div class="lh">To win</div>${oddBtn(ma, ma?ab(m.away):null, closed, 1)}${oddBtn(mh, mh?ab(m.home):null, closed, 1)}
-        </div>
-        ${closed?'':`<button class="more" data-game="${m.id}">See all bets · TDs, yards, alt lines ›</button>`}
-      </div></article>`;
+    const d = dayKey(m.commence_time), slot = d+'|'+m.commence_time;
+    if (S.day==='All' && d!==lastDay){ html += `<div class="day cond">${esc(d)}</div>`; lastDay=d; }
+    const closed = started(m);
+    if (slot!==lastSlot){ html += `<div class="slot cond">${closed?'<span class="live">● IN PROGRESS</span>':esc(timeStr(m.commence_time).toUpperCase())+esc(untilStr(m.commence_time).toUpperCase())}</div>`; lastSlot=slot; }
+    const L = S.lines[m.id] || [];
+    const sa = L.find(o=>o.market_key==='spreads'&&o.label===m.away), sh = L.find(o=>o.market_key==='spreads'&&o.label===m.home);
+    const fav = sa && sh ? (Number(sa.point) < 0 ? [m.away, Number(sa.point)] : Number(sh.point) < 0 ? [m.home, Number(sh.point)] : null) : null;
+    const line = closed ? '<span class="muted">Closed</span>' : fav ? `${esc(tAbbr(fav[0]))} ${signed(fav[1])}` : sa ? 'Pick’em' : '';
+    html += `<button class="grow" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}">
+      <span class="stripe" aria-hidden="true"><i style="background:${teamColor(m.away)}"></i><i style="background:${teamColor(m.home)}"></i></span>
+      <span class="gt cond"><span>${esc(nick(m.away))}</span><span>@ ${esc(nick(m.home))}</span></span>
+      <span class="gl">${line}</span><span class="chev" aria-hidden="true">›</span></button>`;
   }
   return html + '<p class="disclaimer">Real odds, play money only — no real wagering.</p>';
 }
-
 function renderMarket(key, outs, open){
   const { base, alt } = parseKey(key);
   const isPlayer = base.startsWith('player_');
