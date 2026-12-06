@@ -2,9 +2,13 @@
 
 A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) + Supabase backend.
 
-- **Real NFL games and moneyline odds** from [The Odds API](https://the-odds-api.com) (DraftKings line, falling back to other US books)
-- Odds refresh every 15 minutes; betting closes at kickoff
-- Bets settle automatically from official final scores (ties refund the stake)
+- **Real NFL odds** from [The Odds API](https://the-odds-api.com), taken from 10 US sportsbooks (DraftKings first, then FanDuel, BetMGM, Caesars…)
+- **Every gradeable market per game** (~120): moneyline, spread, total, alt spreads/totals, team totals, halves & quarters,
+  correct score, HT/FT, first/last team to score, overtime, total TDs, longest TD, and player props — anytime/first/last TD
+  (also by quarter/half), passing, rushing, receiving, combos, defense and kicking, including alternate milestone ladders
+- Game lines refresh every 30 minutes; full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
+- Betting closes at kickoff; bets settle automatically from official final scores and ESPN box scores
+- Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered
 - American or decimal odds display
 - My Bets history with win rate and P/L
 - Each device gets its own player (ID stored in localStorage), starting with $1,000
@@ -13,7 +17,13 @@ Simulation only — no real money.
 
 ## How data flows
 
-`supabase/functions/sync-nfl` is a Supabase Edge Function run every 15 minutes by `pg_cron`. It fetches NFL odds and scores from The Odds API, upserts games into `matches`, and settles finished games via the `settle_match` database function. The page only reads `matches` and calls the game functions.
+`supabase/functions/sync-nfl` is a Supabase Edge Function:
+- **sync** (every 30 min via `pg_cron`): game lines for all games into `matches`/`outcomes`, final scores, then grades
+  every pending bet using ESPN box scores and pays out via `apply_outcome_results`.
+- **event** (called by the page when a game is opened): every supported market for that game. Rate-limited per game and
+  capped by a daily API-credit budget (`app_config.props_daily_credit_budget`) with a monthly reserve (`quota_reserve`).
+
+The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_bets` and the player functions.
 
 ## Security / secrets
 
