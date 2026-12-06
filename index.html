@@ -269,8 +269,8 @@
   .lgnote{color:var(--muted);font-size:12px;margin:12px 0 0;text-align:center}
   .lgnote.hl{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;margin:0 0 14px;font-size:12px}
   /* ===== v2: one accent, quieter surfaces, strict type scale, motion ===== */
-  :root{--accent:var(--text);--onaccent:var(--bg);--num:"Barlow Condensed","Arial Narrow",sans-serif;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.45,.64,1);--card2:#EFEDE7}
-  [data-theme=dark]{--card2:#262A31}
+  :root{--accent:#39F27F;--onaccent:#101114;--accent-ink:#0A8A47;--num:"Barlow Condensed","Arial Narrow",sans-serif;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.45,.64,1);--card2:#EFEDE7}
+  [data-theme=dark]{--card2:#262A31;--accent-ink:#39F27F}
   html{overscroll-behavior-y:contain}
   /* accent: selected picks, main buttons, active tab */
   .hb.sel,.odd.sel{background:var(--accent);border-color:var(--accent)}
@@ -316,7 +316,7 @@
   nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 7px;font-size:12px;letter-spacing:.6px}
   nav.tabs button.on span{border:0;padding:0}
   nav.tabs .ti{position:relative;width:58px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;transition:background-color .2s,color .2s}
-  nav.tabs button.on .ti{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+  nav.tabs button.on .ti{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-ink)}
   nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   nav.tabs .tb{position:absolute;top:-3px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 12px/18px Inter,sans-serif;letter-spacing:0;display:none}
   nav.tabs .tb.show{display:block}.tb.bump{animation:pop .4s var(--spring)}
