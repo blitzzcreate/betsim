@@ -80,3 +80,6 @@ revoke all on function public.live_commit(jsonb) from public, anon, authenticate
 revoke all on function public.live_subs(uuid[]) from public, anon, authenticated;
 grant execute on function public.live_watch(), public.live_commit(jsonb), public.live_subs(uuid[]) to service_role;
 grant execute on function public.save_push_sub(uuid, text, text, text, boolean, boolean, boolean, boolean, jsonb) to anon, authenticated, service_role;
+
+-- Every notification type starts on.
+alter table public.push_subs alter column lines set default true;
