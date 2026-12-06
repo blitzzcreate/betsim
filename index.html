@@ -261,6 +261,13 @@
   .fld input{display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:16px;font-weight:500;padding:10px 12px;width:100%;margin-top:4px}
   .codebox{display:flex;gap:6px;justify-content:center;margin:8px 0 10px}.codebox span{width:40px;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:30px}
   .dlg .box{max-height:92vh;overflow-y:auto}
+  .dlg.full{background:var(--bg);align-items:stretch;z-index:45}
+  .dlg.full .box{background:var(--bg);max-height:none;height:100%;border-radius:0;display:flex;flex-direction:column;justify-content:flex-start;padding:calc(10vh + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
+  .lgwrap{width:100%;max-width:400px;margin:0 auto}
+  .lgbrand{font-size:64px;line-height:.9;margin:0;letter-spacing:.5px}.lgtag{color:var(--muted);font-size:15px;margin:6px 0 22px}
+  .lgwrap .seg{margin:0 0 18px}.lgwrap .seg button{flex:1}
+  .lgnote{color:var(--muted);font-size:12px;margin:12px 0 0;text-align:center}
+  .lgnote.hl{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;margin:0 0 14px;font-size:13px}
 </style>
 </head>
 <body>
@@ -307,6 +314,7 @@
     <button class="btn ghost" id="startCancel" style="margin-top:8px">Cancel</button>
   </div>
 </div>
+<div class="dlg full" id="loginDlg" role="dialog" aria-modal="true" aria-label="Sign in to BetSim"><div class="box" id="loginBox"></div></div>
 <div class="dlg" id="dlg2" role="dialog" aria-modal="true"><div class="box" id="dlg2Box"></div></div>
 
 <script src="supabase.js"></script>
@@ -1187,7 +1195,8 @@ function accountCards(){
   const login = S.login
     ? `<div class="muted small">Signed in as</div><div style="font-weight:600;font-size:16px;margin-bottom:10px">${esc(S.login)}</div>
        <label class="fld">New 4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
-       <button class="btn ghost" id="saveLogin" data-name="${esc(S.login)}">Change PIN</button>`
+       <button class="btn ghost" id="saveLogin" data-name="${esc(S.login)}">Change PIN</button>
+       <button class="btn ghost" id="signOut" style="margin-top:8px;color:var(--danger)">Sign out</button>`
     : `<label class="fld">Player name<input id="loginName" maxlength="20" autocomplete="username" value="${esc((S.player?.name||'').toLowerCase().replace(/[^a-z0-9_]/g,''))}"></label>
        <label class="fld">4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
        <button class="btn" id="saveLogin">Save name &amp; PIN</button>
@@ -1210,6 +1219,37 @@ function maybeAskSave(){
     <button class="btn" id="saveGo">Save my bets</button><button class="btn ghost" id="dlgClose" style="margin-top:8px">Not now</button>
     <p class="muted small" style="text-align:center;margin:10px 0 0">Asked once. You can always do it later in Profile.</p>`);
 }
+
+// ---------- sign-in screen (shown at start until this phone is signed in) ----------
+function openLogin(mode){
+  S.lmode = mode || S.lmode || 'create';
+  const nb = S.bets.length, m = S.lmode;
+  const fld = (id, label, attrs) => `<label class="fld">${label}<input id="${id}" ${attrs}></label>`;
+  const body = m==='code'
+    ? `${fld('lgCode','Code from your other phone','maxlength="6" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px"')}
+       <button class="btn" id="lgUseCode">Bring my bets here</button>
+       <p class="lgnote">On your other phone: Profile → Move to another phone → Get a code.</p>
+       <button class="linkbtn" data-lmode="signin">‹ Back to sign in</button>`
+    : m==='signin'
+    ? `${fld('lgName','Player name','maxlength="20" autocomplete="username" autocapitalize="none"')}
+       ${fld('lgPin','4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}
+       <button class="btn" id="lgIn">Sign in</button>
+       <button class="linkbtn" data-lmode="code">Have a code from another phone?</button>`
+    : `${nb ? `<p class="lgnote hl">This phone has ${nb} bet${nb>1?'s':''}. Create an account to keep ${nb>1?'them':'it'}.</p>` : ''}
+       ${fld('lgName','Pick a player name','maxlength="20" autocomplete="username" autocapitalize="none" placeholder="3–20 letters, numbers or _"')}
+       ${fld('lgPin','Pick a 4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
+       ${fld('lgPin2','Type the PIN again','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
+       <button class="btn" id="lgNew">Create account</button>
+       <p class="lgnote">No email needed. Your name and PIN are how you get back in on any phone.</p>`;
+  $('#loginBox').innerHTML = `<div class="lgwrap"><h1 class="cond lgbrand">BETSIM</h1><p class="lgtag">Real NFL odds. Play money.</p>
+    ${m==='code' ? '' : `<div class="seg"><button data-lmode="create" class="${m==='create'?'on':''}">Create account</button><button data-lmode="signin" class="${m==='signin'?'on':''}">Sign in</button></div>`}
+    ${body}</div>`;
+  $('#loginDlg').classList.add('open');
+  setTimeout(()=>$('#loginBox input')?.focus(), 50);
+}
+function closeLogin(){ $('#loginDlg').classList.remove('open'); }
+// a signed-in account taking over this phone: the anonymous bets here (if any) stop showing
+const okToLeave = () => !S.bets.length || confirm(`This phone has ${S.bets.length} bet${S.bets.length>1?'s':''} that aren’t saved to an account. Signing in will hide them. Continue?`);
 
 // ---------- routing & events ----------
 async function route(){
@@ -1269,6 +1309,35 @@ document.addEventListener('click', async e=>{
     if (error){ syncSlip(); render(); loadBets(); return toast(placed ? `${placed} placed — ${error.message}` : error.message); }
     loadBets().then(maybeAskSave); toast(parlay ? `${n}-pick parlay placed: ${money(stake)} ✅` : n>1 ? `${n} bets placed ✅` : `Bet placed: ${money(stake)} ✅`); closeSlip(true);
   }
+  else if (t.dataset.lmode) openLogin(t.dataset.lmode);
+  else if (t.id==='lgNew'){
+    const name = $('#lgName').value.trim().toLowerCase(), pin = $('#lgPin').value.trim();
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return toast('Name: 3–20 letters, numbers or _');
+    if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
+    if (pin !== $('#lgPin2').value.trim()) return toast('The two PINs don’t match');
+    t.disabled = true; const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); t.disabled = false;
+    if (error) return toast(error.message);
+    S.login = data || name; store.set('betsim_saveasked', '1'); closeLogin(); await loadPlayer(); render();
+    if (S.player?.onboarded === false) openStart('welcome'); else toast(`Welcome, ${S.login}!`);
+  }
+  else if (t.id==='lgIn'){
+    const name = $('#lgName').value.trim().toLowerCase(), pin = $('#lgPin').value.trim();
+    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your name and 4-digit PIN');
+    t.disabled = true; const { data, error } = await sb.rpc('login_with_pin', { p_name: name, p_pin: pin }); t.disabled = false;
+    if (error || !data) return toast(error?.message || 'Wrong name or PIN');
+    if (data===pid){ S.login = name; closeLogin(); return render(); }
+    if (okToLeave()) switchPlayer(data);
+  }
+  else if (t.id==='lgUseCode'){
+    const code = $('#lgCode').value.trim().toUpperCase(); if (code.length!==6) return toast('Enter the 6-character code');
+    if (!okToLeave()) return;
+    const { data, error } = await sb.rpc('redeem_transfer_code', { p_code: code }); if (error || !data) return toast(error?.message || 'That code didn’t work');
+    switchPlayer(data);
+  }
+  else if (t.id==='signOut'){
+    if (!confirm('Sign out of this phone? You’ll need your name and PIN to get back in.')) return;
+    store.set('betsim_pid', crypto.randomUUID()); location.hash=''; location.reload();
+  }
   else if (t.id==='dlgClose') closeDlg();
   else if (t.id==='swapYes' || t.id==='swapSingles'){ const { o, c } = S.swap; closeDlg();
     if (t.id==='swapYes') S.slip = S.slip.filter(x=>!c.includes(x)); else S.slipMode = 'singles';
@@ -1322,6 +1391,9 @@ document.addEventListener('click', async e=>{
     toast(welcome ? `You're starting with ${money(data.balance)} — good luck!` : `Fresh start: ${money(data.balance)}`);
   }
 });
+document.addEventListener('keydown', e=>{
+  if (e.key==='Enter' && e.target.closest?.('#loginBox')){ e.preventDefault(); $('#loginBox .btn')?.click(); }
+});
 document.addEventListener('input', e=>{
   if (e.target.id==='stake') updateRet();
   if (e.target.id==='q'){ S.q = e.target.value.trim().toLowerCase(); render(); }
@@ -1343,8 +1415,9 @@ await new Promise(res=>setTimeout(res, Math.max(0, 1500 - performance.now())));
 S.booted = true;
 await route();
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
-if (S.player && S.player.onboarded === false) openStart('welcome');
-sb.rpc('get_login', { p_player: pid }).then(r=>{ if (!r.error){ S.login = r.data; if (S.tab==='profile') render(); maybeAskSave(); } });
+const lr = await sb.rpc('get_login', { p_player: pid }); S.login = lr.error ? null : lr.data;
+if (!lr.error && !S.login) openLogin('create');
+else if (S.player && S.player.onboarded === false) openStart('welcome');
 initPush().catch(()=>{});
 </script>
 </body>
