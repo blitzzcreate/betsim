@@ -76,6 +76,10 @@
   .odd.row{flex-direction:row;justify-content:space-between;padding:10px;gap:6px}
   .odd.row small{font-size:13px;font-weight:700;color:var(--text)}
   .odd.sel{background:var(--text);border-color:var(--text)}.odd.sel b,.odd.sel small{color:var(--onsel)}
+  .odd .v{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text)}
+  .odd.ln b{font-size:12px;font-weight:600;color:var(--muted)}
+  .odd.row.ln small{font-weight:600}
+  .odd.sel .v{color:var(--onsel)}
   .odd:disabled{opacity:.45;cursor:default}
   .odd.na{visibility:hidden}
   /* game view */
@@ -409,10 +413,15 @@ async function openGame(id){
 }
 
 // ---------- rendering ----------
+// top: a label string, or {n: name, v: line} to show the line (spread/total) big and the odds small
 function oddBtn(o, top, disabled, row){
   if (!o) return `<span class="odd na"></span>`;
   const sel = S.slip.some(x=>x.id===o.id);
-  return `<button class="odd ${row?'row':''} ${sel?'sel':''}" data-o="${o.id}" ${disabled?'disabled':''} aria-label="${esc(fullSel(o))} at ${fmtOdds(o.price)}">${top!=null?`<small>${esc(top)}</small>`:''}<b>${fmtOdds(o.price)}</b></button>`;
+  const ln = top && typeof top==='object';
+  const lab = ln ? (row ? `<small>${top.n?esc(top.n)+' ':''}<span class="v">${esc(top.v)}</span></small>`
+                        : `${top.n?`<small>${esc(top.n)}</small>`:''}<span class="v">${esc(top.v)}</span>`)
+                 : top!=null ? `<small>${esc(top)}</small>` : '';
+  return `<button class="odd ${row?'row':''} ${ln?'ln':''} ${sel?'sel':''}" data-o="${o.id}" ${disabled?'disabled':''} aria-label="${esc(fullSel(o))} at ${fmtOdds(o.price)}">${lab}<b>${fmtOdds(o.price)}</b></button>`;
 }
 
 function renderChips(){
@@ -455,8 +464,8 @@ function renderGames(){
       <div class="gbody">
         <div class="gmeta"><span>${closed?'<span class="live">● In progress</span> · betting closed':'Kickoff '+esc(timeStr(m.commence_time))}</span><span>${fav?esc(nick(fav[0]))+' favored by '+num(fav[1]):sa?'Pick’em':''}</span></div>
         <div class="lines">
-          <div class="lh">Spread</div>${oddBtn(sa, sa?ab(m.away)+' '+signed(Number(sa.point)):null, closed, 1)}${oddBtn(sh, sh?ab(m.home)+' '+signed(Number(sh.point)):null, closed, 1)}
-          <div class="lh">Total points</div>${oddBtn(ov, ov?'Over '+num(ov.point):null, closed, 1)}${oddBtn(un, un?'Under '+num(un.point):null, closed, 1)}
+          <div class="lh">Spread</div>${oddBtn(sa, sa?{n:ab(m.away),v:signed(Number(sa.point))}:null, closed, 1)}${oddBtn(sh, sh?{n:ab(m.home),v:signed(Number(sh.point))}:null, closed, 1)}
+          <div class="lh">Total points</div>${oddBtn(ov, ov?{n:'Over',v:num(ov.point)}:null, closed, 1)}${oddBtn(un, un?{n:'Under',v:num(un.point)}:null, closed, 1)}
           <div class="lh">To win</div>${oddBtn(ma, ma?ab(m.away):null, closed, 1)}${oddBtn(mh, mh?ab(m.home):null, closed, 1)}
         </div>
         ${closed?'':`<button class="more" data-game="${m.id}">See all bets · TDs, yards, alt lines ›</button>`}
@@ -489,14 +498,14 @@ function renderMarket(key, outs, open){
       for (const p of pts){
         const ov = os.find(o=>o.label==='Over'&&+o.point===p), un = os.find(o=>o.label==='Under'&&+o.point===p);
         body += `<div class="prow"><div class="pname">${esc(g || (pts.length>1?'Line '+num(p):'Total'))}${g&&pts.length>1?`<small>${num(p)}</small>`:''}</div>
-          <div class="ou">${oddBtn(ov,'O '+num(p))}${oddBtn(un,'U '+num(p))}</div></div>`;
+          <div class="ou">${oddBtn(ov,{n:'Over',v:num(p)})}${oddBtn(un,{n:'Under',v:num(p)})}</div></div>`;
       }
     }
   } else if (ouOnly){
     // alternate milestones: "250+" style ladder per player
     for (const [g, os] of shown){
       os.sort((a,b)=>+a.point-+b.point);
-      body += `${g?`<div class="glabel">${esc(g)}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, (+o.point%1 ? Math.ceil(+o.point)+'+' : 'O '+num(o.point)))).join('')}</div>`;
+      body += `${g?`<div class="glabel">${esc(g)}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, +o.point%1 ? {v:Math.ceil(+o.point)+'+'} : {n:'Over',v:num(o.point)})).join('')}</div>`;
     }
   } else if (yesNo && isPlayer){
     for (const [g, os] of shown){
@@ -510,7 +519,7 @@ function renderMarket(key, outs, open){
   } else if (base==='spreads' && alt){
     for (const [g, os] of shown){
       os.sort((a,b)=>+a.point-+b.point);
-      body += `<div class="glabel">${esc(g)}</div><div class="grid">${os.map(o=>oddBtn(o, signed(+o.point))).join('')}</div>`;
+      body += `<div class="glabel">${esc(g)}</div><div class="grid">${os.map(o=>oddBtn(o, {v:signed(+o.point)})).join('')}</div>`;
     }
   } else {
     const all = shown.flatMap(([,os])=>os);
@@ -518,7 +527,7 @@ function renderMarket(key, outs, open){
     else if (outs.some(o=>o.point!=null)) all.sort((a,b)=>(+a.point-+b.point)||a.label.localeCompare(b.label));
     const cls = all.length > 4 ? 'grid' : 'grid2';
     const team = shown.length===1 && shown[0][0] ? `<div class="glabel">${esc(shown[0][0])}</div>` : '';
-    body += team + `<div class="${cls}">${all.map(o=>oddBtn(o, base==='spreads' ? `${nick(o.label)} ${signed(+o.point)}` : (o.player && base==='team_totals' ? `${nick(o.player)} ${selText(o)}` : selText(o)))).join('')}</div>`;
+    body += team + `<div class="${cls}">${all.map(o=>oddBtn(o, base==='spreads' ? {n:nick(o.label),v:signed(+o.point)} : /^(Over|Under)$/.test(o.label) && o.point!=null ? {n:(o.player?nick(o.player)+' ':'')+o.label,v:num(o.point)} : selText(o))).join('')}</div>`;
   }
   const more = gl.length > shown.length ? `<button class="showall" data-expand="${esc(key)}">Show all ${gl.length} ›</button>` : '';
   const count = isPlayer ? `${gl.length} player${gl.length>1?'s':''}` : `${outs.length}`;
