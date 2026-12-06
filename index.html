@@ -551,6 +551,8 @@
   .cmp.l5 i{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;background:var(--card2);color:var(--muted);margin:0 1px}.cmp.l5 i.w{background:var(--accent);color:var(--onaccent)}
   .intro{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;padding:60px 26px calc(30px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
   .intro .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}.intro .tile{width:120px;height:120px;border-radius:32px;border:0;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--accent-ink);font-size:44px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0}
+  .visgrp{display:flex;flex-direction:column;gap:10px}.vis{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:16px;background:var(--card);color:var(--text);border:2px solid transparent;font:inherit}.vis.on{border-color:var(--accent)}.vis svg{flex:none;color:var(--muted)}.vis.on svg{color:var(--accent-ink)}.vis span{flex:1}.vis b{display:block;font-size:16px}.vis small{display:block;font-size:13px;line-height:1.4;color:var(--muted);margin-top:2px}.vis i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);margin-top:2px;box-sizing:border-box}.vis.on i{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 5px,transparent 6px)}
+  .lockc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 16px}.lockc svg{color:var(--muted)}.lockc b{font-size:17px}.lockc p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}.lockc .btn{width:100%;margin-top:6px}.frnote{display:flex;gap:10px;align-items:flex-start}.frnote svg{flex:none;color:var(--accent-ink);margin-top:1px}.frnote b{display:block}.frnote small{display:block;color:var(--muted);font-size:13px;line-height:1.45}
   .intro h2{font-size:36px;line-height:1;margin:0}.intro p{color:var(--muted);line-height:1.5;margin:0}.intro .dots{display:flex;gap:6px;justify-content:center;margin-bottom:18px}.intro .dots i{width:6px;height:6px;border-radius:3px;background:var(--line)}.intro .dots i.on{width:22px;background:var(--accent)}
   .coach{position:fixed;inset:0;z-index:80}.coach .hole{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);outline:2px solid var(--accent)}
   .coach .tip{position:absolute;left:16px;right:16px;max-width:340px;margin:0 auto;background:#F3F1EC;color:#101114;border-radius:14px;padding:12px 14px}.coach .tip b{font-size:15px}.coach .tip p{margin:2px 0 10px;font-size:12px}
@@ -1989,7 +1991,7 @@ document.addEventListener('click', async e=>{
     if (pin !== $('#lgPin2').value.trim()) return toast('The two PINs don’t match');
     t.disabled = true; const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); t.disabled = false;
     if (error) return toast(error.message);
-    S.login = data || name; store.set('betsim_saveasked', '1'); closeLogin(); await loadPlayer(); render();
+    S.login = data || name; store.set('betsim_saveasked', '1'); closeLogin(); await applyWantPublic(); await loadPlayer(); render();
     if (S.player?.onboarded === false) openStart('welcome'); else toast(`Welcome, ${S.login}!`);
   }
   else if (t.id==='lgIn'){
@@ -2054,7 +2056,7 @@ document.addEventListener('click', async e=>{
     if (!/^[a-z0-9_]{3,20}$/.test(name)) return toast('Username: 3–20 letters, numbers or _');
     if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
     const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); if (error) return toast(error.message);
-    const first = !S.login; S.login = data || name; store.set('betsim_saveasked', '1'); await loadPlayer(); render(); toast(first ? 'Saved — sign in anywhere with your username and PIN' : 'PIN changed');
+    const first = !S.login; S.login = data || name; store.set('betsim_saveasked', '1'); await applyWantPublic(); await loadPlayer(); render(); toast(first ? 'Saved — sign in anywhere with your username and PIN' : 'PIN changed');
   }
   else if (t.id==='pinLogin'){
     const name = $('#inName').value.trim().toLowerCase(), pin = $('#inPin').value.trim();
@@ -2770,11 +2772,29 @@ const SLIDES = [['NFL','REAL ODDS.<br>PLAY MONEY.','Every price comes from a rea
   ['VS','PLAY WITH FRIENDS.','Leaderboards, private leagues and head-to-head duels. Set your own limits any time in Profile.']];
 // last intro slide asks for notifications, when this device can show them and hasn't been asked yet
 const NOTIFY_SLIDE = ['🔔','NEVER MISS<br>A SWEAT.','Kickoff reminders, results, lead changes and close calls on the bets you make. Every alert is on to start; switch off any of them in Profile.'];
-const introSlides = () => pushOK() && Notification.permission==='default' ? [...SLIDES, NOTIFY_SLIDE] : SLIDES;
+// the tour ends by asking who can see your profile; friends can always see it
+const VIS_SLIDE = ['','WHO CAN SEE<br>YOUR PROFILE?','You can change this any time in Profile.'];
+const VIS_IC = { private:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', public:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
+  people:'<circle cx="9" cy="9" r="3.2"/><path d="M3 19c.8-3 3-4.4 6-4.4s5.2 1.4 6 4.4"/><circle cx="17" cy="8" r="2.4"/><path d="M16.5 14.2c2.4.2 3.9 1.5 4.5 3.8"/>' };
+const visIc = (k, n=22) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIS_IC[k]}</svg>`;
+const introSlides = () => [...SLIDES, ...(pushOK() && Notification.permission==='default' ? [NOTIFY_SLIDE] : []), VIS_SLIDE];
+// a public profile needs a username, so the choice made in the tour is applied once the player has one
+async function applyWantPublic(){
+  if (!S.login || !store.get('betsim_wantpublic')) return;
+  const { error } = await sb.rpc('set_profile_prefs', { p_player: pid, p_public: true, p_record: true, p_graph: true, p_picks: true, p_stakes: false, p_friends: false });
+  if (!error){ store.set('betsim_wantpublic', ''); Y.prefs = null; }
+}
 function xIntro(done){
   if (store.get('betsim_intro')) return done();
   X.introDone = done; let el = $('#xIntro'); if (!el){ el = document.createElement('div'); el.id = 'xIntro'; el.className = 'intro'; document.body.appendChild(el); }
   const all = introSlides(), s = all[X.intro], ask = s===NOTIFY_SLIDE;
+  if (s===VIS_SLIDE){ const v = X.introVis || 'private';
+    const ch = (k, t, d) => `<button class="vis ${v===k?'on':''}" data-introvis="${k}" role="radio" aria-checked="${v===k}">${visIc(k)}<span><b>${t}</b><small>${d}</small></span><i></i></button>`;
+    el.innerHTML = `<div class="mid"><div class="tile">${visIc('people', 52)}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p>
+      <div class="visgrp" role="radiogroup" aria-label="Who can see your profile">${ch('private','Private','Only friends you accept can see your profile.')}${ch('public','Public','Anyone with your link can see your record, graph and picks. Stakes stay hidden unless you switch them on.')}</div>
+      ${v==='public' && !S.login ? '<p class="small">A public profile needs a username. It goes public when you save your account under Profile.</p>' : ''}</div>
+      <div class="dots">${all.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div><button class="btn" data-intro="vis">Continue</button>`;
+    return; }
   el.innerHTML = `<div class="mid"><div class="tile cond">${s[0]}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p></div>
     <div class="dots">${all.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div>
     ${ask ? `<button class="btn" data-intro="allow">Allow notifications</button><button class="linkbtn" data-intro="skip" style="display:block;margin:12px auto 0">Not now</button>`
@@ -2782,8 +2802,11 @@ function xIntro(done){
 }
 function introStep(k){
   if (k==='next' && X.intro < introSlides().length-1){ X.intro++; return xIntro(X.introDone); }
-  const all = introSlides(); if (k==='skip' && all.at(-1)===NOTIFY_SLIDE && X.intro < all.length-1){ X.intro = all.length-1; return xIntro(X.introDone); } // skipping the tour still offers notifications
+  const all = introSlides(), ni = all.indexOf(NOTIFY_SLIDE), at = all[X.intro];
+  if (k==='skip' && at!==NOTIFY_SLIDE && ni > X.intro){ X.intro = ni; return xIntro(X.introDone); } // skipping the tour still offers notifications
   if (k==='allow') togglePush('allow').catch(()=>toast('Couldn’t turn on notifications. Try again in Profile → Notifications.')); // asks for permission inside this tap
+  if (k!=='vis'){ X.intro = all.length-1; return xIntro(X.introDone); } // then the profile question, which always comes last
+  store.set('betsim_wantpublic', X.introVis==='public' ? '1' : ''); applyWantPublic();
   store.set('betsim_intro','1'); $('#xIntro')?.remove(); X.introDone?.();
 }
 const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, touchdown scorers and more.'],
@@ -3071,22 +3094,27 @@ function renderPrivacy(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + '<div class="empty"><b>Sign in first</b>A public profile uses your username. Set one up under Profile › Account.</div>';
   if (!Y.prefs) return back + wait;
-  const P = Y.prefs, me = myStats(), dis = !P.is_public;
+  const P = Y.prefs, me = myStats(), dis = !P.is_public, nf = X.fr?.friends.length;
   const sw = (k, t, s, off) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${P[k]?'on':''}" role="switch" aria-checked="${!!P[k]}" aria-label="${t}" data-pp="${k}" ${off?'disabled':''}><i></i></button></div>`;
   return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${me.w}–${me.l} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
     <div class="card">${sw('is_public','Public profile','Anyone with your link can see the items you switch on').replace('swrow"','swrow" style="border-top:0"')}</div>
-    <div class="card"><div class="lmh"><span>What others can see</span></div>${sw('show_record','Record and return','Wins, losses, percentage return and badges',dis)}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts',dis)}${sw('show_picks','Picks','Shown after the game kicks off',dis)}${sw('show_stakes','Stake sizes','How much you put on each bet',dis || !P.show_picks)}${sw('show_friends','Friends','Usernames of your friends',dis)}</div>
+    ${dis ? `<div class="card frnote">${visIc('people', 20)}<span><small>${nf ? `Your ${nf} friend${nf===1?'':'s'} can` : 'Friends you accept can'} see your profile even while it is private.</small></span></div>` : ''}
+    <div class="card"><div class="lmh"><span>${dis ? 'What your friends can see' : 'What others can see'}</span></div>${sw('show_record','Record and return','Wins, losses, percentage return and badges')}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts')}${sw('show_picks','Picks','Shown after the game kicks off')}${sw('show_stakes','Stake sizes','How much you put on each bet',!P.show_picks)}${sw('show_friends','Friends','Usernames of your friends')}</div>
     <div class="cchips"><button class="on" data-prof="${esc(S.login)}">Preview my page</button><button id="profCopy" ${dis?'disabled':''}>Copy link</button></div>
-    <p class="disclaimer">Picks stay hidden until kickoff so nobody can copy them. Switching the profile off hides the page straight away. Your balance is never shown.</p>`;
+    <p class="disclaimer">Picks stay hidden until kickoff so nobody can copy them. Switching the profile off hides the page from everyone except your friends straight away. Your balance is never shown.</p>`;
 }
 function renderPub(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>', P = Y.pub;
   if (P === undefined) return back + wait;
   if (!P) return back + `<div class="empty"><b>No player called @${esc(Y.pubName)}</b>Check the spelling of the username.</div>`;
-  if (P.private) return back + `<div class="empty"><b>@${esc(P.name)} keeps their profile private</b>They can switch it on under Profile › Public profile.</div>`;
+  if (P.private){ const sent = X.fr?.outgoing.includes(P.name), inc = X.fr?.incoming.includes(P.name);
+    return back + `<div class="card lockc">${visIc('private', 34)}<b>This profile is private</b><p>Only friends of @${esc(P.name)} can see their record, graph and picks.</p>
+      ${!S.login ? '<p>Set up a username under Profile › Account to add friends.</p>' : sent ? '<button class="btn" disabled>Request sent</button>' : `<button class="btn" data-pfadd="${esc(P.name)}">${inc ? 'Accept @'+esc(P.name)+'’s friend request' : 'Add @'+esc(P.name)+' as a friend'}</button>`}</div>
+      <p class="disclaimer">${inc ? 'Accepting opens their profile for you, and yours for them.' : 'After @'+esc(P.name)+' accepts, their profile opens for you, and yours opens for them.'}</p>`; }
+  const frNote = P.friend && !P.public ? `<div class="card frnote">${visIc('people', 20)}<span><b>You’re friends with @${esc(P.name)}</b><small>This profile is private. You can see it because you are friends.</small></span></div>` : '';
   const pick = p => ({ sel: fullSel({ market_key:p.market_key, label:p.sel_label, player:p.sel_player, point:p.sel_point }), market: marketTitle(p.market_key) });
   const top = P.own ? (P.public ? `<div class="linkbar"><span>${esc(profLink(P.name).replace(/^https?:\/\//,''))}</span><button class="mini on" id="profCopy">Copy link</button></div>`
-      : `<div class="linkbar"><span>Only you can see this page.</span><button class="mini on" data-ppage="privacy">Make it public</button></div>`) : '';
+      : `<div class="linkbar"><span>Only you and your friends can see this page.</span><button class="mini on" data-ppage="privacy">Make it public</button></div>`) : '';
   const isFr = X.fr?.friends.some(f=>f.name===P.name), sent = X.fr?.outgoing.includes(P.name);
   const acts = P.own || !S.login ? '' : `<div class="cchips" style="margin-top:10px">${isFr ? `<button class="on" data-chal="${esc(P.name)}">Challenge to a duel</button>` : sent ? '<button disabled>Request sent</button>' : `<button class="on" data-pfadd="${esc(P.name)}">Add friend</button>`}</div>`;
   const gv = P.graph?.length ? [100, ...P.graph.map(Number)] : null, end = gv ? gv.at(-1) - 100 : 0;
@@ -3103,7 +3131,7 @@ function renderPub(){
       return `<div class="lrow"><span class="t"><b>${esc(t.sel)} <span class="muted">${fmtOdds(p.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(p))}${p.stake != null ? ' · '+f$(Number(p.stake))+' stake' : ''}</small></span><b class="${stCls(p.status)}">${p.stake != null && (p.status==='won'||p.status==='lost') ? signedMoney(Number(p.payout)-Number(p.stake)) : stWord(p.status)}</b></div>`; }).join('')
       : '<p class="muted small" style="margin:6px 0 0">No picks to show yet. Picks appear after kickoff.</p>'}</div>` : '';
   const frs = P.friends?.length ? `<div class="card"><div class="gcap">FRIENDS</div><div class="cchips" style="margin-top:8px">${P.friends.map(f=>`<button data-prof="${esc(f)}">@${esc(f)}</button>`).join('')}</div></div>` : '';
-  return back + top + head + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A public page shows a username, record and picks after kickoff. It never shows a balance, and stakes only if the player switched them on.</p>`;
+  return back + top + head + frNote + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A profile shows a username, record and picks after kickoff. It never shows a balance, and stakes only if the player switched them on.</p>`;
 }
 
 async function yClick(t){
@@ -3125,7 +3153,7 @@ async function yClick(t){
   else if (d.pp){ const P = Y.prefs; if (!P) return true; P[d.pp] = !P[d.pp]; render();
     const r = await rpc('set_profile_prefs', { p_player: pid, p_public: P.is_public, p_record: P.show_record, p_graph: P.show_graph, p_picks: P.show_picks, p_stakes: P.show_stakes, p_friends: P.show_friends });
     if (r) Y.prefs = r; else await yLoadPrefs(); render(); }
-  else if (d.pfadd){ const r = await rpc('friend_request', { p_player: pid, p_name: d.pfadd }); if (r){ toast(r==='friends' ? `You and ${d.pfadd} are now friends` : 'Request sent'); await xLoadFriends(); render(); } }
+  else if (d.pfadd){ const r = await rpc('friend_request', { p_player: pid, p_name: d.pfadd }); if (r){ toast(r==='friends' ? `You and ${d.pfadd} are now friends` : 'Request sent'); await xLoadFriends(); if (r==='friends' && Y.pubName) await openProfile(d.pfadd); else render(); } }
   else return false;
   return true;
 }
@@ -3849,6 +3877,7 @@ async function xClick(t){
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Invite copied'); } } catch {} }
   else if (t.id==='lgLeave'){ if (confirm(`Leave ${X.league.name}?`)){ await rpc('leave_league', { p_player: pid, p_league: X.league.id }); await xLoadLeagues(); S.ppage='leagues'; render(); } }
   else if (d.xinfo){ X.infoOpen = !X.infoOpen; render(); }
+  else if (d.introvis){ X.introVis = d.introvis; xIntro(X.introDone); }
   else if (d.intro) introStep(d.intro);
   else if (d.coach) coachStep(d.coach);
   else if (d.ckx){ store.set('betsim_ck','1'); render(); }
