@@ -21,6 +21,15 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Tapping a pick that is related to one already in a parlay asks: swap, keep, or bet both as singles
 - Share any bet as a ticket image (drawn on a canvas in the browser)
 - Futures: Super Bowl winner, real prices from one sportsbook (`sync-futures` edge function, refreshed twice a day, 1 API credit each; settled from ESPN's Super Bowl result). Stored as a `matches` row with `source = 'futures'` so the weekly game sync never touches it
+- Leaderboard: this week / season / all time, everyone / friends / a league; ranked by profit, return % or win rate (the last two need 5 settled bets). Shown by username only
+- Friends (by username) and private leagues (6-letter join code). Friends see each other's bets in a feed and can copy one into their slip at today's real price
+- Most-picked: what all players are betting right now
+- Head-to-head duels against a friend: Sunday ($100 of duel money), full week ($250) or pick'em against the spread. Duel bets use real spread/total/moneyline prices and never touch the bankroll; an opponent's picks stay hidden until kickoff
+- Game info from ESPN (records, points per game, last five, injuries) on each game page
+- Notes and tags on bets, a tag filter in My Bets, and results by tag in Insights
+- First-visit intro, on-screen pointers and a getting-started checklist
+- Responsible play: daily stake limit, biggest bet, most parlay picks (enforced in the database; lowering is instant, raising waits a day), take-a-break lockout, a 7-day reality check, session reminder and weekly summary
+- A player's id is their credential and is never sent to other players; helpers that handle ids live in the non-exposed `priv` schema
 - My Bets › Insights: profit by bet type, favorites vs underdogs, record by team, and plain-word findings, all from the player's own settled bets
 - Reminders by web push (`sw.js`, `notify` edge function every 5 minutes): game starting, bet settled, new lines. On iPhone the site must be added to the Home Screen first. The push signing key is kept in Supabase Vault, never in this repo (the public key in the code is meant to be public)
 - Sign-in screen on first open: create an account (player name + 4-digit PIN) or sign in; Profile has Sign out
