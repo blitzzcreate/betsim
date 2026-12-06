@@ -261,6 +261,7 @@
   .fld{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:10px}
   .fld input{display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:15px;font-weight:500;padding:10px 12px;width:100%;margin-top:4px}
   .codebox{display:flex;gap:6px;justify-content:center;margin:8px 0 10px}.codebox span{width:40px;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:30px}
+  .codebox.rcode span{width:auto;padding:0 10px;font-size:26px;letter-spacing:3px;user-select:all}
   .dlg .box{max-height:92vh;overflow-y:auto}
   .dlg.full{background:var(--bg);align-items:stretch;z-index:45}
   .dlg.full .box{background:var(--bg);max-height:none;height:100%;border-radius:0;display:flex;flex-direction:column;justify-content:flex-start;padding:calc(10vh + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
@@ -499,7 +500,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false}, login:null, code:null };
+  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false,social:false}, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1099,7 +1100,7 @@ function renderProfile(){
       <p class="muted small" style="margin:0 0 12px">Started with ${money(S.player?.starting_balance ?? 1000)}. Starting over deletes every bet and resets your stats.</p>
       <button class="btn ghost" id="resetAll" style="color:var(--danger)">Start over</button></div>`;
   const row = (k, label, val, cls='') => `<button class="srow ${cls}" data-ppage="${k}"><span>${label}</span><small>${esc(val)}</small><i aria-hidden="true">›</i></button>`;
-  const n = ['kickoff','settled','lines'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
+  const n = ['kickoff','settled','lines','social'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
   return `<div class="who"><span class="av" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span><div><b>${esc(name)}</b><small>${S.login ? '@'+esc(S.login) : 'Not signed in'} · ${S.bets.length} bet${S.bets.length===1?'':'s'}</small></div></div>
     <div class="list">${row('account','Account', S.login || 'Set up sign-in')}${row('move','Move to another phone','')}</div>
     ${xProfileRows(row)}
@@ -1402,7 +1403,7 @@ async function initPush(){
   if (data){ S.push = data; if (S.tab==='profile') render(); }
 }
 async function togglePush(kind){
-  const prefs = { ...S.push, [kind]: !S.push[kind] }, any = prefs.kickoff || prefs.settled || prefs.lines;
+  const prefs = { ...S.push, [kind]: !S.push[kind] }, any = prefs.kickoff || prefs.settled || prefs.lines || prefs.social;
   if (!pushOK()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Add BetSim to your Home Screen first, then open it from there.' : 'This browser can’t show notifications.');
   if (any && await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked for this site in your browser settings.');
   const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
@@ -1410,7 +1411,7 @@ async function togglePush(kind){
   if (!sub && any) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
   if (!sub) { S.push = prefs; return render(); }
   const j = sub.toJSON();
-  const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines });
+  const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines, p_social: !!prefs.social });
   if (error) return toast(error.message);
   if (!any) await sub.unsubscribe();
   S.push = prefs; render();
@@ -1421,6 +1422,7 @@ function pushCard(){
     ${sw('kickoff','Game is starting','About 15 minutes before kickoff, for games you bet on')}
     ${sw('settled','Bet settled','When a bet wins, loses or is refunded')}
     ${sw('lines','Lines are up','When a new batch of games opens')}
+    ${sw('social','Friends and duels','Friend requests, duel challenges and duel results')}
     <p class="muted small" style="margin:10px 0 0">${pushOK() ? 'Sent to this phone or browser only.' : 'On iPhone, add BetSim to your Home Screen (Share → Add to Home Screen) and open it from there to turn these on.'}</p></div>`;
 }
 
@@ -1439,15 +1441,23 @@ function accountCards(part){
        <label class="fld">4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
        <button class="btn" id="saveLogin">Save username &amp; PIN</button>
        <p class="muted small" style="margin:10px 0 0">Sign in on another phone with the same username and PIN. Five wrong PINs lock sign-in for 15 minutes.</p>`;
+  if (S.login && S.rec===undefined && !S.recBusy){ S.recBusy = true; sb.rpc('get_recovery_status', { p_player: pid }).then(({ data })=>{ S.rec = data || null; S.recBusy = false; if (S.ppage==='account') render(); }); }
+  const rec = S.recCode
+    ? `<div class="codebox rcode" aria-label="Recovery code ${S.recCode.split('').join(' ')}">${S.recCode.split('-').map(g=>`<span class="cond">${g}</span>`).join('')}</div>
+       <p class="muted small" style="margin:8px 0 0"><b>Write this down or take a screenshot now.</b> It’s shown only this once. If you forget your PIN, sign in with “Forgot your PIN?” and this code. It works once; making a new code cancels this one.</p>`
+    : `<p class="muted small" style="margin:4px 0 10px">${S.rec ? `You made a recovery code on ${new Date(S.rec).toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' })}. Lost it? Make a new one; the old one stops working.` : 'If you forget your PIN, a recovery code is the only way back into your account. Make one and keep it somewhere safe.'}</p>
+       <button class="btn ${S.rec ? 'ghost' : ''}" id="makeRec">${S.rec ? 'Make a new code' : 'Make a recovery code'}</button>`;
   if (part==='move') return `<div class="card"><div class="lmh"><span>Move to another phone</span></div>${code}</div>
     <div class="card"><div class="lmh"><span>Have a code?</span></div>
       <label class="fld">Code from your other phone<input id="codeIn" maxlength="6" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px"></label>
       <button class="btn ghost" id="useCode">Bring my bets here</button></div>`;
   return `<div class="card" id="acct"><div class="lmh"><span>${S.login ? 'Your sign-in' : 'Make it yours'}</span></div>${login}</div>
+    ${S.login ? `<div class="card" id="recCard"><div class="lmh"><span>Recovery code</span></div>${rec}</div>` : ''}
     ${S.login ? '' : `<div class="card"><div class="lmh"><span>Already have an account?</span></div>
       <label class="fld">Username<input id="inName" maxlength="20" autocomplete="username"></label>
       <label class="fld">PIN<input id="inPin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
-      <button class="btn ghost" id="pinLogin">Sign in on this phone</button></div>`}`;
+      <button class="btn ghost" id="pinLogin">Sign in on this phone</button>
+      <button class="linkbtn" data-lmode="recover" style="margin-top:6px">Forgot your PIN?</button></div>`}`;
 }
 function maybeAskSave(){
   if (S.login || store.get('betsim_saveasked') || S.bets.length < 3 || $('#startDlg').classList.contains('open') || $('#dlg2').classList.contains('open')) return;
@@ -1472,7 +1482,16 @@ function openLogin(mode){
     ? `${fld('lgName','Username','maxlength="20" autocomplete="username" autocapitalize="none"')}
        ${fld('lgPin','4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}
        <button class="btn" id="lgIn">Sign in</button>
+       <button class="linkbtn" data-lmode="recover">Forgot your PIN?</button>
        <button class="linkbtn" data-lmode="code">Have a code from another phone?</button>`
+    : m==='recover'
+    ? `${fld('lgName','Username','maxlength="20" autocomplete="username" autocapitalize="none"')}
+       ${fld('lgRec','Recovery code','maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:2px"')}
+       ${fld('lgPin','New 4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
+       ${fld('lgPin2','Type the new PIN again','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
+       <button class="btn" id="lgRecover">Reset PIN and sign in</button>
+       <p class="lgnote">Use the recovery code you made in Profile → Account. Without one the PIN can’t be reset, because BetSim keeps no email or phone number.</p>
+       <button class="linkbtn" data-lmode="signin">‹ Back to sign in</button>`
     : `${nb ? `<p class="lgnote hl">This phone has ${nb} bet${nb>1?'s':''}. Create an account to keep ${nb>1?'them':'it'}.</p>` : ''}
        ${fld('lgName','Pick a username','maxlength="20" autocomplete="username" autocapitalize="none" placeholder="3–20 letters, numbers or _"')}
        ${fld('lgPin','Pick a 4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
@@ -1480,7 +1499,7 @@ function openLogin(mode){
        <button class="btn" id="lgNew">Create account</button>
        <p class="lgnote">No email needed. Your username and PIN are how you get back in on any phone.</p>`;
   $('#loginBox').innerHTML = `<div class="lgwrap"><h1 class="cond lgbrand">BETSIM</h1><p class="lgtag">Real NFL odds. Play money.</p>
-    ${m==='code' ? '' : `<div class="seg"><button data-lmode="create" class="${m==='create'?'on':''}">Create account</button><button data-lmode="signin" class="${m==='signin'?'on':''}">Sign in</button></div>`}
+    ${m==='code' || m==='recover' ? '' : `<div class="seg"><button data-lmode="create" class="${m==='create'?'on':''}">Create account</button><button data-lmode="signin" class="${m==='signin'?'on':''}">Sign in</button></div>`}
     ${body}</div>`;
   $('#loginDlg').classList.add('open');
   setTimeout(()=>$('#loginBox input')?.focus(), 50);
@@ -1655,6 +1674,23 @@ document.addEventListener('click', async e=>{
     if (error || !data) return toast(error?.message || 'Wrong username or PIN');
     if (data===pid){ S.login = name; closeLogin(); return render(); }
     if (okToLeave()) switchPlayer(data);
+  }
+  else if (t.id==='lgRecover'){
+    const name = $('#lgName').value.trim().toLowerCase(), code = $('#lgRec').value.trim(), pin = $('#lgPin').value.trim();
+    if (!name || code.replace(/[^A-Za-z0-9]/g,'').length!==12) return toast('Enter your username and the 12-character recovery code');
+    if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
+    if (pin !== $('#lgPin2').value.trim()) return toast('The two PINs don’t match');
+    t.disabled = true; const { data, error } = await sb.rpc('recover_with_code', { p_name: name, p_code: code, p_pin: pin }); t.disabled = false;
+    if (error || !data) return toast(error?.message || 'Wrong username or recovery code');
+    S.rec = null; S.recCode = null;
+    if (data===pid){ S.login = name; closeLogin(); render(); return toast('PIN reset. That recovery code is used up — make a new one in Profile → Account.'); }
+    store.set('betsim_recnote','1'); switchPlayer(data);
+  }
+  else if (t.id==='makeRec'){
+    if (S.rec && !confirm('Make a new recovery code? Your old code will stop working.')) return;
+    t.disabled = true; const { data, error } = await sb.rpc('make_recovery_code', { p_player: pid }); t.disabled = false;
+    if (error || !data) return toast(error?.message || 'Couldn’t make a code. Try again.');
+    S.recCode = data; S.rec = new Date().toISOString(); render();
   }
   else if (t.id==='lgUseCode'){
     const code = $('#lgCode').value.trim().toUpperCase(); if (code.length!==6) return toast('Enter the 6-character code');
@@ -2068,7 +2104,7 @@ function maybeCoach(){
 function xChecklist(){
   if (store.get('betsim_ck')) return '';
   const items = [['Pick your bankroll','', S.player?.onboarded!==false, ''], ['Place your first bet','Tap any odds, enter a stake', S.bets.length>0, ''], ['Build a parlay','Two or more picks on one ticket', S.bets.some(x=>x.legs), ''],
-    ['Turn on reminders','So you never miss a game you bet on', ['kickoff','settled','lines'].some(k=>S.push[k]), 'notify'], ['Check your Insights','See what kind of bets work for you', !!store.get('betsim_seen_ins'), 'insights']];
+    ['Turn on reminders','So you never miss a game you bet on', ['kickoff','settled','lines','social'].some(k=>S.push[k]), 'notify'], ['Check your Insights','See what kind of bets work for you', !!store.get('betsim_seen_ins'), 'insights']];
   const n = items.filter(i=>i[2]).length; if (n===items.length){ store.set('betsim_ck','1'); return ''; }
   return `<div class="card ck"><div class="lmh"><span>Getting started</span><span class="muted small">${n} of ${items.length} <button class="ckx" data-ckx="1" aria-label="Hide checklist">✕</button></span></div><div class="ckbar"><i style="width:${n/items.length*100}%"></i></div>
     ${items.map(([t,s,ok,go])=>`<${go&&!ok?`button data-xgo="${go}"`:'div'} class="ckrow ${ok?'done':''}"><i>${ok?'✓':''}</i><span><b>${t}</b>${!ok&&s?`<small>${s}</small>`:''}</span>${go&&!ok?'<em>›</em>':''}</${go&&!ok?'button':'div'}>`).join('')}</div>`;
@@ -2209,6 +2245,7 @@ async function xBoot(){
   await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues()]);
   if (S.tab==='profile' || onBreak()) render();
   maybeWeekly();
+  if (store.get('betsim_recnote')){ store.set('betsim_recnote',''); setTimeout(()=>toast('PIN reset. That recovery code is used up — make a new one in Profile → Account.'), 800); }
 }
 
 applyTheme();
