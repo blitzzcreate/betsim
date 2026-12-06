@@ -56,6 +56,20 @@
   .grow .gt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .grow .gl{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
   .grow .chev{color:var(--muted);font-size:20px}
+  .slot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+  .hbcols{display:grid;grid-template-columns:repeat(3,62px);gap:6px;text-align:center;font:600 10px Inter,sans-serif;letter-spacing:.5px;margin-right:7px}
+  .gcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 10px 0;margin:0 0 8px;display:flex;flex-direction:column;gap:6px}
+  .gcard .tr{display:flex;align-items:center;gap:8px}
+  .gcard .ts{width:6px;height:40px;border-radius:3px;flex:none}
+  .gcard .tn{flex:1;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hbs{display:grid;grid-template-columns:repeat(3,62px);gap:6px;flex:none}
+  .hb{background:var(--card2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;color:var(--text)}
+  .hb b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}.hb small{font-size:11px;color:var(--muted)}
+  .hb.sel{background:var(--text);border-color:var(--text)}.hb.sel b,.hb.sel small{color:var(--onsel)}
+  .hb.na{visibility:hidden}
+  .gmore{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid var(--line);margin-top:4px;padding:10px 2px;font-size:13px;font-weight:600;color:var(--muted)}
+  .gmore .go{color:var(--text)}
+  @media (max-width:350px){.hbs,.hbcols{grid-template-columns:repeat(3,54px);gap:4px}.hb b{font-size:13px}}
   .grow .gd{font-size:12px;color:var(--muted);white-space:nowrap}
   .grow .sc{display:flex;flex-direction:column;align-items:flex-end;font-size:20px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700}
   .grow .sc .w{color:var(--text)}
@@ -506,7 +520,23 @@ function untilStr(t){
   const mins = Math.round((new Date(t)-Date.now())/60000);
   return mins > 0 && mins < 12*60 ? ` · in ${mins>=60?Math.floor(mins/60)+'h ':''}${mins%60}m` : '';
 }
+function homeBtn(o, top, name){
+  if (!o) return `<span class="hb na"></span>`;
+  const sel = S.slip.some(x=>x.id===o.id);
+  return `<button class="hb ${sel?'sel':''}" data-o="${o.id}" aria-label="${esc(name)} at ${fmtOdds(o.price)}">${top!=null?`<b>${esc(top)}</b><small>${fmtOdds(o.price)}</small>`:`<b>${fmtOdds(o.price)}</b>`}</button>`;
+}
+function gameCard(m){
+  const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
+  const ov = f('totals','Over'), un = f('totals','Under');
+  const row = (team, tot, pre) => { const sp = f('spreads',team), ml = f('h2h',team);
+    return `<div class="tr"><i class="ts" style="background:${teamColor(team)}"></i><span class="tn cond">${esc(nick(team))}</span><span class="hbs">
+      ${homeBtn(sp, sp?signed(Number(sp.point)):null, sp?fullSel(sp):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(ml, null, nick(team)+' to win')}</span></div>`; };
+  return `<article class="gcard">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
+    <button class="gmore" data-game="${m.id}"><span>TDs, yards, alt lines</span><span class="go">More lines ›</span></button></article>`;
+}
+const HB_COLS = '<span class="hbcols"><span>SPREAD</span><span>TOTAL</span><span>WINNER</span></span>';
 function gameRow(m, g){
+  if (g.state==='pre') return gameCard(m);
   let right;
   if (g.state==='pre'){
     const L = S.lines[m.id] || [];
@@ -534,7 +564,7 @@ function renderGames(){
   for (const { m, g } of up){
     const d = dayKey(m.commence_time);
     if (S.day==='All' && d!==lastDay){ html += `<div class="day cond">${esc(d)}</div>`; lastDay=d; lastSlot=''; }
-    if (m.commence_time!==lastSlot){ html += `<div class="slot cond">${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</div>`; lastSlot=m.commence_time; }
+    if (m.commence_time!==lastSlot){ html += `<div class="slot cond"><span>${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</span>${HB_COLS}</div>`; lastSlot=m.commence_time; }
     html += gameRow(m, g);
   }
   if (fin.length) html += `<div class="day cond">FINAL</div>` + fin.slice().reverse().map(x=>gameRow(x.m,x.g)).join('');
