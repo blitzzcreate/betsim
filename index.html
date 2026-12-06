@@ -284,6 +284,19 @@
   .swleg{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.swleg:first-of-type{margin-top:8px}.swleg .d{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.swleg .t{flex:1}.swleg .t b{font-weight:600}.swleg em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap}
   .clv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 14px 10px 16px}.clv small{color:var(--muted);font-size:12px}.clv small b{color:var(--text)}
   .clv .lv{font-style:normal;font-weight:700;color:var(--danger)}.pl .lvs{font-weight:700}
+  .lgc{display:flex;flex-direction:column;gap:8px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 8px;text-align:left;color:var(--text);box-shadow:var(--shadow)}
+  .lgh{display:flex;justify-content:space-between;align-items:center;font-size:12px}.lgh .xpill{color:var(--danger)}
+  .lgr{display:flex;align-items:center;gap:10px;color:var(--muted)}.lgr.w{color:var(--text)}.lgr .tn{flex:1;font-size:20px}.lgr b{font-size:26px}
+  .lgf{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+  .lstrip{display:flex;gap:8px;overflow-x:auto;margin:0 -14px 2px;padding:2px 14px 6px;scrollbar-width:none}.lstrip::-webkit-scrollbar{display:none}
+  .lchip{flex:none;min-width:116px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;color:var(--text);text-align:left}
+  .lchip small{font-size:11px;font-weight:700;color:var(--muted)}.lchip small.live{color:var(--danger)}.lchip span{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}.lchip span b{margin-left:auto;font-size:18px}.lchip .bdg{transform:scale(.8);margin:-3px}
+  .psegs{display:flex;gap:4px;margin:8px 0 10px}.psegs i{flex:1;height:8px;border-radius:4px;background:currentColor}.psegs i.sw-pre{background:var(--card2)}.ptrk{font-weight:700;margin:2px 0 0}
+  .dial{text-align:center;padding:16px 14px}.dial svg{display:block;margin:0 auto}.dial b{display:block;font-size:34px;line-height:1;margin-top:-34px}.dial small{color:var(--muted);font-size:12px}
+  .swleg .t{display:flex;flex-direction:column;min-width:0}.swleg small{color:var(--muted);font-size:12px}
+  .sgh{display:flex;align-items:center;gap:8px}.sgh b{font-size:24px}.sgh em{flex:1;text-align:center;font-style:normal;font-size:12px}
+  .sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.side{background:var(--card2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}.side b{font-weight:700}.side span{display:flex;gap:4px;flex-wrap:wrap}
+  .pjr{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.pjr span{color:var(--muted);min-width:0}.pjr b{white-space:nowrap;flex:none}
   .clvbig{display:flex;align-items:baseline;gap:8px;margin-top:2px}.clvbig b{font-size:36px}.clvbig small{color:var(--muted);font-size:12px}
   .clvrow{padding:8px 0;border-top:1px solid var(--line)}.clvrow div{display:flex;justify-content:space-between;margin-bottom:6px}.clvrow b{font-weight:600}.clvrow small{color:var(--muted);font-size:12px}
   .popbar.amber i{background:var(--warn)}.berow{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px}.berow span{font-weight:600}.berow b{font-size:20px}
@@ -535,7 +548,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false,social:false}, login:null, code:null };
+  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false,social:false,live:{lead:false,close:false,prop:false,last:false,out:false}}, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -856,8 +869,21 @@ function gameCard(m){
     <button class="gmore" data-game="${m.id}"><span>TDs, yards, alt lines</span><span class="go">More lines ›</span></button></article>`;
 }
 const HB_COLS = '<span class="hbcols"><span>SPREAD</span><span>TOTAL</span><span>WINNER</span></span>';
+const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
+function liveCard(m, g){
+  const n = myBetsOn(m), line = (t, sc, lead) => `<span class="lgr ${lead?'w':''}">${badge(t)}<span class="tn cond">${esc(nick(t))}</span><b class="cond">${sc}</b></span>`;
+  return `<button class="lgc ${S.backTo===m.id?'vt-hero':''}" data-game="${m.id}" data-gid="${m.id}" aria-label="${esc(m.away)} ${g.as}, ${esc(m.home)} ${g.hs}, ${esc(g.detail||'live')}">
+    <span class="lgh"><span class="live">● ${esc(g.detail||'Live')}</span><span class="xpill">LIVE</span></span>${line(m.away, g.as, g.as>=g.hs)}${line(m.home, g.hs, g.hs>=g.as)}
+    <span class="lgf">Betting closed at kickoff${n ? ` · you have ${n} bet${n===1?'':'s'} on this game` : ''}</span></button>`;
+}
+function liveStrip(live, fin){
+  const chip = ({ m, g }) => { const ok = g.as!=null && !Number.isNaN(g.as), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
+    return `<button class="lchip" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${r(m.away, g.as)}${r(m.home, g.hs)}</button>`; };
+  return `<div class="lstrip" aria-label="Live scores">${live.map(chip).join('')}${fin.slice().reverse().map(chip).join('')}</div>`;
+}
 function gameRow(m, g){
   if (g.state==='pre') return gameCard(m);
+  if (g.state==='in' && g.as!=null && !Number.isNaN(g.as)) return liveCard(m, g);
   let right;
   if (g.state==='pre'){
     const L = S.lines[m.id] || [];
@@ -879,7 +905,7 @@ function renderGames(){
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
   const src = S.sync?.last_ok_at ? `<div class="src">Real NFL odds from US sportsbooks · lines updated ${ago(S.sync.last_ok_at)}</div>` : '';
   if (!all.length) return src + '<div class="empty"><b>No games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.</div>';
-  let html = xBreakBanner() + xChecklist() + src;
+  let html = xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '');
   if (live.length) html += `<div class="slot cond"><span class="live">● LIVE</span> · BETTING CLOSED</div>` + live.map(x=>gameRow(x.m,x.g)).join('');
   let lastDay = '', lastSlot = '';
   for (const { m, g } of up){
@@ -1004,7 +1030,7 @@ function renderBets(){
   const head = `<div class="bsum">${stats}${seg}</div>` + startLine;
   if (!shown.length) return head + `<div class="empty">${f==='open'?`<b>No open bets</b>Everything you’ve placed has settled.${games}`:'<b>No settled bets yet</b>Bets settle on their own after each game.'}</div>` + reset;
   const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-  return head + xTagChips() + shown.map(x=>{
+  return head + (f==='settled' ? '' : xProjected()) + xTagChips() + shown.map(x=>{
     const stake = Number(x.stake), id = String(x.id), open = S.openBets.has(id);
     const res = x.status==='won' ? ['+'+money(Number(x.payout)-stake), 'Won'] : x.status==='lost' ? ['−'+money(stake), 'Lost']
               : x.status==='void' ? [money(x.payout), 'Refunded'] : [money(stake*x.odds), 'To return'];
@@ -1012,7 +1038,7 @@ function renderBets(){
     if (x.legs){
       const sels = x.legs.map(l=>fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}));
       title = `${x.legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i>`; sub = esc(sels.join(' · '));
-      detail = x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
+      detail = xParlayTrack(x) + x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
         + kv('Stake', money(stake)) + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
@@ -1437,10 +1463,11 @@ async function initPush(){
   if (!pushOK() || Notification.permission!=='granted') return;
   const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
   const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
-  if (data){ S.push = data; if (S.tab==='profile') render(); }
+  if (data){ S.push = { ...data, live:{ lead:false, close:false, prop:false, last:false, out:false, ...(data.live || {}) } }; if (S.tab==='profile') render(); }
 }
 async function togglePush(kind){
-  const prefs = { ...S.push, [kind]: !S.push[kind] }, any = prefs.kickoff || prefs.settled || prefs.lines || prefs.social;
+  const lk = kind.startsWith('live.') ? kind.slice(5) : null, prefs = lk ? { ...S.push, live:{ ...S.push.live, [lk]: !S.push.live?.[lk] } } : { ...S.push, [kind]: !S.push[kind] };
+  const any = prefs.kickoff || prefs.settled || prefs.lines || prefs.social || Object.values(prefs.live || {}).some(Boolean);
   if (!pushOK()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Add BetSim to your Home Screen first, then open it from there.' : 'This browser can’t show notifications.');
   if (any && await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked for this site in your browser settings.');
   const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
@@ -1448,18 +1475,26 @@ async function togglePush(kind){
   if (!sub && any) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
   if (!sub) { S.push = prefs; return render(); }
   const j = sub.toJSON();
-  const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines, p_social: !!prefs.social });
+  const { error } = await sb.rpc('save_push_sub', { p_player: pid, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_kickoff: prefs.kickoff, p_settled: prefs.settled, p_lines: prefs.lines, p_social: !!prefs.social, p_live: prefs.live || {} });
   if (error) return toast(error.message);
   if (!any) await sub.unsubscribe();
   S.push = prefs; render();
 }
 function pushCard(){
   const sw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${S.push[k]?'on':''}" role="switch" aria-checked="${!!S.push[k]}" aria-label="${t}" data-push="${k}"><i></i></button></div>`;
+  const lsw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${S.push.live?.[k]?'on':''}" role="switch" aria-checked="${!!S.push.live?.[k]}" aria-label="${t}" data-push="live.${k}"><i></i></button></div>`;
   return `<div class="card"><div class="lmh"><span>Notifications</span></div>
     ${sw('kickoff','Game is starting','About 15 minutes before kickoff, for games you bet on')}
     ${sw('settled','Bet settled','When a bet wins, loses or is refunded')}
     ${sw('lines','Lines are up','When a new batch of games opens')}
     ${sw('social','Friends and duels','Friend requests, duel challenges and duel results')}
+    <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
+    ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
+    ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
+    ${lsw('prop','Props hit','A player prop reaches its line')}
+    ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
+    ${lsw('out','Parlay is out','A pick in your parlay has lost')}
+    <p class="muted small" style="margin:10px 0 0">Live alerts are checked every 5 minutes, so they can arrive a little after the play. At most one alert per bet every 10 minutes.</p>
     <p class="muted small" style="margin:10px 0 0">${pushOK() ? 'Sent to this phone or browser only.' : 'On iPhone, add BetSim to your Home Screen (Share → Add to Home Screen) and open it from there to turn these on.'}</p></div>`;
 }
 
@@ -1807,12 +1842,17 @@ setInterval(async ()=>{
   if (!S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render();
 }, 60000);
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
-// while one of your open bets is in play, refresh the live scores every 30 seconds on My Bets
+// refresh live scores every 30 seconds on the screens that show them, while something is in play
 setInterval(async ()=>{
-  if (!S.booted || document.hidden || S.tab!=='bets' || !['list','sweat',undefined].includes(S.bview) || $('#slip').classList.contains('open')) return;
-  if (!S.bets.some(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>started(l) && !['won','lost','void'].includes(x.legs ? l.status : '')))) return;
-  await loadScores();
-  if (S.tab==='bets' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !document.querySelector('dialog[open]')) render();
+  if (!S.booted || document.hidden || $('#slip').classList.contains('open') || document.querySelector('dialog[open]')) return;
+  const inPlay = l => started(l) && S.live?.[l.away+'|'+l.home]?.state!=='post';
+  const mine = S.bets.some(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>inPlay(l) && !['won','lost','void'].includes(x.legs ? l.status : '')));
+  const onBets = S.tab==='bets' && (((S.bview==='list' || S.bview==='sweat' || !S.bview) && mine) || (S.bview==='feed' && (X.feed || []).some(x=>x.status==='pending' && (x.legs || []).some(inPlay))));
+  const onDuel = S.tab==='profile' && S.ppage==='duel' && X.duel?.status==='active';
+  const onGames = S.tab==='games' && !S.game && S.gview==='games' && Object.values(S.live || {}).some(g=>g.state==='in');
+  if (!onBets && !onDuel && !onGames) return;
+  const tab = S.tab; await loadScores();
+  if (S.tab===tab && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !S.dragging) render();
 }, 30000);
 function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); clearTimeout(v._f); v._f=setTimeout(()=>v.classList.remove('fade'), 700); }
 // header shrinks to a slim bar once you scroll
@@ -1929,6 +1969,21 @@ function openChallenge(name){
 }
 async function xLoadDuel(id){ X.duel = await rpc('get_duel', { p_player: pid, p_duel: id }) ?? null; }
 const pickTxt = b => fullSel({ market_key:b.market_key, label:b.market_key==='h2h'||b.market_key==='spreads' ? nick(b.sel_label) : b.sel_label, point:b.sel_point });
+function xDuelLive(d){
+  if (d.status!=='active') return '';
+  const pk = d.kind==='pickem', items = pk
+    ? d.picks.filter(p=>p.status==='pending').map(p=>{ const g = d.games.find(x=>x.id===p.match_id); return g && { mine:p.mine, l:{ market_key:'spreads', sel_label:p.team, sel_point:p.point, home:g.home, away:g.away, commence_time:g.commence_time }, stake:0, odds:0 }; }).filter(Boolean)
+    : d.bets.filter(b=>b.status==='pending').map(b=>{ const g = d.games.find(x=>x.id===b.match_id); return g && { mine:b.mine, l:{ ...b, home:g.home, away:g.away, commence_time:g.commence_time }, stake:Number(b.stake), odds:Number(b.odds) }; }).filter(Boolean);
+  const rows = items.map(it=>({ ...it, s: legLive(it.l) })).filter(r=>r.s.k==='live' || r.s.k==='won' || r.s.k==='lost');
+  if (!rows.length) return '';
+  const delta = mine => rows.filter(r=>r.mine===mine).reduce((a, r)=>{ const good = r.s.k==='won' || (r.s.k==='live' && r.s.good), flat = r.s.k==='live' && r.s.tie; return a + (pk ? (good ? 1 : 0) : good ? r.stake*(r.odds-1) : flat ? 0 : -r.stake); }, 0);
+  const pm = Number(d.me.score) + delta(true), pt = Number(d.them.score) + delta(false), sc = v => pk ? String(v) : sm(v);
+  const list = mine => rows.filter(r=>r.mine===mine).map(r=>`<div class="swleg"><span class="d sw-${swCls(r.s)}"></span><span class="t"><b>${esc(pk ? `${nick(r.l.sel_label)} ${signed(Number(r.l.sel_point))}` : pickTxt(r.l))}</b><small>${esc(r.s.score || '')}${r.s.clock ? ' · '+esc(r.s.clock) : ''}</small></span><em class="sw-${swCls(r.s)}">${esc(r.s.text)}</em></div>`).join('');
+  const block = (t, mine) => list(mine) ? `<div class="card"><div class="lmh"><span>${t}</span><span class="live small">● LIVE</span></div>${list(mine)}</div>` : '';
+  return `<div class="card duel"><div class="lmh"><span class="muted small">IF LIVE GAMES ENDED NOW</span><span class="live small">● LIVE</span></div>
+    <div class="vs"><div><small>${esc(d.me.name)}</small><b class="cond ${!pk&&pm<0?'neg':'pos'}">${sc(pm)}</b></div><span class="cond">VS</span><div><small>${esc(d.them.name)}</small><b class="cond ${!pk&&pt<0?'neg':'pos'}">${sc(pt)}</b></div></div>
+    <div class="muted small" style="text-align:center">${pk ? 'Correct picks if every live game ended now' : 'Profit if every live game ended now'}. Decided when the last game is final.</div></div>${block('Your live picks', true)}${block(`${esc(d.them.name)}’s live picks`, false)}`;
+}
 function renderDuel(){
   const back = '<button class="back" data-ppage="friends">‹ Friends</button>', d = X.duel;
   if (!d) return back + wait;
@@ -1940,6 +1995,7 @@ function renderDuel(){
     ${!pk && d.status==='active' ? `<div class="muted small" style="text-align:center">You have ${money(d.me.left)} of duel money left · they have ${money(d.them.left)}</div>` : ''}</div>`;
   if (d.status==='pending') return html + (d.incoming ? `<button class="btn" data-dacc="${d.id}">Accept challenge</button><button class="btn ghost" data-ddec="${d.id}" style="margin-top:8px">Decline</button>`
     : `<div class="empty">Waiting for ${esc(d.them.name)} to accept.</div><button class="btn ghost" data-ddec="${d.id}">Cancel challenge</button>`);
+  html += xDuelLive(d);
   const stat = s => s==='won' ? '<i class="ok">✓</i>' : s==='lost' ? '<i class="no">✕</i>' : s==='void' ? '<i>push</i>' : '';
   if (pk){
     html += `<div class="card"><div class="lmh"><span>Against the spread</span><span class="muted small">${d.hidden ? d.hidden+' of their picks hidden until kickoff' : 'real lines'}</span></div>${d.games.map(g=>{
@@ -1997,20 +2053,37 @@ function renderLeague(){
 }
 
 // ----- 3. friends' bets + copy -----
-async function xLoadFeed(){ if (!S.login) return; if (!X.fr) await xLoadFriends(); X.feed = await rpc('get_friend_feed', { p_player: pid }) ?? []; }
+async function xLoadFeed(){ if (!S.login) return; if (!X.fr) await xLoadFriends(); X.feed = await rpc('get_friend_feed', { p_player: pid }) ?? []; await xLoadBox(); }
 function renderFeed(){
   if (!S.login) return needLogin();
   if (!X.feed) return wait;
   if (!X.fr?.friends.length) return '<div class="empty"><b>No friends yet</b>Add friends to see what they’re betting and copy their picks.<br><button class="btn ghost" data-xgo="friends">Add friends ›</button></div>';
   if (!X.feed.length) return '<div class="empty"><b>Quiet week</b>Your friends haven’t placed a bet in the last 7 days.</div>';
-  return X.feed.map((x,i)=>{
+  const lsum = X.feed.map(x=>x.status==='pending' ? liveSum(x.legs || [], x.kind==='parlay') : null), nLive = new Set(X.feed.filter((x,i)=>lsum[i]).map(x=>x.name)).size;
+  return (nLive ? `<div class="swhead"><b>${nLive} friend${nLive===1?' has':'s have'} bets in play</b><small>live now</small></div>` : '') + xSides() + X.feed.map((x,i)=>{
     const legs = x.legs || [], sel = l => fullSel({ market_key:l.market_key, label:l.sel_label, player:l.sel_player, point:l.sel_point });
     const live = x.status==='pending' && legs.every(l=>new Date(l.commence_time) > new Date());
     const title = x.kind==='parlay' ? `${legs.length}-Pick Parlay` : sel(legs[0]), sub = x.kind==='parlay' ? legs.map(sel).join(' · ') : `${marketTitle(legs[0].market_key)} · ${vs(legs[0])}`;
     return `<div class="card feed"><div class="fh">${fav(x.name)}<b>${esc(x.name)}</b><small>${ago(x.at)}</small></div>
       <div class="fb"><span class="t"><b>${esc(title)} <i>${fmtOdds(x.odds)}</i></b><small>${esc(sub)} · ${money(x.stake).replace('.00','')}</small></span>${
-        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':'Refunded'}</span>`}</div>${x.id!=null ? rxRow(x, i) : ''}</div>`; }).join('')
+        live ? `<button class="mini on" data-copy="${i}">Copy bet</button>` : lsum[i] ? '' : `<span class="xpill ${esc(x.status)}">${x.status==='pending'?'Game started':x.status==='won'?'Won':x.status==='lost'?'Lost':'Refunded'}</span>`}</div>${
+        lsum[i] ? `<div class="clv livel" style="padding:8px 0 0"><small>${lsum[i].small}</small>${lsum[i].pill}</div>` : ''}${x.id!=null ? rxRow(x, i) : ''}</div>`; }).join('')
     + '<p class="disclaimer">Copying uses today’s real odds, which may differ from what your friend got.</p>';
+}
+// 6B: for each live game, which friends (and you) are on which side
+function xSides(){
+  const games = new Map(), add = (who, me, l) => {
+    if (!FULL.has(l.market_key) || l.sel_player || !started(l)) return; const g = S.live?.[l.away+'|'+l.home]; if (!g || g.state!=='in') return;
+    const gk = l.away+'|'+l.home, sk = `${l.market_key}|${l.sel_label}|${l.sel_point ?? ''}`;
+    if (!games.has(gk)) games.set(gk, { l, g, sides:new Map() });
+    const S2 = games.get(gk).sides; if (!S2.has(sk)) S2.set(sk, { l, who:new Map() }); S2.get(sk).who.set(who, me); };
+  for (const x of X.feed || []) if (x.status==='pending') for (const l of x.legs || []) add(x.name, false, l);
+  const friendGames = new Set(games.keys());
+  for (const x of S.bets || []) if (x.status==='pending') for (const l of (x.legs || [x])) if (friendGames.has(l.away+'|'+l.home)) add('You', true, l);
+  const ord = { h2h:0, spreads:1, totals:2 };
+  return [...games.values()].map(({ l, g, sides })=>`<div class="card"><div class="sgh">${badge(l.away)}<b class="cond">${g.as}</b><em class="live">● ${esc(g.detail || 'Live')}</em><b class="cond">${g.hs}</b>${badge(l.home)}</div>
+    <div class="muted small" style="font-weight:700;letter-spacing:.5px;margin-top:10px">WHO IS ON WHAT</div><div class="sides">${[...sides.values()].sort((a,b)=>ord[a.l.market_key]-ord[b.l.market_key] || String(a.l.sel_point).localeCompare(String(b.l.sel_point))).map(sd=>{
+      const st = legLive(sd.l); return `<div class="side"><b class="sw-${swCls(st)}">${esc(fullSel({ market_key:sd.l.market_key, label:sd.l.sel_label, point:sd.l.sel_point }))}</b><small class="muted">${esc(st.text)}</small><span>${[...sd.who].map(([n, me])=>fav(n, me)).join('')}</span></div>`; }).join('')}</div></div>`).join('');
 }
 async function xCopy(i){
   const x = X.feed?.[i]; if (!x) return;
@@ -2274,7 +2347,8 @@ const PSTAT = {
 };
 async function xLoadBox(){
   const need = new Set();
-  for (const x of S.bets || []) if (x.status==='pending') for (const l of (x.legs || [x]))
+  const pool = [...(S.bets || []), ...(X.feed || [])].filter(x=>x.status==='pending').flatMap(x=>x.legs || [x]);
+  for (const l of pool)
     if (String(l.market_key || '').startsWith('player_') && started(l)){ const g = S.live?.[l.away+'|'+l.home]; if (g && g.state!=='pre' && g.id) need.add(l.away+'|'+l.home); }
   X.box ??= {};
   await Promise.all([...need].map(async k=>{
@@ -2310,19 +2384,55 @@ function propLive(l, score, clock){
   const pt = l.sel_point==null ? null : Number(l.sel_point), target = pt==null ? 1 : Math.floor(pt) + 1, against = /^(under|no)$/i.test(l.sel_label);
   const prog = pt==null ? (v ? `${v} ${unit}` : `No ${unit.replace(/s$/,'')} yet`) : `${v} / ${pt} ${unit}`;
   if (v >= target) return against ? { k:'lost', good:false, text:`Over the line · ${v} ${unit}`, close:99, w:100, score, clock } : { k:'won', good:true, text:`Hit · ${v} ${unit}`, close:99, w:100, score, clock };
-  return against ? { k:'live', good:true, text:prog, close:target - v, w:Math.max(6, 100 - v/target*100), score, clock }
-                 : { k:'live', good:false, amber:true, text:prog, close:(target - v)/target*10, w:Math.max(6, v/target*100), score, clock };
+  return against ? { k:'live', prop:true, good:true, text:prog, close:(target - v)/target*10, w:Math.max(6, 100 - v/target*100), score, clock }
+                 : { k:'live', prop:true, good:false, amber:true, text:prog, close:(target - v)/target*10, w:Math.max(6, v/target*100), score, clock };
 }
 const swCls = s => s.k==='pre' ? 'pre' : s.k==='unk' || s.tie || s.amber ? 'warn' : s.good ? 'ok' : 'no';
-// live line on an open bet card: score + how the pick is doing
-function xLiveLine(x){
-  if (x.status!=='pending' || isFut(x) || !(x.legs ? x.legs.length : x.outcome_id!=null)) return '';
-  const ss = (x.legs || [x]).map(l=>legLive({ ...l, legStatus: x.legs ? l.status : null }));
-  if (!ss.some(s=>s.k!=='pre')) return '';
-  if (!x.legs){ const s = ss[0]; return `<div class="clv livel"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small><span class="xpill sw-${swCls(s)}">${esc(s.text)}</span></div>`; }
+const isTight = s => s.k==='live' && (s.prop ? s.close<=2.5 : s.close<=8);
+// score + how the pick is doing, for one bet (legs = its picks). null until a game has kicked off.
+function liveSum(legs, par){
+  const ss = legs.map(l=>legLive({ ...l, legStatus: par ? l.status : null }));
+  if (!ss.some(s=>s.k!=='pre')) return null;
+  if (!par){ const s = ss[0]; return { ss, small:`${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}`, pill:`<span class="xpill sw-${swCls(s)}">${esc(s.text)}</span>` }; }
   const dead = ss.some(s=>s.k==='lost'), ok = ss.filter(s=>s.k==='won' || (s.k==='live' && s.good)).length, live = ss.filter(s=>s.k==='live' || s.k==='unk');
   const risk = live.filter(s=>s.k==='live' && !s.good), pool = risk.length ? risk : live, key = pool.length ? pool.reduce((a,b)=>a.close<=b.close?a:b) : null;
-  return `<div class="clv livel"><small>${dead ? 'A pick has already lost' : `${ok} of ${ss.length} picks on track`}</small>${dead ? '<span class="xpill sw-no">Out</span>' : key ? `<span class="xpill sw-${swCls(key)}">${esc(key.text)}</span>` : ''}</div>`;
+  return { ss, dead, small: dead ? 'A pick has already lost' : `${ok} of ${ss.length} picks on track`, pill: dead ? '<span class="xpill sw-no">Out</span>' : key ? `<span class="xpill sw-${swCls(key)}">${esc(key.text)}</span>` : '' };
+}
+function xLiveLine(x){
+  if (x.status!=='pending' || isFut(x) || !(x.legs ? x.legs.length : x.outcome_id!=null)) return '';
+  const r = liveSum(x.legs || [x], !!x.legs);
+  return r ? `<div class="clv livel"><small>${r.small}</small>${r.pill}</div>` : '';
+}
+// 2A parlay tracker: every pick as a segment, plus a one-line count
+function xParlayTrack(x){
+  if (x.status!=='pending' || !x.legs) return '';
+  const ss = x.legs.map(l=>legLive({ ...l, legStatus:l.status })); if (!ss.some(s=>s.k!=='pre')) return '';
+  const n = k => ss.filter(k).length, won = n(s=>s.k==='won'), lost = n(s=>s.k==='lost'), ok = n(s=>s.k==='won' || (s.k==='live' && s.good)), risk = n(s=>s.k==='live' && !s.good), pre = n(s=>s.k==='pre');
+  const parts = [lost ? `Out · ${lost} pick${lost===1?'':'s'} lost` : `${ok} of ${ss.length} picks on track`, won ? `${won} won` : '', !lost && risk ? `${risk} at risk` : '', pre ? `${pre} to come` : ''].filter(Boolean);
+  const rest = parts.slice(1).join(' · ');
+  return `${rest ? `<div class="ptrk">${rest}</div>` : ''}<div class="psegs" role="img" aria-label="${esc(parts.join(', '))}">${ss.map(q=>`<i class="sw-${swCls(q)}"></i>`).join('')}</div>`;
+}
+// 8A projected bankroll: what today looks like if every live game ended now
+function xProjected(){
+  const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null)), rows = [];
+  let pre = 0, total = Number(S.player?.balance ?? 0);
+  for (const x of open){
+    const ss = (x.legs || [x]).map(l=>legLive({ ...l, legStatus: x.legs ? l.status : null })), stake = Number(x.stake), ret = stake*Number(x.odds);
+    if (!ss.some(s=>s.k!=='pre')){ pre += stake; continue; }
+    const name = x.legs ? `${x.legs.length}-pick parlay` : betTitle(x).sel, bad = ss.find(s=>s.k==='live' && !s.good && !s.tie);
+    const r = ss.some(s=>s.k==='lost') ? [0, 'a pick has lost', 'no'] : ss.every(s=>s.k==='won' || (s.k==='live' && s.good)) ? [ret, x.legs ? 'every pick on track' : ss[0].text.toLowerCase(), 'ok']
+            : bad ? [0, x.legs ? 'a pick is behind' : bad.text.toLowerCase(), bad.amber ? 'warn' : 'no'] : [stake, 'too early to call', 'pre'];
+    total += r[0]; rows.push({ name, v:r[0], why:r[1], c:r[2], back:r[2]==='pre' });
+  }
+  if (!rows.length) return '';
+  total += pre;
+  const bal = Number(S.player?.balance ?? 0), m0 = n => money(n).replace('.00',''), shown = rows.slice(0, 5), more = rows.slice(5);
+  const line = (k, v, c) => `<div class="pjr"><span>${k}</span><b class="${c ? 'sw-'+c : ''}">${v}</b></div>`;
+  return `<div class="card proj"><div class="muted small" style="font-weight:700;letter-spacing:.5px">IF SCORES HOLD</div>
+    <div class="clvbig"><b class="cond">${m0(total)}</b><small class="${total>=bal?'sw-ok':'sw-no'}" style="font-weight:700">${signedMoney(total-bal)} on now</small></div>
+    <div style="margin-top:8px">${line('Bankroll now', m0(bal))}${shown.map(r=>line(`${esc(r.name)} · ${esc(r.why)}`, r.v ? '+'+m0(r.v)+(r.back?' back':'') : '$0', r.c==='pre'?'':r.c)).join('')}${
+      more.length ? line(`${more.length} more live bet${more.length===1?'':'s'}`, '+'+m0(more.reduce((a,r)=>a+r.v,0))) : ''}${pre ? line('Bets not started · stake back', '+'+m0(pre)+' back') : ''}</div>
+    <p class="muted small" style="margin:8px 0 0">Counts live bets as they stand now and hands back the stake on bets that have not started or cannot be called yet. Not a prediction.</p></div>`;
 }
 function renderSweat(){
   const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null));
@@ -2340,7 +2450,7 @@ function renderSweat(){
   const pill = (s, t) => `<span class="xpill sw-${cls(s)}">${esc(t ?? s.text)}</span>`;
   const bar = s => `<span class="swbar sw-${cls(s)}"><i style="width:${Math.round(s.w)}%"></i></span>`;
   const ret = x => `<span class="r"><b class="xnum">${money(Number(x.stake)*Number(x.odds)).replace('.00','')}</b><small>to return</small></span>`;
-  return `<div class="swhead"><b>${inPlay ? `${inPlay} bet${inPlay===1?'':'s'} in play` : `${rows.length} open bet${rows.length===1?'':'s'}`}</b><small>closest calls first</small></div>` + rows.map(({ x, legs, dead, key })=>{
+  const cardOf = ({ x, legs, dead, key })=>{
     if (!x.legs){ const s = legs[0].s, t = betTitle(x);
       return `<div class="card swc"><div class="top"><span class="t"><b>${esc(t.sel)}</b><small>${esc(t.market)} · ${esc(vs(x))}</small></span>${ret(x)}</div>
         <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}</div>`; }
@@ -2350,7 +2460,19 @@ function renderSweat(){
       <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
       ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
       ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}</div>`;
-  }).join('') + '<p class="disclaimer">Live scores from ESPN, refreshed every minute. Status is shown for the winner, spread, total and most player props; other bets show the score only. Nothing settles until the game is final.</p>';
+  };
+  const grpOf = r => { if (r.dead) return 'out'; const lv = r.legs.filter(q=>q.s.k==='live' || q.s.k==='unk'); if (!lv.length) return r.legs.some(q=>q.s.k==='won') ? 'ok' : 'pre';
+    return lv.some(q=>isTight(q.s)) ? 'close' : lv.every(q=>q.s.k==='unk') ? 'play' : lv.every(q=>q.s.k==='unk' || q.s.good) ? 'ok' : 'back'; };
+  const G = { close:[], ok:[], back:[], play:[], pre:[], out:[] }; rows.forEach(r=>G[grpOf(r)].push(r));
+  const liveN = G.close.length + G.ok.length + G.back.length + G.play.length, tN = G.close.length;
+  const lvl = !liveN ? null : !tN ? ['LOW', 'ok', .22] : tN/liveN >= .5 ? ['HIGH', 'no', .86] : ['MEDIUM', 'warn', .55];
+  const dial = !lvl ? `<div class="swhead"><b>${rows.length} open bet${rows.length===1?'':'s'}</b><small>none in play yet</small></div>` : `<div class="card dial sw-${lvl[1]}">
+    <svg role="img" aria-label="Sweat level ${lvl[0].toLowerCase()}" viewBox="0 0 220 124" width="220" height="124"><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="var(--card2)" stroke-width="16" stroke-linecap="round"/>
+      <path d="M20 110 A90 90 0 0 1 200 110" pathLength="100" stroke-dasharray="${Math.round(lvl[2]*100)} 100" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>
+      <circle cx="${(110 - 90*Math.cos(Math.PI*lvl[2])).toFixed(1)}" cy="${(110 - 90*Math.sin(Math.PI*lvl[2])).toFixed(1)}" r="11" fill="var(--text)"/></svg>
+    <b class="cond">${lvl[0]}</b><small>${tN ? `${tN} of your ${liveN} live bet${liveN===1?'':'s'} ${tN===1?'is':'are'} within one score` : `None of your ${liveN} live bet${liveN===1?'':'s'} is within one score`}</small></div>`;
+  const sec = (k, t) => G[k].length ? `<div class="slot cond"><span>${t}</span></div>` + G[k].map(cardOf).join('') : '';
+  return dial + sec('close','CLOSEST CALLS') + sec('back','NEEDS A COMEBACK') + sec('ok','ON TRACK') + sec('play','IN PLAY') + sec('pre','NOT STARTED') + sec('out','OUT') + '<p class="disclaimer">Live scores from ESPN, refreshed every 30 seconds. Status is shown for the winner, spread, total and most player props; other bets show the score only. Nothing settles until the game is final.</p>';
 }
 
 // ----- 6. closing line -----

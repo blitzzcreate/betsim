@@ -7,6 +7,8 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
   correct score, HT/FT, first/last team to score, overtime, total TDs, longest TD, and player props — anytime/first/last TD
   (also by quarter/half), passing, rushing, receiving, combos, defense and kicking, including alternate milestone ladders
 - **Live tracking on bet cards**: open bets show the live score and how each pick is doing ("Covering by 3.5", "62 / 75.5 rush yds"), including most player props, from ESPN's free scoreboard and box score feeds. Uses no Odds API credits.
+- **Live game day**: live scores on game cards and in a strip across Games; a pick-by-pick parlay tracker; a sweat dial with closest calls first; an "If scores hold" bankroll projection; friends' live bets and who is on which side of each game; a live duel board. All from ESPN's free feeds.
+- **Live alerts** (opt-in per type): lead changes, close calls late, props hit, parlay down to one pick, parlay out. Checked every 5 minutes by the `notify` function; schema in `supabase/sql/live_alerts.sql`.
 - **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 - First visit asks how much play money to start with; "Reset bets & stats" on My Bets clears all bets and restarts with a new amount (`start_over` RPC)
 - My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report
