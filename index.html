@@ -174,6 +174,7 @@
   input.name{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:15px;padding:10px 12px;width:100%;margin:8px 0}
   .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;margin-top:8px}
   .seg button{flex:1;background:none;border:0;color:var(--muted);font-weight:600;padding:8px;border-radius:9px}
+.seg button:disabled{opacity:.4}
   .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
   .dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
   .dlg.open{display:flex}
@@ -992,6 +993,11 @@ function renderProfile(){
   if (pg==='notify') return back + pushCard();
   if (pg==='look') return back + `<div class="card"><div class="lmh"><span>Appearance</span></div>
       <div class="seg"><button data-theme-set="light" class="${theme==='light'?'on':''}">Light</button><button data-theme-set="dark" class="${theme==='dark'?'on':''}">Dark</button><button data-theme-set="auto" class="${theme==='auto'?'on':''}">Match phone</button></div></div>`;
+  if (pg==='sound') return back + `<div class="card"><div class="lmh"><span>Sound</span></div>
+      <div class="swrow" style="border-top:0"><div><b>Sound effects</b><small>A click when you pick or remove odds, and a quiet tick when you move around</small></div><button class="sw ${SND.on?'on':''}" role="switch" aria-checked="${SND.on}" aria-label="Sound effects" data-sound="${SND.on?'off':'on'}"><i></i></button></div>
+      <div class="muted small" style="margin-top:10px">Volume</div>
+      <div class="seg">${[['low','Low'],['med','Medium'],['high','High']].map(([k,n])=>`<button data-vol="${k}" class="${SND.vol===k?'on':''}" ${SND.on?'':'disabled'}>${n}</button>`).join('')}</div>
+      <p class="muted small" style="margin:10px 0 0">Your phone’s silent switch and volume buttons also apply.</p></div>`;
   if (pg==='odds') return back + `<div class="card"><div class="lmh"><span>Odds format</span></div>
       <div class="seg"><button data-fmt="american" class="${S.fmt==='american'?'on':''}">American (+150)</button><button data-fmt="decimal" class="${S.fmt==='decimal'?'on':''}">Decimal (2.50)</button></div>
       <p class="muted small" style="margin:10px 0 0">American: +150 wins $150 on a $100 bet; −150 means bet $150 to win $100. Decimal: your stake × the number is the total returned.</p></div>`;
@@ -1003,14 +1009,14 @@ function renderProfile(){
   const n = ['kickoff','settled','lines'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
   return `<div class="who"><span class="av" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span><div><b>${esc(name)}</b><small>${S.login ? '@'+esc(S.login) : 'Not signed in'} · ${S.bets.length} bet${S.bets.length===1?'':'s'}</small></div></div>
     <div class="list">${row('account','Account', S.login || 'Set up sign-in')}${row('move','Move to another phone','')}</div>
-    <div class="list">${row('notify','Notifications', n ? n+' on' : 'Off')}${row('look','Appearance', theme==='auto'?'Match phone':theme==='light'?'Light':'Dark')}${row('odds','Odds format', S.fmt==='american'?'American':'Decimal')}</div>
+    <div class="list">${row('notify','Notifications', n ? n+' on' : 'Off')}${row('sound','Sound', SND.on ? ({low:'Low',med:'Medium',high:'High'})[SND.vol] : 'Off')}${row('look','Appearance', theme==='auto'?'Match phone':theme==='light'?'Light':'Dark')}${row('odds','Odds format', S.fmt==='american'?'American':'Decimal')}</div>
     <div class="list">${row('reset','Balance & start over', money(S.player?.balance ?? 0))}</div>
     <p class="disclaimer">Play money only. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
 
 function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
-  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
   $('#eyebrow').textContent = S.tab==='games' && !S.game && S.day!=='All' ? 'NFL · '+S.day : S.tab==='profile' ? (S.player?.name || 'Play money') : 'NFL · Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
@@ -1387,6 +1393,23 @@ function closeLogin(){ $('#loginDlg').classList.remove('open'); }
 // a signed-in account taking over this phone: the anonymous bets here (if any) stop showing
 const okToLeave = () => !S.bets.length || confirm(`This phone has ${S.bets.length} bet${S.bets.length>1?'s':''} that aren’t saved to an account. Signing in will hide them. Continue?`);
 
+// ---------- sound (generated in the browser, no audio files) ----------
+const SND = { on: store.get('betsim_sound')!=='off', vol: store.get('betsim_vol') || 'med', ctx: null };
+const VOL = { low:.35, med:.7, high:1 };
+// kind: 'add' (pick selected), 'remove' (pick removed), 'nav' (tabs, slip, pages)
+function sfx(kind){
+  if (!SND.on) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ac = SND.ctx ??= new AC(); if (ac.state==='suspended') ac.resume();
+    const [f0, f1, dur, peak, type] = kind==='add' ? [660, 990, .09, .16, 'triangle'] : kind==='remove' ? [520, 330, .09, .13, 'triangle'] : [420, 380, .035, .05, 'sine'];
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t+dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak*VOL[SND.vol], t+.008); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur+.02);
+    S.lastSfx = kind;
+  } catch {}
+}
 // ---------- motion ----------
 // run a DOM update as a view transition; `from` is the element that should morph into .vt-hero in the new view
 function morph(update, from){
@@ -1428,6 +1451,7 @@ window.addEventListener('hashchange', route);
 
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.tab || t.dataset.bview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
   else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); }
   else if (t.dataset.bet){ const k=t.dataset.bet; S.openBets.has(k) ? S.openBets.delete(k) : S.openBets.add(k); render(); }
@@ -1442,11 +1466,13 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
   else if (t.dataset.expand){ S.expanded.add(t.dataset.expand); render(); }
+  else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); render(); sfx('add'); }
+  else if (t.dataset.vol){ SND.vol = t.dataset.vol; store.set('betsim_vol', SND.vol); render(); sfx('add'); }
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
   else if (t.dataset.fmt){ S.fmt=t.dataset.fmt; store.set('betsim_fmt',S.fmt); render(); }
-  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ S.pop=o.id; navigator.vibrate?.(8); togglePick(o); S.pop=null; } }
-  else if (t.dataset.rm){ const i=S.slip.findIndex(x=>x.id===Number(t.dataset.rm)), o=S.slip[i]; if (o){ const open=$('#slip').classList.contains('open'); togglePick(o);
+  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ const had=S.slip.some(x=>x.id===o.id); S.pop=o.id; navigator.vibrate?.(8); togglePick(o); S.pop=null; if (!S.swap) sfx(had ? 'remove' : 'add'); } }
+  else if (t.dataset.rm){ const i=S.slip.findIndex(x=>x.id===Number(t.dataset.rm)), o=S.slip[i]; if (o){ const open=$('#slip').classList.contains('open'); togglePick(o); sfx('remove');
     toast('Pick removed', ()=>{ if (S.slip.some(x=>x.id===o.id)) return; S.slip.splice(Math.min(i,S.slip.length),0,o); if (open) $('#slip').classList.add('open'); syncSlip(); render(); }); } }
   else if (t.dataset.mode){ S.slipMode=t.dataset.mode; syncSlip(); }
   else if (t.id==='slipBar'){ $('#toast').classList.remove('show'); $('#slip').classList.add('open'); syncSlip(); if (await refreshSlip()) syncSlip(); }
@@ -1583,7 +1609,7 @@ addEventListener('scroll', ()=>{ const h=document.querySelector('header'), y=scr
 { const slip=$('#slip'), grab=$('#slipGrab'); let y0=null, dy=0;
   grab.addEventListener('pointerdown', e=>{ y0=e.clientY; dy=0; grab.setPointerCapture(e.pointerId); slip.style.transition='none'; });
   grab.addEventListener('pointermove', e=>{ if (y0==null) return; dy=Math.max(0, e.clientY-y0); slip.style.transform=`translateY(${dy}px)`; });
-  const end = ()=>{ if (y0==null) return; y0=null; slip.style.transition=''; slip.style.transform=''; if (dy>70) closeSlip(false); };
+  const end = ()=>{ if (y0==null) return; y0=null; slip.style.transition=''; slip.style.transform=''; if (dy>70){ closeSlip(false); sfx('nav'); } };
   grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end); }
 // pull down at the top of the page to refresh
 { const ptr=$('#ptr'); let p=null, busy=false;
