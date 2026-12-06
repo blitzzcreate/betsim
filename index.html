@@ -1212,7 +1212,7 @@ function gCloseTrend(){ // 3A: share of the last 10 tracked bets that beat the c
   const roll = []; for (let j=4;j<rows.length;j++){ const w = rows.slice(Math.max(0, j-9), j+1); roll.push(w.filter(q=>q.c.r>0).length/w.length*100); }
   const beat = rows.filter(q=>q.c.r>0).length, share = Math.round(beat/rows.length*100), W = 340, H = 150, X = j => 8 + j*(W-52)/(roll.length-1), Y = v => 14 + (100-v)/100*(H-28), last = roll[roll.length-1];
   const pts = roll.map((v,j)=>`${X(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), ln = (clip, col) => `<polyline clip-path="url(#${clip})" points="${pts}" fill="none" stroke="var(--${col})" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-  return `<div class="card gcard"><div class="gcap">BEAT THE CLOSE</div><div class="clvbig"><b class="xnum ${share>=50?'pos':'neg'}">${share}%</b><small>${beat} of ${rows.length} tracked bets got a better price than the final line</small></div>
+  return `<div class="card gcard"><div class="gcap">BEAT THE CLOSE</div><div class="clvbig"><b class="xnum pos">${share}%</b><small>${beat} of ${rows.length} tracked bets got a better price than the final line</small></div>
     <div class="lmh" style="margin:10px 0 0"><span style="font-size:13px">Last 10 bets, rolling</span><span class="muted small">higher is better</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%" role="img" aria-label="Share of your last 10 tracked bets that beat the closing line, over time. Now ${Math.round(last)} percent.">
       <defs><clipPath id="cvUp"><rect x="0" y="0" width="${W}" height="${Y(50)}"/></clipPath><clipPath id="cvDn"><rect x="0" y="${Y(50)}" width="${W}" height="${H}"/></clipPath></defs>
