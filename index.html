@@ -540,6 +540,7 @@
   .plchips,.plladder{display:flex;gap:6px;overflow-x:auto;margin:0 -18px 10px;padding:0 18px;scrollbar-width:none}.plchips::-webkit-scrollbar,.plladder::-webkit-scrollbar{display:none}
   .plchips button,.plladder button{flex:none;border:0;border-radius:999px;padding:0 12px;min-height:36px;font-weight:600;font-size:12px;white-space:nowrap;background:var(--card2);color:var(--muted)}.plchips button.on{background:var(--text);color:var(--bg)}
   .plladder button{border:1px solid var(--line);border-radius:10px;font-family:var(--num);font-weight:700;font-size:16px;color:var(--text);min-height:40px;min-width:52px}.plladder button.on{border-color:var(--accent-ink);background:var(--t-won)}
+  .stkchips{margin:0 -16px 8px;padding:0 16px}.stkseg{margin:0 0 12px}.stkcard{padding:2px 14px}.stkrow{display:flex;align-items:center;gap:10px;padding:8px 0}.stkrow+.stkrow{border-top:1px solid var(--line)}.stkwho{flex:1;min-width:0}.stkname{font-weight:600}.stkname .plb{min-height:28px}.stkwho small,.stkviz small{display:block;font-size:12px;color:var(--muted)}.stkviz{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.stkviz small{font-weight:700;white-space:nowrap}.stkrow .odd{flex:none;min-width:64px;min-height:44px}
   .plseg{margin:0 0 10px}.plsay{margin:0 0 8px}.plsay b{display:block;font-size:17px}.plsay small{font-size:12px;color:var(--muted)}
   .plbox{background:var(--bg);border-radius:14px;padding:12px 10px 10px;margin:0 0 10px}.plchart{display:block;width:100%;height:auto;font-family:inherit}
   .plleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:8px}.plleg span{display:inline-flex;align-items:center;gap:6px}.plleg i{width:10px;height:10px;border-radius:3px}.plleg i.ln{width:18px;height:0;border-radius:0;border-top:2px dashed var(--text)}
@@ -628,7 +629,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true}}, pushSub:false, login:null, code:null };
+  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -708,7 +709,7 @@ function marketTitle(k){
   const name = NAMES[base] || base.replace(/^player_/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
   return (alt ? 'Alt ' : '') + name + (period ? ' · ' + PERIODS[period] : '');
 }
-const CATS = ['Popular','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
+const CATS = ['Popular','Streaks','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
 function category(k){
   const { base, period, alt } = parseKey(k);
   if (base.startsWith('player_')){
@@ -904,7 +905,7 @@ function oddBtn(o, top, disabled, row){
 function renderChips(){
   const el = $('#chips');
   if (S.tab==='games' && S.game){
-    const cats = CATS.filter(c => c==='Popular' || c==='Info' || S.outs.some(o=>category(o.market_key)===c));
+    const cats = CATS.filter(c => c==='Popular' || c==='Info' || (c==='Streaks' ? stkCands().length>0 : S.outs.some(o=>category(o.market_key)===c)));
     el.style.display='flex'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
@@ -1069,6 +1070,7 @@ function renderGame(){
     <article class="game head feature vt-hero">${splitHead(m, true)}
     <div class="gbody"><div class="gmeta" style="margin:0"><span>${esc(m.away)} @ ${esc(m.home)}</span><span>${started(m)?'<span class="live">Betting closed</span>':esc(dayKey(m.commence_time))+' · '+esc(timeStr(m.commence_time))}</span></div></div></article>`;
   if (S.cat==='Info') return head + xGameInfo(m);
+  if (S.cat==='Streaks') return head + xStreaks(m);
   const byMarket = new Map();
   for (const o of S.outs){
     const inCat = S.cat==='Popular' ? POPULAR.includes(o.market_key) : category(o.market_key)===S.cat;
@@ -1697,7 +1699,7 @@ async function initPush(){
   const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
   const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
   S.pushSub = true;
-  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, ...(data.live || {}) } }; }
+  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, inj:true, ...(data.live || {}) } }; }
   if (S.tab==='profile') render();
 }
 async function togglePush(kind){
@@ -1725,6 +1727,7 @@ function pushCard(){
     ${sw('settled','Bet settled','When a bet wins, loses or is refunded')}
     ${sw('lines','Lines are up','When a new batch of games opens')}
     ${sw('social','Friends and duels','Friend requests, duel challenges and duel results')}
+    ${lsw('inj','Injury news on your bets','A player you bet on is ruled out, downgraded or cleared before kickoff')}
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
@@ -2559,12 +2562,14 @@ function plBtn(name, key){
   return `<button class="plb" data-pl="${esc(name)}" data-plk="${esc(key)}" aria-label="${esc(name)}, recent games">${esc(name)}${injTag(name)}${PL_IC}</button>`;
 }
 const gnum = v => parseFloat(String(v).replace(/,/g,'')) || 0;
-async function xLoadLog(aid){
-  X.logs ||= {}; if (X.logs[aid] !== undefined) return; X.logs[aid] = 'loading';
+async function xLoadLog(aid, lite){
+  X.logs ||= {}; const cur = X.logs[aid];
+  if (cur === 'loading' || cur === null || (cur && (cur.busy || !(cur.lite && !lite)))) return;
+  if (cur) cur.busy = true; else X.logs[aid] = 'loading'; // a quick copy stays in use while the full one loads
   try {
     const [gl, el] = await Promise.all([
       fetch(`https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${aid}/gamelog`).then(r=>r.json()),
-      fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${seasonYear()}/athletes/${aid}/eventlog?limit=100`).then(r=>r.json()).catch(()=>null)]);
+      lite ? null : fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${seasonYear()}/athletes/${aid}/eventlog?limit=100`).then(r=>r.json()).catch(()=>null)]);
     const names = gl.names || [], meta = gl.events || {}, games = [];
     for (const st of gl.seasonTypes || []){ if (/pre/i.test(st.displayName)) continue;
       for (const c of st.categories || []) if (c.type==='event') for (const e of c.events || []){ const m = meta[e.eventId]; if (!m) continue;
@@ -2579,9 +2584,9 @@ async function xLoadLog(aid){
       const away = ev.competitions?.[0]?.competitors?.find(c=>c.homeAway==='away')?.id == i.team, [a, h] = String(ev.shortName || '').split(/ @ | vs\.? /i);
       games.push({ id:String(ev.id), date:ev.date, label:(away ? '@'+(h||'') : (a||'')), out:true }); } catch {} }));
     games.sort((a,b)=>new Date(a.date)-new Date(b.date));
-    X.logs[aid] = { games };
-  } catch { X.logs[aid] = null; }
-  plDraw();
+    X.logs[aid] = { games, lite:!!lite };
+  } catch { X.logs[aid] = cur ? { games:cur.games, lite:false } : null; }
+  plDraw(); stkTick();
 }
 // the NFL season a date belongs to (January and February games are part of the season that began the year before)
 const seasonYear = () => { const d = new Date(S.game?.commence_time || Date.now()); return d.getUTCMonth() < 2 ? d.getUTCFullYear()-1 : d.getUTCFullYear(); };
@@ -2640,7 +2645,7 @@ function plDraw(){
   let body;
   const log = who && X.logs?.[who.id];
   if (!who) body = loadingInfo ? wait : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
-  else if (log===undefined || log==='loading'){ xLoadLog(who.id); body = wait; }
+  else if (log===undefined || log==='loading' || log.lite){ xLoadLog(who.id); body = wait; }
   else if (!log) body = '<div class="empty"><b>Couldn’t load recent games</b>ESPN didn’t answer. Close this and try again.</div>';
   else if (P.line==null) body = '<div class="empty"><b>No line right now</b>The books aren’t offering this prop at the moment.</div>';
   else {
@@ -2659,6 +2664,65 @@ function plDraw(){
   }
   box.innerHTML = head + injBox + body + ladder + (btns ? `<div class="plbtns">${btns}</div>` : '')
     + `<p class="disclaimer" style="margin-top:10px">Game results from ESPN, this season. Colors compare each game with the line selected here, not the line offered that week.${td ? ' Counts rushing and receiving touchdowns.' : ''}${injBox ? ' Bets on players who don’t record a stat are refunded.' : ''}</p>`;
+}
+// ----- 15. streaks: props in this game that have gone over (or under) today's line in most of the last 5 games -----
+// Only real lines and prices from the books are shown; the count is a record of past games, never a prediction.
+X.stk = { side:'hot', cat:'All' };
+function stkCands(){
+  const by = new Map();
+  for (const o of S.outs){ if (!o.player || o.active===false || /^no touchdown/i.test(o.player)) continue;
+    const k = parseKey(o.market_key), st = statOf(o.market_key); if (!st || k.alt) continue;
+    const td = k.base==='player_anytime_td'; if (!td && (st==='td' || o.point==null || !['Over','Under'].includes(o.label))) continue;
+    if (td && (o.label==='No' || o.label==='Under')) continue;
+    const id = pnorm(o.player)+'|'+st, c = by.get(id) ?? by.set(id, { name:o.player, stat:st, key:o.market_key, cat:category(o.market_key), lines:new Map() }).get(id);
+    const pt = td ? 0.5 : +o.point, ln = c.lines.get(pt) ?? c.lines.set(pt, {}).get(pt); ln[td ? 'over' : o.label.toLowerCase()] = o;
+  }
+  const out = [];
+  for (const c of by.values()){ // one line per player and stat: the one the books price closest to even
+    const best = [...c.lines].filter(([,l])=>l.over).sort((a,b)=>Math.abs(a[1].over.price-2)-Math.abs(b[1].over.price-2))[0];
+    if (best) out.push({ ...c, line:best[0], over:best[1].over, under:best[1].under });
+  }
+  return out;
+}
+function stkMini(vals, line, lab){
+  const W=60, H=32, n=vals.length, slot=W/n, bw=slot*.62, hi=Math.max(line, ...vals)*1.1 || 1, Y=v=>H-1-(v/hi)*(H-4);
+  return `<svg class="stkmini" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lab)}">`
+    + vals.map((v,i)=>{ const y=Math.min(Y(v), H-3); return `<rect x="${(slot*i+(slot-bw)/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-1-y).toFixed(1)}" rx="2" style="fill:${v>line ? 'var(--good)' : v<line ? 'var(--danger)' : 'var(--muted)'}"/>`; }).join('')
+    + `<line x1="0" x2="${W}" y1="${Y(line).toFixed(1)}" y2="${Y(line).toFixed(1)}" stroke-width="1.2" stroke-dasharray="3 3" style="stroke:var(--text)"/></svg>`;
+}
+let stkT = 0;
+function stkTick(){ if (S.tab==='games' && S.game && S.cat==='Streaks'){ clearTimeout(stkT); stkT = setTimeout(()=>{ if (S.cat==='Streaks' && S.game) render(); }, 150); } }
+function xStreaks(m){
+  const cands = stkCands(), info = infoOf(m), K = X.stk, closed = started(m);
+  const cats = ['All', ...CATS.filter(c=>cands.some(x=>x.cat===c))]; if (!cats.includes(K.cat)) K.cat = 'All';
+  const ctl = `<div class="plchips stkchips">${cats.map(c=>`<button class="${c===K.cat?'on':''}" data-stkcat="${esc(c)}">${esc(c==='TD Scorers' ? 'Touchdowns' : c)}</button>`).join('')}</div>
+    <div class="seg stkseg"><button data-stkside="hot" class="${K.side==='hot'?'on':''}">Hot</button><button data-stkside="cold" class="${K.side==='cold'?'on':''}">Cold</button></div>`;
+  const foot = '<p class="disclaimer">Counts each player’s last 5 games this season against today’s line. Game results from ESPN. A streak is a record of past games, not a prediction, and the books have already moved the line and price for it.</p>';
+  if (!info) return ctl + (X.info[m.id]===null ? '<div class="empty"><b>Streaks aren’t available</b>ESPN has no rosters for this game yet.</div>' : '<div class="loading small">Loading rosters…</div>') + foot;
+  // game logs, six at a time
+  const ids = new Map(); let unknown = 0;
+  for (const c of cands){ const who = plFind(c.name); if (who) ids.set(c, who.id); else unknown++; }
+  const uniq = [...new Set(ids.values())], waiting = uniq.filter(id=>X.logs?.[id]===undefined || X.logs[id]==='loading');
+  let busy = uniq.filter(id=>X.logs?.[id]==='loading').length;
+  for (const id of uniq){ if (busy>=6) break; if (X.logs?.[id]===undefined){ xLoadLog(id, true); busy++; } }
+  const rows = [];
+  for (const [c, id] of ids){ const log = X.logs?.[id]; if (!log || log==='loading') continue;
+    const vals = log.games.filter(g=>!g.out).map(g=>GLSTAT[c.stat](g.g)).filter(v=>v!==undefined).slice(-5); if (vals.length<4) continue;
+    const ov = vals.filter(v=>v>c.line).length, un = vals.filter(v=>v<c.line).length;
+    rows.push({ ...c, vals, n:vals.length, ov, un });
+  }
+  const hot = K.side==='hot', inCat = r => K.cat==='All' || r.cat===K.cat;
+  const list = rows.filter(r=>inCat(r) && (hot ? r.ov : r.un) >= r.n-1).sort((a,b)=>hot ? b.ov/b.n-a.ov/a.n || b.n-a.n : (a.stat==='td')-(b.stat==='td') || b.un/b.n-a.un/a.n || b.n-a.n); // most players rarely score, so cold touchdown rows go last
+  const row = r => { const td = r.stat==='td', hits = hot ? r.ov : r.un, o = !hot && !td && r.under ? r.under : r.over, unit = PSHORT[r.stat].toLowerCase();
+    const what = td ? 'Anytime touchdown' : `${o===r.under ? 'Under' : 'Over'} ${num(r.line)} ${unit}`;
+    const say = td ? (hot ? `Scored in ${r.ov} of ${r.n}` : `No touchdown in ${r.un} of ${r.n}`) : `${hot ? 'Over' : 'Under'} in ${hits} of ${r.n}`;
+    return `<div class="stkrow"><div class="stkwho"><div class="stkname">${plBtn(r.name, r.key)}</div><small>${esc(what)}</small></div>
+      <div class="stkviz">${stkMini(r.vals, r.line, `Last ${r.n} games: ${r.vals.join(', ')}. Line ${td ? 'one touchdown' : num(r.line)}.`)}<small>${esc(say)}</small></div>${oddBtn(o, null, closed)}</div>`; };
+  const scope = K.cat==='All' ? 'prop' : (K.cat==='TD Scorers' ? 'touchdown' : K.cat.toLowerCase()) + ' prop';
+  let body = list.length ? `<div class="card stkcard">${list.map(row).join('')}</div>`
+    : waiting.length ? '' : `<div class="empty"><b>No ${hot ? 'hot' : 'cold'} streaks here</b>No ${scope} in this game has gone ${hot ? 'over' : 'under'} today’s line in at least 4 of the last 5 games.</div>`;
+  if (waiting.length) body += `<div class="loading small">Checking recent games… ${uniq.length-waiting.length} of ${uniq.length} players</div>`;
+  return ctl + body + foot;
 }
 // key players: quarterbacks, and anyone the books offer props on for this game
 function keyPlayers(m){
@@ -3745,6 +3809,8 @@ async function xClick(t){
   if (d.plstat){ X.pl.stat = d.plstat; X.pl.line = null; plDraw(); return true; }
   if (d.pln){ X.pl.n = Number(d.pln); plDraw(); return true; }
   if (d.plline){ X.pl.line = Number(d.plline); plDraw(); return true; }
+  if (d.stkside){ X.stk.side = d.stkside; render(); return true; }
+  if (d.stkcat){ X.stk.cat = d.stkcat; render(); return true; }
   if (d.o && X.pl && t.closest('.plsheet')){ closeDlg(); return false; } // picking a price closes the sheet; the pick goes on as usual
   if (cashClick(t)) return true;
   if (await yClick(t)) return true;

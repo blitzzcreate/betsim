@@ -12,6 +12,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SPORT = "americanfootball_nfl";
 const API = "https://api.the-odds-api.com/v4";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
+// ESPN turns away requests that do not say who they are, so every ESPN request names this app.
+const espn = (url: string) => fetch(url, { headers: { "User-Agent": "BetSim/1.0 (NFL play-money simulator)", Accept: "application/json" } });
 // Up to 10 bookmakers cost the same as one region; the first book in this list that offers a market is used.
 const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers", "hardrockbet", "bovada", "betonlineag"];
 const FEATURED = ["h2h", "spreads", "totals"];
@@ -98,7 +100,7 @@ async function espnEventId(m: any): Promise<string | null> {
   const days = [new Date(t.getTime() - 86400000), t, new Date(t.getTime() + 86400000)]
     .map((d) => d.toISOString().slice(0, 10).replaceAll("-", ""));
   for (const d of [...new Set(days)]) {
-    const r = await fetch(`${ESPN}/scoreboard?dates=${d}`);
+    const r = await espn(`${ESPN}/scoreboard?dates=${d}`);
     if (!r.ok) continue;
     const sb = await r.json();
     for (const e of sb.events ?? []) {
@@ -115,7 +117,7 @@ async function espnEventId(m: any): Promise<string | null> {
 async function espnContext(m: any): Promise<Partial<Ctx>> {
   const id = await espnEventId(m);
   if (!id) return {};
-  const r = await fetch(`${ESPN}/summary?event=${id}`);
+  const r = await espn(`${ESPN}/summary?event=${id}`);
   if (!r.ok) return {};
   const s = await r.json();
   const comp = s.header?.competitions?.[0];

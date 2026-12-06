@@ -2,7 +2,7 @@
 // Scores come from ESPN's free public feeds; nothing here uses odds or the Odds API.
 
 export const pnorm = (s: any): string =>
-  String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
 const pv = (p: any, ...k: string[]) => k.reduce((a, x) => a + (p[x] ?? 0), 0);
 const PSTAT: Record<string, [(p: any) => number, string]> = {
