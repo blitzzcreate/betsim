@@ -14,6 +14,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Betting closes at kickoff; bets settle automatically from official final scores and ESPN box scores
 - Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered
 - American or decimal odds display
+- Interface: one accent color (`--accent` in `index.html`), team badges, collapsing header, icon tab bar with an open-bets badge, tap-to-expand bet cards, settings-style Profile, messages above the tabs with Undo, pull to refresh, and motion for picks, placing a bet, wins and opening a game (all skipped when the phone asks for reduced motion)
 - Odds movement: ▲/▼ on a price that changed in the last 6 hours (green up, red down), a Line moves card on each game (`line_history`, recorded from the day it was added), and a Movers list (`get_movers`)
 - The slip re-checks prices before placing; if a price moved you see old and new odds and must accept or remove the pick
 - Tapping a pick that is related to one already in a parlay asks: swap, keep, or bet both as singles
