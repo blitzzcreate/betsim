@@ -20,6 +20,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - The slip re-checks prices before placing; if a price moved you see old and new odds and must accept or remove the pick
 - Tapping a pick that is related to one already in a parlay asks: swap, keep, or bet both as singles
 - Share any bet as a ticket image (drawn on a canvas in the browser)
+- Futures: Super Bowl winner, real prices from one sportsbook (`sync-futures` edge function, refreshed twice a day, 1 API credit each; settled from ESPN's Super Bowl result). Stored as a `matches` row with `source = 'futures'` so the weekly game sync never touches it
 - My Bets › Insights: profit by bet type, favorites vs underdogs, record by team, and plain-word findings, all from the player's own settled bets
 - Reminders by web push (`sw.js`, `notify` edge function every 5 minutes): game starting, bet settled, new lines. On iPhone the site must be added to the Home Screen first. The push signing key is kept in Supabase Vault, never in this repo (the public key in the code is meant to be public)
 - Sign-in screen on first open: create an account (player name + 4-digit PIN) or sign in; Profile has Sign out

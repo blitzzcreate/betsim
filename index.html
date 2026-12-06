@@ -376,6 +376,9 @@
   ::view-transition-group(hero){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
   @media (prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.01s!important;transition-duration:.01s!important}}
+  .frow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:7px 7px 7px 10px;margin:0 0 6px}
+  .frow>span.cond{flex:1;min-width:0;font-size:20px;font-weight:700;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .frow .odd{flex:none;width:96px;min-height:46px}.frow .bdg{border-radius:50%}
 </style>
 </head>
 <body>
@@ -438,7 +441,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false}, login:null, code:null };
+  gview:'games', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:false,settled:false,lines:false}, login:null, code:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -449,6 +452,8 @@ const num = p => Number(p) % 1 ? Number(p).toFixed(1) : String(Number(p));
 const dayKey = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const timeStr = t => new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 const ago = t => { const m=Math.round((Date.now()-new Date(t))/60000); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'; };
+const isFut = x => x?.market_key==='outrights';
+const vs = x => isFut(x) ? 'NFL futures' : `${nick(x.away)} @ ${nick(x.home)}`;
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
 const nick = t => String(t||'').split(' ').slice(-1)[0];
 const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimore Ravens':'#241773','Buffalo Bills':'#00338D',
@@ -489,7 +494,7 @@ function applyTheme(){
 const PERIOD_RE = /_(q[1-4]|h[12])$/;
 const PERIODS = {q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half'};
 const PORDER = {'':0,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6};
-const NAMES = {
+const NAMES = { outrights:'Super Bowl Winner',
   h2h:'Moneyline', h2h_3_way:'3-Way Moneyline', spreads:'Spread', totals:'Total Points', team_totals:'Team Total Points',
   correct_score:'Correct Score', btts:'Both Teams to Score', odd_even:'Total Points Odd/Even', first_team_to_score:'First Team to Score',
   last_team_to_score:'Last Team to Score', halftime_fulltime:'Halftime / Fulltime', overtime:'Will There Be Overtime?',
@@ -625,6 +630,25 @@ async function loadGames(){
   S.lines = {};
   for (const o of outs) (S.lines[o.match_id] ??= []).push(o);
 }
+// Futures: the Super Bowl winner market (real prices from one sportsbook)
+async function loadFutures(){
+  const [m, s] = await Promise.all([
+    sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(1).maybeSingle(),
+    sb.from('sync_state').select('*').eq('key','americanfootball_nfl_super_bowl_winner').maybeSingle()]);
+  if (m.error || !m.data){ S.fut = null; return; }
+  const { data: outs } = await sb.from('outcomes').select('*').eq('match_id', m.data.id).eq('market_key','outrights').eq('active', true);
+  index(outs || []);
+  S.fut = { m: m.data, sync: s.data, outs: (outs || []).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) };
+}
+function renderFutures(){
+  const F = S.fut;
+  if (!F || !F.outs.length) return '<div class="empty"><b>No futures on the board</b>Sportsbooks aren’t listing a Super Bowl winner right now. Pull down to check again.</div>';
+  const closed = started(F.m), when = new Date(F.m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return `<div class="src">Real odds from ${esc(F.m.bookmaker || 'a US sportsbook')} · updated ${ago(F.m.odds_updated_at)}</div>
+    <div class="slot cond"><span>SUPER BOWL WINNER</span><span>${closed ? 'BETTING CLOSED' : esc(('Game '+when).toUpperCase())}</span></div>`
+    + F.outs.map(o=>`<div class="frow">${badge(o.label)}<span class="cond">${esc(o.label)}</span>${oddBtn(o, null, closed)}</div>`).join('')
+    + '<p class="disclaimer">Futures settle after the Super Bowl: the champion’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
+}
 async function loadBets(){
   const [b, p] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid })]);
   if (b.error) return toast(b.error.message);
@@ -704,8 +728,9 @@ function renderChips(){
   el.classList.remove('cats');
   el.style.display = S.tab==='games' ? 'flex' : 'none';
   const mov = S.gview==='movers';
-  el.innerHTML = (days.length>2 ? days : ['All']).map(d=>`<button class="chip ${!mov && d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('')
-    + `<button class="chip ${mov?'on':''}" data-gview="movers">Movers</button>`;
+  el.innerHTML = (days.length>2 ? days : ['All']).map(d=>`<button class="chip ${S.gview==='games' && d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('')
+    + `<button class="chip ${mov?'on':''}" data-gview="movers">Movers</button>`
+    + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
 
 const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
@@ -889,15 +914,15 @@ function renderBets(){
     if (x.legs){
       const sels = x.legs.map(l=>fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}));
       title = `${x.legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i>`; sub = esc(sels.join(' · '));
-      detail = x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(nick(l.away))} @ ${esc(nick(l.home))}</small></span></div>`).join('')
+      detail = x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small></span></div>`).join('')
         + kv('Stake', money(stake)) + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
-      title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = `${esc(t.market)} · ${esc(nick(x.away))} @ ${esc(nick(x.home))}`;
+      title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = `${esc(t.market)} · ${esc(vs(x))}`;
       const when = x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
                  : x.commence_time ? (new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
-      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? 'Settles automatically after the game.' : '';
-      detail = kv('Game', `${esc(x.away)} @ ${esc(x.home)}`) + (when ? kv(x.result?'Score':'Kickoff', when) : '') + kv('Stake', money(stake))
+      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles after the Super Bowl.' : 'Settles automatically after the game.') : '';
+      detail = (isFut(x) ? kv('Market', 'Super Bowl winner') : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Super Bowl':'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${x.legs?'pcard':''} ${open?'open':''}">
@@ -959,7 +984,7 @@ function renderGraphs(){
     const b = G.pts[j].bet, pl = Number(b.payout)-Number(b.stake);
     const t = b.legs ? { sel: `${b.legs.length}-pick parlay`, market: b.legs.map(l=>l.sel_player||l.sel_label).map(nick).join(', ') } : betTitle(b);
     return `<button class="rrow ${j===S.scrub?'on':''}" data-pt="${j}"><span class="mk ${esc(b.status)}"></span>
-      <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)}${b.legs?'':' · '+esc(nick(b.away))+' @ '+esc(nick(b.home))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
+      <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)}${b.legs?'':' · '+esc(vs(b))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
   return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div></div>
@@ -1029,13 +1054,13 @@ function render(){
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='insights' ? renderInsights() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='movers' ? renderMovers() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='insights' ? renderInsights() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
 // ---------- bet slip (single, parlay or several singles) ----------
 const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
-const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (S.game?.id===o.match_id ? S.game : null);
+const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (S.fut?.m.id===o.match_id ? S.fut.m : null) || (S.game?.id===o.match_id ? S.game : null);
 const parlayPrice = () => S.slip.reduce((a,o)=>a*Number(o.price),1);
 function togglePick(o){
   const i = S.slip.findIndex(x=>x.id===o.id);
@@ -1079,7 +1104,7 @@ function syncSlip(){
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — same game</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${isFut(o)?'':m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'only one team can win':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
@@ -1196,7 +1221,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>These picks are from the same game and depend on each other, so a parlay can only hold one of them.</p>
+    <p>${isFut(o) ? 'Only one team can win the Super Bowl, so a parlay can only hold one of them.' : 'These picks are from the same game and depend on each other, so a parlay can only hold one of them.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -1209,7 +1234,7 @@ function ticketData(x){
   const legs = x.legs ? x.legs.map(l=>[fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}), fmtOdds(l.odds)])
                       : [[betTitle(x).sel, fmtOdds(x.odds)]];
   const head = x.legs ? `${x.legs.length}-PICK PARLAY  ${fmtOdds(x.odds)}` : betTitle(x).market.toUpperCase();
-  const foot = x.legs ? '' : `${nick(x.away)} @ ${nick(x.home)}`.toUpperCase();
+  const foot = x.legs ? '' : vs(x).toUpperCase();
   const stake = Number(x.stake), win = stake*Number(x.odds)-stake;
   const right = x.status==='won' ? `WON +${money(Number(x.payout)-stake)}` : x.status==='lost' ? 'LOST' : x.status==='void' ? 'REFUNDED' : `TO WIN ${money(win)}`;
   return { date, legs, head, foot, left: `STAKE ${money(stake).replace('.00','')}`, right };
@@ -1251,6 +1276,7 @@ function saveBlob(){ const a = document.createElement('a'); a.href = URL.createO
 function betType(x){
   if (x.legs) return 'Parlays';
   const b = parseKey(x.market_key).base;
+  if (b==='outrights') return 'Futures';
   if (b==='spreads') return 'Spread';
   if (b==='totals' || b==='team_totals') return 'Total';
   if (b.startsWith('h2h')) return 'Moneyline';
@@ -1265,7 +1291,7 @@ function insightData(){
       a.n++; x.status==='won' ? a.w++ : a.l++; a.p += Number(x.payout)-Number(x.stake); }
     return [...m.values()]; };
   const types = agg(done, betType).sort((a,b)=>b.p-a.p);
-  const teamOf = x => x.legs ? null : [x.home, x.away].includes(x.sel_label) ? x.sel_label : [x.home, x.away].includes(x.sel_player) ? x.sel_player : null;
+  const teamOf = x => x.legs ? null : isFut(x) ? x.sel_label : [x.home, x.away].includes(x.sel_label) ? x.sel_label : [x.home, x.away].includes(x.sel_player) ? x.sel_player : null;
   const teams = agg(done, teamOf).sort((a,b)=>b.p-a.p);
   const sides = agg(done.filter(x=>!x.legs), x=>Number(x.odds)<2 ? 'fav' : 'dog');
   const singles = agg(done.filter(x=>!x.legs), ()=>'s')[0], parlays = agg(done.filter(x=>x.legs), ()=>'p')[0];
@@ -1444,7 +1470,7 @@ function sfx(kind, n){
 function checkKickoffs(first){
   S.kicked ||= new Set();
   const games = new Map();
-  for (const x of S.bets) if (x.status==='pending') for (const g of (x.legs || [x])) if (g.commence_time) games.set(`${g.away}|${g.home}|${g.commence_time}`, g);
+  for (const x of S.bets) if (x.status==='pending') for (const g of (x.legs || [x])) if (g.commence_time && !isFut(g)) games.set(`${g.away}|${g.home}|${g.commence_time}`, g);
   const now = Date.now(), fresh = [];
   for (const [k, g] of games) if (new Date(g.commence_time) <= now && !S.kicked.has(k)){ S.kicked.add(k); if (now - new Date(g.commence_time) < 120000) fresh.push(g); }
   if (first || !fresh.length) return;
@@ -1478,7 +1504,7 @@ function celebrate(profit, n){
   const b = $('#balance'); b.classList.add('win'); setTimeout(()=>b.classList.remove('win'), 1600);
   navigator.vibrate?.([12, 60, 12]);
 }
-async function refreshAll(){ await Promise.all([loadPlayer(), loadGames(), loadBets(), loadScores()]); if (S.gview==='movers') await loadMovers(); }
+async function refreshAll(){ await Promise.all([loadPlayer(), loadGames(), loadFutures(), loadBets(), loadScores()]); if (S.gview==='movers') await loadMovers(); }
 
 // ---------- routing & events ----------
 async function route(){
@@ -1501,7 +1527,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
-  else if (t.dataset.gview){ S.gview='movers'; render(); await loadMovers(); render(); }
+  else if (t.dataset.gview){ S.gview=t.dataset.gview; render(); if (S.gview==='movers'){ await loadMovers(); render(); } }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
@@ -1666,7 +1692,7 @@ addEventListener('scroll', ()=>{ const h=document.querySelector('header'), y=scr
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>{ if (store.get('betsim_theme')==='auto') applyTheme(); });
 await loadPlayer();
-await Promise.all([loadGames(), loadBets(), loadScores()]);
+await Promise.all([loadGames(), loadFutures(), loadBets(), loadScores()]);
 // keep the loading screen up for at least 1.5s so it reads as intentional
 await new Promise(res=>setTimeout(res, Math.max(0, 1500 - performance.now())));
 S.booted = true;
