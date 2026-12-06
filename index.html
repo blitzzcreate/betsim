@@ -871,7 +871,7 @@ function renderProfile(){
     <div style="font-size:26px;font-weight:800;margin:4px 0 12px">${money(S.player?.balance ?? 0)}</div>
     <button class="btn ghost" id="resetAll">Start over (reset bets &amp; balance)</button>
   </div>
-  <p class="disclaimer">Your bets live on this device unless you save a name and PIN. Player ID: ${pid.slice(0,8)}…</p>${used}`;
+  <p class="disclaimer">Your bets live on this device unless you sign in with an email and PIN. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
 
 function render(){
@@ -1193,17 +1193,18 @@ function accountCards(){
   const code = S.code ? `<div class="codebox" aria-label="Transfer code ${S.code.split('').join(' ')}">${S.code.split('').map(c=>`<span class="cond">${c}</span>`).join('')}</div><p class="muted small">Type this in BetSim on your other phone (Profile → Have a code?). It works once and expires in 10 minutes.</p>`
                       : `<p class="muted small" style="margin:4px 0 10px">Get a one-time code, then type it in BetSim on your other phone. No email or sign-up.</p><button class="btn ghost" id="getCode">Get a code</button>`;
   const login = S.login
-    ? `<div class="muted small">Signed in as</div><div style="font-weight:600;font-size:16px;margin-bottom:10px">${esc(S.login)}</div>
-       <label class="fld">New 4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
-       <button class="btn ghost" id="saveLogin" data-name="${esc(S.login)}">Change PIN</button>
+    ? `${S.login.includes('@') ? '' : '<p class="muted small" style="margin:0 0 10px">Add your email so you can sign in with it.</p>'}
+       <label class="fld">Email<input id="loginName" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" value="${S.login.includes('@') ? esc(S.login) : ''}"></label>
+       <label class="fld">4-digit PIN (new or current)<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+       <button class="btn ghost" id="saveLogin">Save email &amp; PIN</button>
        <button class="btn ghost" id="signOut" style="margin-top:8px;color:var(--danger)">Sign out</button>`
-    : `<label class="fld">Player name<input id="loginName" maxlength="20" autocomplete="username" value="${esc((S.player?.name||'').toLowerCase().replace(/[^a-z0-9_]/g,''))}"></label>
+    : `<label class="fld">Email<input id="loginName" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
        <label class="fld">4-digit PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
-       <button class="btn" id="saveLogin">Save name &amp; PIN</button>
-       <p class="muted small" style="margin:10px 0 0">Sign in on another phone with the same name and PIN. Five wrong PINs lock sign-in for 15 minutes.</p>`;
+       <button class="btn" id="saveLogin">Save email &amp; PIN</button>
+       <p class="muted small" style="margin:10px 0 0">Sign in on another phone with the same email and PIN. Five wrong PINs lock sign-in for 15 minutes.</p>`;
   return `<div class="card" id="acct"><div class="lmh"><span>${S.login ? 'Your sign-in' : 'Make it yours'}</span></div>${login}</div>
-    ${S.login ? '' : `<div class="card"><div class="lmh"><span>Already have a name and PIN?</span></div>
-      <label class="fld">Player name<input id="inName" maxlength="20" autocomplete="username"></label>
+    ${S.login ? '' : `<div class="card"><div class="lmh"><span>Already have an account?</span></div>
+      <label class="fld">Email<input id="inName" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
       <label class="fld">PIN<input id="inPin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
       <button class="btn ghost" id="pinLogin">Sign in on this phone</button></div>`}
     <div class="card"><div class="lmh"><span>Move to another phone</span></div>${code}</div>
@@ -1231,16 +1232,16 @@ function openLogin(mode){
        <p class="lgnote">On your other phone: Profile → Move to another phone → Get a code.</p>
        <button class="linkbtn" data-lmode="signin">‹ Back to sign in</button>`
     : m==='signin'
-    ? `${fld('lgName','Player name','maxlength="20" autocomplete="username" autocapitalize="none"')}
+    ? `${fld('lgName','Email','type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"')}
        ${fld('lgPin','4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}
        <button class="btn" id="lgIn">Sign in</button>
        <button class="linkbtn" data-lmode="code">Have a code from another phone?</button>`
     : `${nb ? `<p class="lgnote hl">This phone has ${nb} bet${nb>1?'s':''}. Create an account to keep ${nb>1?'them':'it'}.</p>` : ''}
-       ${fld('lgName','Pick a player name','maxlength="20" autocomplete="username" autocapitalize="none" placeholder="3–20 letters, numbers or _"')}
+       ${fld('lgName','Email','type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com"')}
        ${fld('lgPin','Pick a 4-digit PIN','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
        ${fld('lgPin2','Type the PIN again','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
        <button class="btn" id="lgNew">Create account</button>
-       <p class="lgnote">No email needed. Your name and PIN are how you get back in on any phone.</p>`;
+       <p class="lgnote">Your email and PIN are how you get back in on any phone. We don’t send you email.</p>`;
   $('#loginBox').innerHTML = `<div class="lgwrap"><h1 class="cond lgbrand">BETSIM</h1><p class="lgtag">Real NFL odds. Play money.</p>
     ${m==='code' ? '' : `<div class="seg"><button data-lmode="create" class="${m==='create'?'on':''}">Create account</button><button data-lmode="signin" class="${m==='signin'?'on':''}">Sign in</button></div>`}
     ${body}</div>`;
@@ -1312,19 +1313,19 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.lmode) openLogin(t.dataset.lmode);
   else if (t.id==='lgNew'){
     const name = $('#lgName').value.trim().toLowerCase(), pin = $('#lgPin').value.trim();
-    if (!/^[a-z0-9_]{3,20}$/.test(name)) return toast('Name: 3–20 letters, numbers or _');
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(name)) return toast('Enter a valid email address');
     if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
     if (pin !== $('#lgPin2').value.trim()) return toast('The two PINs don’t match');
-    t.disabled = true; const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); t.disabled = false;
+    t.disabled = true; const { data, error } = await sb.rpc('set_email_login', { p_player: pid, p_email: name, p_pin: pin }); t.disabled = false;
     if (error) return toast(error.message);
     S.login = data || name; store.set('betsim_saveasked', '1'); closeLogin(); await loadPlayer(); render();
     if (S.player?.onboarded === false) openStart('welcome'); else toast(`Welcome, ${S.login}!`);
   }
   else if (t.id==='lgIn'){
     const name = $('#lgName').value.trim().toLowerCase(), pin = $('#lgPin').value.trim();
-    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your name and 4-digit PIN');
+    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your email and 4-digit PIN');
     t.disabled = true; const { data, error } = await sb.rpc('login_with_pin', { p_name: name, p_pin: pin }); t.disabled = false;
-    if (error || !data) return toast(error?.message || 'Wrong name or PIN');
+    if (error || !data) return toast(error?.message || 'Wrong email or PIN');
     if (data===pid){ S.login = name; closeLogin(); return render(); }
     if (okToLeave()) switchPlayer(data);
   }
@@ -1335,7 +1336,7 @@ document.addEventListener('click', async e=>{
     switchPlayer(data);
   }
   else if (t.id==='signOut'){
-    if (!confirm('Sign out of this phone? You’ll need your name and PIN to get back in.')) return;
+    if (!confirm('Sign out of this phone? You’ll need your email and PIN to get back in.')) return;
     store.set('betsim_pid', crypto.randomUUID()); location.hash=''; location.reload();
   }
   else if (t.id==='dlgClose') closeDlg();
@@ -1361,16 +1362,16 @@ document.addEventListener('click', async e=>{
     switchPlayer(data);
   }
   else if (t.id==='saveLogin'){
-    const name = t.dataset.name || $('#loginName').value.trim().toLowerCase(), pin = $('#pinNew').value.trim();
-    if (!/^[a-z0-9_]{3,20}$/.test(name)) return toast('Name: 3–20 letters, numbers or _');
+    const name = $('#loginName').value.trim().toLowerCase(), pin = $('#pinNew').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(name)) return toast('Enter a valid email address');
     if (!/^\d{4}$/.test(pin)) return toast('PIN must be 4 digits');
-    const { data, error } = await sb.rpc('set_login', { p_player: pid, p_name: name, p_pin: pin }); if (error) return toast(error.message);
-    const first = !S.login; S.login = data || name; store.set('betsim_saveasked', '1'); await loadPlayer(); render(); toast(first ? 'Saved — sign in anywhere with your name and PIN' : 'PIN changed');
+    const { data, error } = await sb.rpc('set_email_login', { p_player: pid, p_email: name, p_pin: pin }); if (error) return toast(error.message);
+    const first = !S.login; S.login = data || name; store.set('betsim_saveasked', '1'); await loadPlayer(); render(); toast(first ? 'Saved — sign in anywhere with your email and PIN' : 'Saved');
   }
   else if (t.id==='pinLogin'){
     const name = $('#inName').value.trim().toLowerCase(), pin = $('#inPin').value.trim();
-    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your name and 4-digit PIN');
-    const { data, error } = await sb.rpc('login_with_pin', { p_name: name, p_pin: pin }); if (error || !data) return toast(error?.message || 'Wrong name or PIN');
+    if (!name || !/^\d{4}$/.test(pin)) return toast('Enter your email and 4-digit PIN');
+    const { data, error } = await sb.rpc('login_with_pin', { p_name: name, p_pin: pin }); if (error || !data) return toast(error?.message || 'Wrong email or PIN');
     if (data===pid) return toast('You’re already signed in as '+name);
     if (okToReplace()) switchPlayer(data);
   }

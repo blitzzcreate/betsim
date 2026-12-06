@@ -1,0 +1,4 @@
+-- Reference copy of the email + PIN sign-in (applied as migration "email_login").
+-- The email is only used as a sign-in name: nothing is sent to it. PINs are stored as bcrypt hashes.
+-- set_email_login(p_player uuid, p_email text, p_pin text) -> text   (validates email, 4-digit PIN, unique email)
+-- login_with_pin(p_name text, p_pin text) -> uuid|null              (also accepts older name logins; 5 wrong tries = 15 min lock)
