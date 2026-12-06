@@ -188,8 +188,8 @@
   .reset{display:block;margin:22px auto 0;background:none;border:1px solid var(--line);color:var(--danger);font-weight:700;border-radius:12px;padding:12px 18px}
   .ghero{padding:6px 4px 0}
   .ghero .v{font-size:48px;line-height:1}
-  .ghero .d{font-size:15px;font-weight:700;color:var(--up);margin-top:4px}
-  .ghero .d.neg{color:var(--down)}
+  .ghero .d{font-size:15px;font-weight:700;color:var(--accent-ink);margin-top:4px}
+  .ghero .d.neg{color:var(--danger)}
   .ghero .d span{color:var(--muted);font-weight:600}
   .chart{margin:6px -14px 4px;touch-action:none;user-select:none;-webkit-user-select:none}
   .chart svg{display:block;width:100%}
@@ -1097,22 +1097,22 @@ function renderGraphs(){
   G.x = j => 14 + j*(PW-28)/(n-1); G.y = v => T + (hi+pad-v)/((hi+pad)-(lo-pad))*(B-T); G.W = W; G.PW = PW;
   const line = G.pts.map((p,j)=>`${G.x(j).toFixed(1)},${G.y(p.v).toFixed(1)}`).join(' ');
   const area = `M${G.x(0)},${B} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${B} Z`;
-  const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.status==='won'?'var(--up)':p.bet.status==='lost'?'var(--down)':'var(--muted)';
-    return p.bet.status==='won' ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4" fill="${c}"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
+  const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.status==='won'?'var(--accent-ink)':p.bet.status==='lost'?'var(--danger)':'var(--muted)';
+    return p.bet.status==='won' ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
   const chart = `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bankroll after each settled bet. Drag to explore.">
     <line x1="0" x2="${W}" y1="${G.y(G.pts[0].v)}" y2="${G.y(G.pts[0].v)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/>
-    <path d="${area}" fill="var(--up)" fill-opacity=".10"/>
-    <polyline points="${line}" fill="none" stroke="var(--up)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <path d="${area}" fill="var(--accent-ink)" fill-opacity=".10"/>
+    <polyline points="${line}" fill="none" stroke="var(--accent-ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     ${dots}${gFan(G, P, W, T, B)}${gMarks(G, PW, B)}
     <line id="scrubLine" x1="${G.x(i)}" x2="${G.x(i)}" y1="${T-12}" y2="${B+6}" stroke="var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="${S.scrub!=null?1:0}"/>
-    <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="var(--up)" stroke="var(--bg)" stroke-width="3"/>
+    <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="var(--accent-ink)" stroke="var(--bg)" stroke-width="3"/>
   </svg></div>`;
   const inRange = G.pts.slice(1).map(p=>p.bet);
   const won = inRange.filter(b=>b.status==='won').length, lost = inRange.filter(b=>b.status==='lost').length;
   const best = Math.max(0, ...inRange.map(b=>Number(b.payout)-Number(b.stake)));
   const tiles = `<div class="tiles"><div class="tile"><b>${won}–${lost}</b><small>Record</small></div>
     <div class="tile"><b>${won+lost?Math.round(won/(won+lost)*100):0}%</b><small>Win rate</small></div>
-    <div class="tile"><b style="color:var(--up)">${best?signedMoney(best):'—'}</b><small>Biggest win</small></div></div>`;
+    <div class="tile"><b style="color:var(--accent-ink)">${best?signedMoney(best):'—'}</b><small>Biggest win</small></div></div>`;
   const rows = G.pts.map((p,j)=>j).slice(1).reverse().map(j=>{
     const b = G.pts[j].bet, pl = Number(b.payout)-Number(b.stake);
     const t = b.legs ? { sel: `${b.legs.length}-pick parlay`, market: b.legs.map(l=>l.sel_player||l.sel_label).map(nick).join(', ') } : betTitle(b);
