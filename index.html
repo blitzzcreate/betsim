@@ -1457,7 +1457,7 @@ function renderInsights(){
 
 // ---------- reminders (web push) ----------
 const VAPID_PUBLIC = 'BPDjuGMd8Fr1-GvDB7nukhLo3Kqpf2YgGqvglUYXFBwdcVLZT24eFGEuml5VzHwcTrD9w0xhcWB7u5lvtOK-TGw';
-const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol==='https:';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
 const b64ToBytes = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0));
 async function initPush(){
   if (!pushOK() || Notification.permission!=='granted') return;
@@ -1472,7 +1472,7 @@ async function togglePush(kind){
   if (kind!=='allow' && !S.pushSub && !(lk ? prefs.live[lk] : prefs[kind])) { S.push = prefs; return render(); } // switching off before notifications are allowed: nothing to ask for
   const any = prefs.kickoff || prefs.settled || prefs.lines || prefs.social || Object.values(prefs.live || {}).some(Boolean);
   if (!pushOK()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Add BetSim to your Home Screen first, then open it from there.' : 'This browser can’t show notifications.');
-  if (any && await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked for this site in your browser settings.');
+  if (any && await Notification.requestPermission() !== 'granted') return toast(kind==='allow' ? 'No notifications for now. You can allow them later in your browser settings.' : 'Notifications are blocked for this site in your browser settings.');
   const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub && any) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
@@ -2194,15 +2194,24 @@ function xGameInfo(m){
 const SLIDES = [['NFL','REAL ODDS.<br>PLAY MONEY.','Every price comes from a real US sportsbook. You bet with a pretend bankroll, so nothing here can cost you anything.'],
   ['+1','BUILD YOUR SLIP.','Tap any odds to pick it. Add more picks to make a parlay, or bet them one by one. Bets settle on their own after the game.'],
   ['VS','PLAY WITH FRIENDS.','Leaderboards, private leagues and head-to-head duels. Set your own limits any time in Profile.']];
+// last intro slide asks for notifications, when this device can show them and hasn't been asked yet
+const NOTIFY_SLIDE = ['🔔','NEVER MISS<br>A SWEAT.','Kickoff reminders, results, lead changes and close calls on the bets you make. Every alert is on to start; switch off any of them in Profile.'];
+const introSlides = () => pushOK() && Notification.permission==='default' ? [...SLIDES, NOTIFY_SLIDE] : SLIDES;
 function xIntro(done){
   if (store.get('betsim_intro')) return done();
   X.introDone = done; let el = $('#xIntro'); if (!el){ el = document.createElement('div'); el.id = 'xIntro'; el.className = 'intro'; document.body.appendChild(el); }
-  const s = SLIDES[X.intro];
+  const all = introSlides(), s = all[X.intro], ask = s===NOTIFY_SLIDE;
   el.innerHTML = `<div class="mid"><div class="tile cond">${s[0]}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p></div>
-    <div class="dots">${SLIDES.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div>
-    <button class="btn" data-intro="next">${X.intro===SLIDES.length-1 ? 'Get started' : 'Next'}</button><button class="linkbtn" data-intro="skip" style="display:block;margin:12px auto 0">Skip</button>`;
+    <div class="dots">${all.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div>
+    ${ask ? `<button class="btn" data-intro="allow">Allow notifications</button><button class="linkbtn" data-intro="skip" style="display:block;margin:12px auto 0">Not now</button>`
+      : `<button class="btn" data-intro="next">${X.intro===all.length-1 ? 'Get started' : 'Next'}</button><button class="linkbtn" data-intro="skip" style="display:block;margin:12px auto 0">Skip</button>`}`;
 }
-function introStep(k){ if (k==='next' && X.intro < SLIDES.length-1){ X.intro++; return xIntro(X.introDone); } store.set('betsim_intro','1'); $('#xIntro')?.remove(); X.introDone?.(); }
+function introStep(k){
+  if (k==='next' && X.intro < introSlides().length-1){ X.intro++; return xIntro(X.introDone); }
+  const all = introSlides(); if (k==='skip' && all.at(-1)===NOTIFY_SLIDE && X.intro < all.length-1){ X.intro = all.length-1; return xIntro(X.introDone); } // skipping the tour still offers notifications
+  if (k==='allow') togglePush('allow').catch(()=>toast('Couldn’t turn on notifications. Try again in Profile → Notifications.')); // asks for permission inside this tap
+  store.set('betsim_intro','1'); $('#xIntro')?.remove(); X.introDone?.();
+}
 const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, touchdown scorers and more.'],
   ['#chips','More to explore','Movers shows prices that changed. Futures is the Super Bowl winner. Leaders ranks every player.'],
   ['nav.tabs [data-tab=bets]','Your bets live here','Open and settled bets, your graph, and Insights on what works for you.'],
@@ -2226,7 +2235,7 @@ function maybeCoach(){
 function xChecklist(){
   if (store.get('betsim_ck')) return '';
   const items = [['Pick your bankroll','', S.player?.onboarded!==false, ''], ['Place your first bet','Tap any odds, enter a stake', S.bets.length>0, ''], ['Build a parlay','Two or more picks on one ticket', S.bets.some(x=>x.legs), ''],
-    ['Turn on reminders','So you never miss a game you bet on', ['kickoff','settled','lines','social'].some(k=>S.push[k]), 'notify'], ['Check your Insights','See what kind of bets work for you', !!store.get('betsim_seen_ins'), 'insights']];
+    ['Turn on reminders','So you never miss a game you bet on', S.pushSub, 'notify'], ['Check your Insights','See what kind of bets work for you', !!store.get('betsim_seen_ins'), 'insights']];
   const n = items.filter(i=>i[2]).length; if (n===items.length){ store.set('betsim_ck','1'); return ''; }
   return `<div class="card ck"><div class="lmh"><span>Getting started</span><span class="muted small">${n} of ${items.length} <button class="ckx" data-ckx="1" aria-label="Hide checklist">✕</button></span></div><div class="ckbar"><i style="width:${n/items.length*100}%"></i></div>
     ${items.map(([t,s,ok,go])=>`<${go&&!ok?`button data-xgo="${go}"`:'div'} class="ckrow ${ok?'done':''}"><i>${ok?'✓':''}</i><span><b>${t}</b>${!ok&&s?`<small>${s}</small>`:''}</span>${go&&!ok?'<em>›</em>':''}</${go&&!ok?'button':'div'}>`).join('')}</div>`;
