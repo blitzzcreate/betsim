@@ -11,7 +11,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - **Live alerts** (on by default like every notification type, switchable per type): lead changes, close calls late, props hit, parlay down to one pick, parlay out. Checked every 5 minutes by the `notify` function; schema in `supabase/sql/live_alerts.sql`.
 - **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 - First visit asks how much play money to start with; "Reset bets & stats" on My Bets clears all bets and restarts with a new amount (`start_over` RPC)
-- My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report
+- My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report. Also: markers for peak, low, best win and losing runs; a likely range for the next 20 bets (an estimate from your own results); a luck meter comparing wins with what the odds implied; a beat-the-close trend; and a small profit graph per bet type
 - Same-game picks that depend on each other (spread + alt spread, moneyline + spread, a player stat + its alt line, TD scorer markets for one player) can't share a parlay — see `supabase/sql/parlay_correlation_rules.sql`
 - Bet slip holds up to 12 picks: place them as one parlay (`place_parlay`, settled by `settle_parlays` after grading) or as separate single bets
 - Game lines refresh every 30 minutes on NFL game days and every 6 hours on days without a kickoff (usually Tue/Wed/Fri/Sat; props every 12h); full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
