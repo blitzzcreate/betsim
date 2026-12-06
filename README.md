@@ -64,7 +64,10 @@ Simulation only — no real money.
 - **sync** (every 30 min via `pg_cron`; every 6h on days without an NFL kickoff; bets are still graded from ESPN on every run): game lines for all games into `matches`/`outcomes`, final scores, then grades
   every pending bet using ESPN box scores and pays out via `apply_outcome_results`.
 - **event** (called by the page when a game is opened): every supported market for that game. Rate-limited per game and
-  capped by a daily API-credit budget (`app_config.props_daily_credit_budget`) with a monthly reserve (`quota_reserve`).
+  capped by a daily API-credit budget that counts only these per-game requests (`app_config.props_gameday_credit_budget`, 2000, on days with a kickoff;
+  `props_daily_credit_budget`, 600, otherwise) with a monthly reserve (`quota_reserve`). Budget days run midnight to midnight US Eastern.
+  Every morning at 14:07 UTC the `sync-nfl-preload` job (`preload` action) loads props and alt lines for each game kicking off that day,
+  so they are ready before anyone opens a game. Schema and job in `supabase/sql/props_budget.sql`.
 
 The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_bets` and the player functions.
 

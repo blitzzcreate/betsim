@@ -3,6 +3,7 @@
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
 //    that game (alt lines, team totals, quarters/halves, all player props), rate-limited and budgeted.
+//  - action "preload" (cron, every morning): loads props and alt lines for each game kicking off today, before anyone opens it.
 //  - action "quote" (called when a player taps Cash out): makes sure the picks in that bet have a current price,
 //    fetching only the markets that need one, at most once a minute per market and within a daily credit budget.
 // The Odds API key is read from the Supabase secret ODDS_API_KEY — it is never stored in the repo.
@@ -27,13 +28,16 @@ const json = (body: unknown, status = 200) =>
 const scrub = (e: unknown) => String(e instanceof Error ? e.message : e).replaceAll(apiKey, "***");
 
 // ---------- Odds API helpers ----------
-async function oddsGet(path: string, params: Record<string, string>, cash = false) {
+// kind says which daily budget a request counts against besides the overall total: "props" (per-game markets) or "cash" (cash out).
+// Budget days run midnight to midnight US Eastern.
+async function oddsGet(path: string, params: Record<string, string>, kind: "props" | "cash" | null = null) {
   const qs = new URLSearchParams({ apiKey, ...params });
   const res = await fetch(`${API}${path}?${qs}`);
   const cost = Number(res.headers.get("x-requests-last") ?? 0);
   const remaining = res.headers.get("x-requests-remaining");
   if (cost) await db.rpc("add_api_usage", { p_credits: cost });
-  if (cost && cash) await db.rpc("add_cashout_usage", { p_credits: cost });
+  if (cost && kind === "cash") await db.rpc("add_cashout_usage", { p_credits: cost });
+  if (cost && kind === "props") await db.rpc("add_props_usage", { p_credits: cost });
   if (remaining) await db.from("sync_state").upsert({ key: SPORT, requests_remaining: remaining });
   if (!res.ok) throw new Error(`${path} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return { data: await res.json(), cost, remaining: remaining ? Number(remaining) : null };
@@ -469,10 +473,12 @@ async function eventMarkets(matchId: number, force = false) {
   // Budget guard: a daily credit cap for these per-game requests, and a reserve that is never touched
   const { data: cfg } = await db.from("app_config").select("*");
   const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
-  const { data: usage } = await db.from("api_usage").select("credits").eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+  // Only per-game requests count against this cap (not the 30-minute sync or cash out). Days with a kickoff get a bigger cap.
+  const { data: usage } = await db.from("api_usage").select("props").eq("day", etDate(new Date())).maybeSingle();
   const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", SPORT).maybeSingle();
   const estimate = m.props_markets ?? 120;
-  if ((usage?.credits ?? 0) + estimate > (conf.props_daily_credit_budget ?? 600)) return { skipped: "daily budget reached", updated_at: m.props_updated_at };
+  const cap = (await gameDayStatus()).kickoffToday ? (conf.props_gameday_credit_budget ?? 2000) : (conf.props_daily_credit_budget ?? 600);
+  if ((usage?.props ?? 0) + estimate > cap) return { skipped: "daily budget reached", updated_at: m.props_updated_at };
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { skipped: "monthly quota reserve", updated_at: m.props_updated_at };
 
   // Claim the refresh so parallel viewers don't trigger duplicate (paid) requests
@@ -482,13 +488,13 @@ async function eventMarkets(matchId: number, force = false) {
   if (!claimed?.length) return { fresh: true, updated_at: ts };
 
   try {
-    const { data: avail } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/markets`, { bookmakers: BOOKS.join(",") });
+    const { data: avail } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/markets`, { bookmakers: BOOKS.join(",") }, "props");
     const keys = new Set<string>();
     for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key)) keys.add(mk.key);
     if (!keys.size) return { ok: true, markets: 0 };
     const { data: ev, cost } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/odds`, {
       bookmakers: BOOKS.join(","), markets: [...keys].join(","), oddsFormat: "decimal", dateFormat: "iso",
-    });
+    }, "props");
     const rows = outcomeRows(m.id, ev.bookmakers, (k) => !FEATURED.includes(k) && supported(k), ts);
     await upsertRows(rows);
     await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${FEATURED.join(",")})`).lt("updated_at", ts);
@@ -499,6 +505,26 @@ async function eventMarkets(matchId: number, force = false) {
     await db.from("matches").update({ props_updated_at: m.props_updated_at }).eq("id", m.id); // allow retry
     throw e;
   }
+}
+
+// Morning preload: every game that kicks off today (US Eastern) gets its props and alt lines loaded once,
+// earliest kickoff first, so the first person to open a game doesn't wait. Same freshness rules and budget as opening a game.
+async function preload() {
+  const { data } = await db.from("matches").select("id, home, away, commence_time").eq("source", "odds_api").eq("status", "open")
+    .gt("commence_time", new Date().toISOString()).order("commence_time");
+  const today = etDate(new Date());
+  const games = (data ?? []).filter((g: any) => etDate(g.commence_time) === today);
+  const out: any[] = [];
+  // four games at a time keeps a full Sunday slate well inside the function's time limit
+  for (let i = 0; i < games.length; i += 4) {
+    const batch = await Promise.all(games.slice(i, i + 4).map(async (g: any) => {
+      try { return { game: `${g.away} at ${g.home}`, ...(await eventMarkets(g.id)) }; }
+      catch (e) { return { game: `${g.away} at ${g.home}`, error: scrub(e) }; }
+    }));
+    out.push(...batch);
+    if (batch.some((r: any) => r.skipped === "daily budget reached" || r.skipped === "monthly quota reserve")) break;
+  }
+  return { games: games.length, results: out };
 }
 
 // ---------- Cash out prices ----------
@@ -548,7 +574,7 @@ async function cashQuote(player: string, kind: string, id: number) {
   const estimate = featKeys.length + [...byMatch.values()].reduce((a, v) => a + v.keys.size, 0);
   const { data: cfg } = await db.from("app_config").select("*");
   const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
-  const { data: usage } = await db.from("api_usage").select("cashout").eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+  const { data: usage } = await db.from("api_usage").select("cashout").eq("day", etDate(new Date())).maybeSingle();
   const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", SPORT).maybeSingle();
   if ((usage?.cashout ?? 0) + estimate > (conf.cashout_daily_credit_budget ?? 300)) return { ok: false, reason: "budget" };
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { ok: false, reason: "budget" };
@@ -562,7 +588,7 @@ async function cashQuote(player: string, kind: string, id: number) {
   if (mine.length) {
     try {
       // Game lines: one request covers every game, and its cost is the number of markets asked for
-      const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, { bookmakers: BOOKS.join(","), markets: mine.join(","), oddsFormat: "decimal", dateFormat: "iso" }, true);
+      const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, { bookmakers: BOOKS.join(","), markets: mine.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash");
       await storePrices(mine, null, games ?? []);
     } catch (e) { await release(mine.map((k) => `f:${k}`)); throw e; }
   }
@@ -573,7 +599,7 @@ async function cashQuote(player: string, kind: string, id: number) {
     try {
       // Props and other markets: one request per game, only the markets open bets are on
       let ev: any = null;
-      try { ev = (await oddsGet(`/sports/${SPORT}/events/${ext}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, true)).data; }
+      try { ev = (await oddsGet(`/sports/${SPORT}/events/${ext}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash")).data; }
       catch (e) { if (!/ (404|422): /.test(String((e as Error).message))) throw e; } // the game is no longer listed
       await storePrices(got, matchId, ev ? [ev] : []);
     } catch (e) { await release(got.map((k) => `e:${matchId}:${k}`)); throw e; }
@@ -592,6 +618,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) { /* cron sends {} */ }
   try {
     if (body.action === "event") return json(await eventMarkets(Number(body.match_id)));
+    if (body.action === "preload") return json(await preload());
     if (body.action === "quote") {
       if (!/^[0-9a-f-]{36}$/i.test(String(body.player)) || !Number.isFinite(Number(body.id))) return json({ ok: false, reason: "gone" });
       return json(await cashQuote(String(body.player), body.kind === "parlay" ? "parlay" : "single", Number(body.id)));
