@@ -8,6 +8,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
   (also by quarter/half), passing, rushing, receiving, combos, defense and kicking, including alternate milestone ladders
 - First visit asks how much play money to start with; "Reset bets & stats" on My Bets clears all bets and restarts with a new amount (`start_over` RPC)
 - My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report
+- Bet slip holds up to 12 picks: place them as one parlay (`place_parlay`, settled by `settle_parlays` after grading) or as separate single bets
 - Game lines refresh every 30 minutes on NFL game days and every 6 hours on days without a kickoff (usually Tue/Wed/Fri/Sat; props every 12h); full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
 - Betting closes at kickoff; bets settle automatically from official final scores and ESPN box scores
 - Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered

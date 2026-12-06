@@ -320,7 +320,8 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
 
 async function gradeMatch(m: any) {
   const { data: pend } = await db.from("bets").select("outcome_id").eq("match_id", m.id).eq("status", "pending").not("outcome_id", "is", null);
-  const ids = [...new Set((pend ?? []).map((b: any) => b.outcome_id))];
+  const { data: legs } = await db.from("parlay_legs").select("outcome_id").eq("match_id", m.id).eq("status", "pending");
+  const ids = [...new Set([...(pend ?? []), ...(legs ?? [])].map((b: any) => b.outcome_id))];
   if (!ids.length) return 0;
   const outs: any[] = [];
   for (let i = 0; i < ids.length; i += 200) {
@@ -347,8 +348,10 @@ async function gradeMatch(m: any) {
 async function gradePending() {
   const { data: pendingMatches } = await db.from("bets").select("match_id, matches!inner(status, source)")
     .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api");
+  const { data: pendingLegs } = await db.from("parlay_legs").select("match_id, matches!inner(status, source)")
+    .eq("status", "pending").eq("matches.status", "settled").eq("matches.source", "odds_api");
   let graded = 0;
-  for (const mid of [...new Set((pendingMatches ?? []).map((r: any) => r.match_id))]) {
+  for (const mid of [...new Set([...(pendingMatches ?? []), ...(pendingLegs ?? [])].map((r: any) => r.match_id))]) {
     const { data: m } = await db.from("matches").select("*").eq("id", mid).single();
     graded += await gradeMatch(m);
   }

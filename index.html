@@ -116,6 +116,18 @@
   .quick{display:flex;gap:6px;margin-bottom:12px}.quick button{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 0;font-size:13px;font-weight:600}
   .btn{width:100%;background:var(--text);border:0;color:var(--bg);font-weight:700;font-size:16px;border-radius:14px;padding:14px}
   .btn:disabled{opacity:.5}.btn.ghost{background:none;border:1px solid var(--line);color:var(--text);font-weight:600}
+  .slip{max-height:88vh;overflow-y:auto}
+  .leg{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .leg:first-child{border-top:0}
+  .leg .t{flex:1;min-width:0}.leg .t div{font-weight:700;font-size:14px}.leg .t small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .leg .o{font-weight:700;font-variant-numeric:tabular-nums}
+  .leg .rm{background:none;border:0;color:var(--muted);font-size:22px;width:36px;height:36px;flex:none}
+  .slipbar{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:16;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--text);color:var(--bg);border:0;border-radius:16px;padding:13px 16px;font-weight:700;font-size:15px;max-width:696px;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .slipbar.show{display:flex}
+  .slipbar .n{background:var(--bg);color:var(--text);border-radius:999px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;margin-right:8px}
+  .pcard .legs{margin:8px 0;border-left:3px solid var(--line);padding-left:10px}
+  .pcard .pl{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}
+  .pcard .pl small{color:var(--muted)}
   .x{position:absolute;right:12px;top:8px;background:none;border:0;color:var(--muted);font-size:26px}
   .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-160%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:600;z-index:50;transition:transform .25s;width:max-content;max-width:90vw;text-align:center}
   .toast.show{transform:translate(-50%,0)}
@@ -178,14 +190,17 @@
 </nav>
 <main id="view"><div class="loading">Loading NFL odds…</div></main>
 
+<button class="slipbar" id="slipBar" aria-label="Open bet slip"></button>
 <div class="slip" id="slip" role="dialog" aria-label="Bet slip">
-  <button class="x" id="closeSlip" aria-label="Close bet slip">×</button>
-  <h3 id="slipTitle"></h3>
-  <div class="muted small" id="slipSub"></div>
+  <button class="x" id="closeSlip" aria-label="Minimize bet slip">×</button>
+  <h3 class="cond" id="slipTitle"></h3>
+  <div id="slipLegs"></div>
+  <div class="seg" id="slipMode" style="margin:10px 0 0"><button data-mode="parlay">Parlay</button><button data-mode="singles">Singles</button></div>
   <div class="stake"><input id="stake" type="number" inputmode="decimal" min="1" step="1" placeholder="Stake" value="10" aria-label="Stake"></div>
   <div class="quick"><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="50">$50</button><button data-q="100">$100</button><button data-q="max">Max</button></div>
-  <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span>Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
+  <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
   <button class="btn" id="placeBtn">Place bet</button>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="addMore" style="flex:2">+ Add more picks</button><button class="btn ghost" id="clearSlip" style="flex:1">Clear</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <div class="dlg" id="startDlg" role="dialog" aria-modal="true" aria-labelledby="startTitle">
@@ -210,7 +225,7 @@ let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
-  fmt: store.get('betsim_fmt') || 'american', byId:new Map(), bview:'list', range:'all', scrub:null, G:null };
+  fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null };
 const $ = s => document.querySelector(s);
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -359,9 +374,10 @@ async function loadGames(){
   for (const o of outs) (S.lines[o.match_id] ??= []).push(o);
 }
 async function loadBets(){
-  const { data, error } = await sb.rpc('get_my_bets', { p_player: pid });
-  if (error) return toast(error.message);
-  S.bets = data;
+  const [b, p] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid })]);
+  if (b.error) return toast(b.error.message);
+  const parlays = (p.data || []).map(x=>({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
+  S.bets = [...b.data, ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
 }
 async function loadOutcomes(matchId){
   const all = [];
@@ -395,7 +411,7 @@ async function openGame(id){
 // ---------- rendering ----------
 function oddBtn(o, top, disabled, row){
   if (!o) return `<span class="odd na"></span>`;
-  const sel = S.sel && S.sel.o.id===o.id;
+  const sel = S.slip.some(x=>x.id===o.id);
   return `<button class="odd ${row?'row':''} ${sel?'sel':''}" data-o="${o.id}" ${disabled?'disabled':''} aria-label="${esc(fullSel(o))} at ${fmtOdds(o.price)}">${top!=null?`<small>${esc(top)}</small>`:''}<b>${fmtOdds(o.price)}</b></button>`;
 }
 
@@ -548,11 +564,22 @@ function renderBets(){
   const stats = `<div class="stats">
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
     <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
-    <div class="stat"><b style="color:${pl>=0?'var(--accent)':'var(--danger)'}">${money(pl)}</b><small>Settled P/L</small></div></div>`;
+    <div class="stat"><b style="color:${pl>=0?'var(--up)':'var(--down)'}">${money(pl)}</b><small>Settled P/L</small></div></div>`;
   const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 1000)}</div>`;
   const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
   if (!b.length) return stats + startLine + '<div class="empty">No bets yet. Pick a line on the Games tab.</div>' + reset;
   return stats + startLine + b.map(x=>{
+    if (x.legs){
+      const right = x.status==='won'?'Returned '+money(x.payout):x.status==='void'?'Refunded '+money(x.payout):x.status==='pending'?'To return '+money(x.stake*x.odds):'—';
+      const legs = x.legs.map(l=>{ const o={market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point};
+        return `<div class="pl"><span class="mk ${esc(l.status)}" style="width:10px;height:10px;border-radius:50%;flex:none;box-sizing:border-box;${l.status==='pending'?'border:2px solid var(--line)':''}"></span><span><b>${esc(fullSel(o))}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(nick(l.away))} @ ${esc(nick(l.home))}</small></span></div>`; }).join('');
+      return `<div class="card bet pcard">
+        <div class="row"><b>${x.legs.length}-Pick Parlay <span class="muted" style="font-weight:600">${fmtOdds(x.odds)}</span></b><span class="tag ${esc(x.status)}">${esc(x.status)}</span></div>
+        <div class="legs">${legs}</div>
+        <div class="row small"><span>Stake ${money(x.stake)}</span><span>${right}</span></div>
+        ${x.status==='pending'?'<div class="muted small" style="margin-top:6px">Settles when every pick is decided — one miss loses the parlay. Void picks drop out.</div>':''}
+      </div>`;
+    }
     const t = betTitle(x);
     const score = x.result ? `${esc(x.away)} ${x.away_score} @ ${esc(x.home)} ${x.home_score}` : `${esc(x.away)} @ ${esc(x.home)}`;
     const when = x.commence_time && !x.result ? ` · ${new Date(x.commence_time)>new Date()?esc(dayKey(x.commence_time))+' '+timeStr(x.commence_time):'In progress'}` : '';
@@ -616,9 +643,10 @@ function renderGraphs(){
     <div class="tile"><b>${won+lost?Math.round(won/(won+lost)*100):0}%</b><small>Win rate</small></div>
     <div class="tile"><b style="color:var(--up)">${best?signedMoney(best):'—'}</b><small>Biggest win</small></div></div>`;
   const rows = G.pts.map((p,j)=>j).slice(1).reverse().map(j=>{
-    const b = G.pts[j].bet, t = betTitle(b), pl = Number(b.payout)-Number(b.stake);
+    const b = G.pts[j].bet, pl = Number(b.payout)-Number(b.stake);
+    const t = b.legs ? { sel: `${b.legs.length}-pick parlay`, market: b.legs.map(l=>l.sel_player||l.sel_label).map(nick).join(', ') } : betTitle(b);
     return `<button class="rrow ${j===S.scrub?'on':''}" data-pt="${j}"><span class="mk ${esc(b.status)}"></span>
-      <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)} · ${esc(nick(b.away))} @ ${esc(nick(b.home))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
+      <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)}${b.legs?'':' · '+esc(nick(b.away))+' @ '+esc(nick(b.home))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
   return `<div class="ghero"><div class="v cond" id="gv">${h.v}</div><div class="d ${h.neg?'neg':''}" id="gd">${h.d} · <span>drag to explore</span></div></div>
@@ -680,14 +708,47 @@ function render(){
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
-// ---------- bet slip ----------
-function openSlip(o){
-  const m = S.matches.find(x=>x.id===o.match_id) || S.game;
-  S.sel = { o, m };
-  $('#slipTitle').textContent = `${fullSel(o)}  ${fmtOdds(o.price)}`;
-  $('#slipSub').textContent = `${marketTitle(o.market_key)} · ${m.away} @ ${m.home}`;
-  updateRet(); $('#slip').classList.add('open'); render();
+// ---------- bet slip (single, parlay or several singles) ----------
+const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
+const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (S.game?.id===o.match_id ? S.game : null);
+const parlayPrice = () => S.slip.reduce((a,o)=>a*Number(o.price),1);
+function togglePick(o){
+  const i = S.slip.findIndex(x=>x.id===o.id);
+  if (i>=0){ S.slip.splice(i,1); }
+  else {
+    const j = S.slip.findIndex(x=>legKey(x)===legKey(o));
+    if (j>=0){ S.slip[j]=o; toast('Swapped pick in this market'); }
+    else if (S.slip.length>=12) return toast('A parlay can have up to 12 picks');
+    else { S.slip.push(o); if (S.slip.length>1 && !$('#slip').classList.contains('open')) toast(`Added — ${S.slip.length}-pick parlay`); }
+    if (S.slip.length===1) $('#slip').classList.add('open');
+  }
+  if (!S.slip.length) $('#slip').classList.remove('open');
+  syncSlip(); render();
 }
+function syncSlip(){
+  const n = S.slip.length, multi = n>1, parlay = multi && S.slipMode==='parlay';
+  $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
+  $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o);
+    return `<div class="leg"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small></div>
+      <span class="o">${fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
+  $('#slipMode').style.display = multi ? 'flex' : 'none';
+  $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
+  $('#stake').setAttribute('aria-label', multi && !parlay ? 'Stake per bet' : 'Stake');
+  $('#placeBtn').textContent = !multi ? 'Place bet' : parlay ? 'Place parlay' : `Place ${n} bets`;
+  $('#addMore').textContent = multi ? '+ Add more picks' : '+ Add picks for a parlay';
+  const bar = $('#slipBar');
+  bar.classList.toggle('show', n>0 && !$('#slip').classList.contains('open'));
+  bar.innerHTML = !n ? '' : `<span><span class="n">${n}</span>${!multi?esc(fullSel(S.slip[0])):parlay?'Parlay':'Singles'}</span><span>${!multi?fmtOdds(S.slip[0].price):parlay?fmtOdds(parlayPrice()):''} · View slip ›</span>`;
+  updateRet();
+}
+function updateRet(){
+  const v=Number($('#stake').value)||0, n=S.slip.length;
+  if (!n) return $('#ret').textContent='—';
+  const singles = n>1 && S.slipMode==='singles';
+  $('#retLabel').textContent = singles ? `Potential return (${money(v*n)} total stake)` : 'Potential return';
+  $('#ret').textContent = money(singles ? S.slip.reduce((a,o)=>a+v*o.price,0) : v*parlayPrice());
+}
+function closeSlip(clear){ if (clear) S.slip=[]; $('#slip').classList.remove('open'); syncSlip(); render(); }
 function openStart(mode){
   const welcome = mode==='welcome';
   $('#startTitle').textContent = welcome ? 'WELCOME TO BETSIM' : 'START OVER';
@@ -699,8 +760,6 @@ function openStart(mode){
   $('#startAmt').value = Math.round(S.player?.starting_balance ?? 1000);
   $('#startDlg').classList.add('open'); $('#startDlg').dataset.mode = mode;
 }
-function closeSlip(){ S.sel=null; $('#slip').classList.remove('open'); render(); }
-function updateRet(){ const v=Number($('#stake').value)||0; $('#ret').textContent = S.sel? money(v*S.sel.o.price):'—'; }
 
 // ---------- routing & events ----------
 async function route(){
@@ -724,17 +783,35 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
   else if (t.dataset.fmt){ S.fmt=t.dataset.fmt; store.set('betsim_fmt',S.fmt); render(); }
-  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (!o) return; if (S.sel && S.sel.o.id===o.id) closeSlip(); else openSlip(o); }
+  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o) togglePick(o); }
+  else if (t.dataset.rm){ const o=S.slip.find(x=>x.id===Number(t.dataset.rm)); if (o) togglePick(o); }
+  else if (t.dataset.mode){ S.slipMode=t.dataset.mode; syncSlip(); }
+  else if (t.id==='slipBar'){ $('#slip').classList.add('open'); syncSlip(); }
+  else if (t.id==='addMore'){ closeSlip(false); toast('Tap more odds to add them to your parlay'); }
+  else if (t.id==='clearSlip'){ closeSlip(true); }
   else if (t.dataset.q){ $('#stake').value = t.dataset.q==='max' ? Math.floor(S.player.balance) : t.dataset.q; updateRet(); }
-  else if (t.id==='closeSlip') closeSlip();
+  else if (t.id==='closeSlip') closeSlip(false);
   else if (t.id==='placeBtn'){
     const stake = Number($('#stake').value);
     if (!(stake>0)) return toast('Enter a stake');
     t.disabled = true;
-    const { data, error } = await sb.rpc('place_outcome_bet', { p_player: pid, p_outcome: S.sel.o.id, p_stake: stake });
+    const n = S.slip.length, parlay = n>1 && S.slipMode==='parlay';
+    let data, error, placed = 0;
+    if (n===1 || parlay){
+      ({ data, error } = n===1 ? await sb.rpc('place_outcome_bet', { p_player: pid, p_outcome: S.slip[0].id, p_stake: stake })
+                               : await sb.rpc('place_parlay', { p_player: pid, p_outcomes: S.slip.map(o=>o.id), p_stake: stake }));
+      if (!error) placed = n;
+    } else {
+      for (const o of [...S.slip]){
+        const r = await sb.rpc('place_outcome_bet', { p_player: pid, p_outcome: o.id, p_stake: stake });
+        if (r.error){ error = r.error; break; }
+        data = r.data; placed++; S.slip = S.slip.filter(x=>x.id!==o.id);
+      }
+    }
     t.disabled = false;
-    if (error) return toast(error.message);
-    setPlayer(data); loadBets(); toast(`Bet placed: ${money(stake)} ✅`); closeSlip();
+    if (data) setPlayer(data);
+    if (error){ syncSlip(); render(); loadBets(); return toast(placed ? `${placed} placed — ${error.message}` : error.message); }
+    loadBets(); toast(parlay ? `${n}-pick parlay placed: ${money(stake)} ✅` : n>1 ? `${n} bets placed ✅` : `Bet placed: ${money(stake)} ✅`); closeSlip(true);
   }
   else if (t.id==='saveName'){ await loadPlayer($('#nameIn').value); toast('Name saved'); render(); }
   else if (t.id==='resetAll') openStart('reset');
@@ -743,7 +820,7 @@ document.addEventListener('click', async e=>{
   else if (t.id==='startGo'){
     const amt = Number($('#startAmt').value);
     if (!(amt>=1 && amt<=1000000)) return toast('Pick an amount from $1 to $1,000,000');
-    if (S.sel) closeSlip();
+    if (S.slip.length) closeSlip(true);
     t.disabled = true;
     const { data, error } = await sb.rpc('start_over', { p_player: pid, p_amount: amt });
     t.disabled = false;
@@ -760,7 +837,7 @@ document.addEventListener('input', e=>{
 
 // Refresh lines, results and balance every minute while the page is open
 setInterval(async ()=>{
-  if (document.hidden || S.sel || S.dragging) return;
+  if (document.hidden || $('#slip').classList.contains('open') || S.dragging) return;
   await Promise.all([loadPlayer(), loadGames(), loadBets()]);
   if (!S.game && document.activeElement?.id !== 'q') render();
 }, 60000);
