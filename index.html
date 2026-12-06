@@ -534,6 +534,17 @@
   .lmh+.irow .lrow{border-top:0}.inote{margin:-4px 0 8px;font-size:12px;line-height:1.45;color:var(--muted)}.inote.lt{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)}.inote.lt b{color:var(--text);font-weight:600}
   .ikey{font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--warn);border:1px solid currentColor;border-radius:4px;padding:0 4px;vertical-align:2px}
   .itag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.3px;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:2px;background:var(--card2)}.itag.warn{color:var(--warn)}.itag.no{color:var(--danger)}
+  .plb{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left}.plb svg{flex:none;color:var(--muted)}.glabel .plb{min-height:32px}
+  .plhead{display:flex;align-items:center;gap:10px;margin:-6px 0 10px}.plhead>div{flex:1;min-width:0}.plhead h2{font-size:26px;margin:0}.plhead small{font-size:12px;color:var(--muted)}.plhead .x{position:static;min-width:44px;min-height:44px;margin-right:-10px}
+  .plav{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-weight:700;font-size:17px}
+  .plchips,.plladder{display:flex;gap:6px;overflow-x:auto;margin:0 -18px 10px;padding:0 18px;scrollbar-width:none}.plchips::-webkit-scrollbar,.plladder::-webkit-scrollbar{display:none}
+  .plchips button,.plladder button{flex:none;border:0;border-radius:999px;padding:0 12px;min-height:36px;font-weight:600;font-size:12px;white-space:nowrap;background:var(--card2);color:var(--muted)}.plchips button.on{background:var(--text);color:var(--bg)}
+  .plladder button{border:1px solid var(--line);border-radius:10px;font-family:var(--num);font-weight:700;font-size:16px;color:var(--text);min-height:40px;min-width:52px}.plladder button.on{border-color:var(--accent-ink);background:var(--t-won)}
+  .plseg{margin:0 0 10px}.plsay{margin:0 0 8px}.plsay b{display:block;font-size:17px}.plsay small{font-size:12px;color:var(--muted)}
+  .plbox{background:var(--bg);border-radius:14px;padding:12px 10px 10px;margin:0 0 10px}.plchart{display:block;width:100%;height:auto;font-family:inherit}
+  .plleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:8px}.plleg span{display:inline-flex;align-items:center;gap:6px}.plleg i{width:10px;height:10px;border-radius:3px}.plleg i.ln{width:18px;height:0;border-radius:0;border-top:2px dashed var(--text)}
+  .plinj{border:1px solid var(--warn);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.4;margin:0 0 10px}.plinj span{color:var(--muted)}
+  .plbtns{display:flex;gap:8px}.plbtns .odd{flex:1;min-height:52px}
   .istrip{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border:0;border-radius:12px;padding:11px 12px;margin:0 0 8px;font-size:12px;color:var(--text);min-height:44px}.istrip b{font-size:15px}
   .cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:center}.lmh+.cmp{border-top:0}.cmp b:last-child,.cmp span:last-child{text-align:right}.cmp small{color:var(--muted);font-size:12px}
   .cmp.l5 i{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;background:var(--card2);color:var(--muted);margin:0 1px}.cmp.l5 i.w{background:var(--accent);color:var(--onaccent)}
@@ -1014,7 +1025,7 @@ function renderMarket(key, outs, open){
       const pts = [...new Set(os.map(o=>+o.point))].sort((a,b)=>a-b);
       for (const p of pts){
         const ov = os.find(o=>o.label==='Over'&&+o.point===p), un = os.find(o=>o.label==='Under'&&+o.point===p);
-        body += `<div class="prow"><div class="pname">${esc(g || (pts.length>1?'Line '+num(p):'Total'))}${isPlayer ? injTag(g) : ''}${g&&pts.length>1?`<small>${num(p)}</small>`:''}</div>
+        body += `<div class="prow"><div class="pname">${isPlayer && g ? plBtn(g, key) : esc(g || (pts.length>1?'Line '+num(p):'Total'))}${g&&pts.length>1?`<small>${num(p)}</small>`:''}</div>
           <div class="ou">${oddBtn(ov,{n:'Over',v:num(p)})}${oddBtn(un,{n:'Under',v:num(p)})}</div></div>`;
       }
     }
@@ -1022,16 +1033,16 @@ function renderMarket(key, outs, open){
     // alternate milestones: "250+" style ladder per player
     for (const [g, os] of shown){
       os.sort((a,b)=>+a.point-+b.point);
-      body += `${g?`<div class="glabel">${esc(g)}${isPlayer ? injTag(g) : ''}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, +o.point%1 ? {v:Math.ceil(+o.point)+'+'} : {n:'Over',v:num(o.point)})).join('')}</div>`;
+      body += `${g?`<div class="glabel">${isPlayer ? plBtn(g, key) : esc(g)}</div>`:''}<div class="grid">${os.map(o=>oddBtn(o, +o.point%1 ? {v:Math.ceil(+o.point)+'+'} : {n:'Over',v:num(o.point)})).join('')}</div>`;
     }
   } else if (yesNo && isPlayer){
     for (const [g, os] of shown){
       const y = os.find(o=>o.label==='Yes'), n = os.find(o=>o.label==='No');
-      body += `<div class="prow"><div class="pname">${esc(g)}${injTag(g)}</div><div class="ou">${oddBtn(y,'Yes')}${n?oddBtn(n,'No'):'<span></span>'}</div></div>`;
+      body += `<div class="prow"><div class="pname">${plBtn(g, key)}</div><div class="ou">${oddBtn(y,'Yes')}${n?oddBtn(n,'No'):'<span></span>'}</div></div>`;
     }
   } else if (isPlayer){
     for (const [g, os] of shown){
-      body += `<div class="prow"><div class="pname">${esc(g)}${injTag(g)}</div><div class="ou">${os.map(o=>oddBtn(o, selText(o))).join('')}</div></div>`;
+      body += `<div class="prow"><div class="pname">${plBtn(g, key)}</div><div class="ou">${os.map(o=>oddBtn(o, selText(o))).join('')}</div></div>`;
     }
   } else if (base==='spreads' && alt){
     for (const [g, os] of shown){
@@ -2470,8 +2481,9 @@ async function xTeamInjuries(teamId){
     fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/teams/${teamId}/injuries?limit=300`).then(r=>r.json()).catch(()=>({}))]);
   const rec = new Map(); // newest injury record per player
   for (const it of list.items || []){ const x = String(it.$ref).match(/athletes\/(\d+)\/injuries\/(\d+)/); if (x && !(Number(rec.get(x[1])?.n) > Number(x[2]))) rec.set(x[1], { n:x[2], url:it.$ref.replace(/^http:/, 'https:') }); }
-  const out = [];
+  const out = [], roster = [];
   for (const g of ro.athletes || []) for (const a of g.items || []){
+    roster.push({ id:String(a.id), name:a.fullName || a.displayName, pos:a.position?.abbreviation });
     const i = a.injuries?.[0]; if (!i?.status) continue;
     out.push({ name:a.fullName || a.displayName, pos:a.position?.abbreviation, status:i.status, date:i.date, what:null, note:null, back:null, url:rec.get(String(a.id))?.url });
   }
@@ -2480,7 +2492,7 @@ async function xTeamInjuries(teamId){
   await Promise.all(out.filter(p=>p.url && !isLT(p)).map(async p=>{
     try { const d = await (await fetch(p.url)).json(); p.what = d.details?.type || null; p.note = d.shortComment || null; p.back = d.details?.returnDate || null; } catch {}
   }));
-  return out.map(({ url, ...p }) => p);
+  return { inj: out.map(({ url, ...p }) => p), roster };
 }
 async function xLoadInfo(m){
   if (X.info[m.id] !== undefined) return;
@@ -2501,12 +2513,12 @@ async function xLoadInfo(m){
     const d = { away: side(m.away), home: side(m.home) };
     const tid = name => s.header?.competitions?.[0]?.competitors?.find(x=>same(x.team, name))?.team?.id;
     await Promise.all(['away','home'].map(async k => { const id = tid(m[k]); if (!id) return;
-      try { const full = await xTeamInjuries(id), brief = d[k].inj;
+      try { const { inj: full, roster } = await xTeamInjuries(id), brief = d[k].inj; d[k].roster = roster;
         for (const p of full) if (!p.what) p.what = brief.find(b=>pnorm(b.name)===pnorm(p.name))?.what || null;
         d[k].inj = full; } catch { /* keep the summary's short list */ } }));
     X.info[m.id] = d.away.rec || d.home.rec || d.away.inj.length || d.home.inj.length ? d : null;
   } catch { X.info[m.id] = null; }
-  if (S.game?.id === m.id) render();
+  if (S.game?.id === m.id){ render(); plDraw(); }
 }
 const infoOf = m => { const d = X.info[m.id]; if (d === undefined) xLoadInfo(m); return d && d !== 'loading' ? d : null; };
 function matchupCard(m, d){
@@ -2515,6 +2527,138 @@ function matchupCard(m, d){
   return `<div class="card"><div class="lmh"><span>${esc(nick(m.away))} vs ${esc(nick(m.home))}</span><span class="muted small">from ESPN</span></div>
     ${row(d.away.rec, 'Record', d.home.rec)}${row(d.away.split, 'Away / Home', d.home.split)}${row(d.away.ppg, 'Points per game', d.home.ppg)}${row(d.away.papg, 'Points allowed', d.home.papg)}
     ${d.away.l5.length || d.home.l5.length ? `<div class="cmp l5"><span>${dots(d.away.l5)}</span><small>Last ${Math.max(d.away.l5.length, d.home.l5.length)}</small><span>${dots(d.home.l5)}</span></div>` : ''}</div>`;
+}
+// ----- 14. a player's recent games against a prop line (ESPN game log, free) -----
+const gsum = (g, ...ks) => ks.some(k=>g[k]!=null) ? ks.reduce((a,k)=>a+(g[k]||0), 0) : undefined;
+const GLSTAT = {
+  pass_yds:g=>g.passingYards, pass_tds:g=>g.passingTouchdowns, pass_completions:g=>g.completions, pass_attempts:g=>g.passingAttempts,
+  pass_interceptions:g=>g.passingYards!=null ? g.interceptions : undefined, pass_longest_completion:g=>g.longPassing,
+  rush_yds:g=>g.rushingYards, rush_attempts:g=>g.rushingAttempts, rush_tds:g=>g.rushingTouchdowns, rush_longest:g=>g.longRushing,
+  receptions:g=>g.receptions, reception_yds:g=>g.receivingYards, reception_tds:g=>g.receivingTouchdowns, reception_longest:g=>g.longReception,
+  rush_reception_yds:g=>gsum(g,'rushingYards','receivingYards'), rush_reception_tds:g=>gsum(g,'rushingTouchdowns','receivingTouchdowns'),
+  pass_rush_yds:g=>gsum(g,'passingYards','rushingYards'), pass_rush_reception_yds:g=>gsum(g,'passingYards','rushingYards','receivingYards'),
+  pass_rush_reception_tds:g=>gsum(g,'passingTouchdowns','rushingTouchdowns','receivingTouchdowns'),
+  sacks:g=>g.totalTackles!=null ? g.sacks : undefined, solo_tackles:g=>g.soloTackles, tackles_assists:g=>g.totalTackles, assists:g=>g.assistTackles,
+  defensive_interceptions:g=>g.totalTackles!=null ? g.interceptions : undefined,
+  field_goals:g=>g['fieldGoalsMade-fieldGoalAttempts'], pats:g=>g['extraPointsMade-extraPointAttempts'], kicking_points:g=>g.totalKickingPoints,
+  td:g=>gsum(g,'rushingTouchdowns','receivingTouchdowns'),
+};
+const PSHORT = { pass_yds:'Pass yds', pass_tds:'Pass TDs', pass_completions:'Completions', pass_attempts:'Pass att', pass_interceptions:'INTs thrown', pass_longest_completion:'Long pass',
+  rush_yds:'Rush yds', rush_attempts:'Carries', rush_tds:'Rush TDs', rush_longest:'Long rush', receptions:'Receptions', reception_yds:'Rec yds', reception_tds:'Rec TDs', reception_longest:'Long rec',
+  rush_reception_yds:'Rush + rec yds', rush_reception_tds:'Rush + rec TDs', pass_rush_yds:'Pass + rush yds', pass_rush_reception_yds:'Pass + rush + rec', pass_rush_reception_tds:'All TDs',
+  sacks:'Sacks', solo_tackles:'Solo tackles', tackles_assists:'Tackles', assists:'Assists', defensive_interceptions:'INTs', field_goals:'Field goals', pats:'Extra points', kicking_points:'Kicking pts', td:'Touchdowns' };
+const PLONG = { td:'touchdowns', pass_yds:'passing yards', rush_yds:'rushing yards', reception_yds:'receiving yards', receptions:'receptions', pass_tds:'passing touchdowns', pass_completions:'completions', pass_attempts:'pass attempts', rush_attempts:'carries' };
+// which game-log stat a market is about; nothing for quarter and half markets (the log is whole games)
+function statOf(key){
+  const { base, period } = parseKey(key); if (period || !base.startsWith('player_')) return null;
+  const st = base.slice(7); return ['anytime_td','1st_td','last_td','tds_over'].includes(st) ? 'td' : st in GLSTAT ? st : null;
+}
+const PL_IC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
+function plBtn(name, key){
+  if (!statOf(key) || /^no touchdown/i.test(name)) return esc(name) + injTag(name);
+  return `<button class="plb" data-pl="${esc(name)}" data-plk="${esc(key)}" aria-label="${esc(name)}, recent games">${esc(name)}${injTag(name)}${PL_IC}</button>`;
+}
+const gnum = v => parseFloat(String(v).replace(/,/g,'')) || 0;
+async function xLoadLog(aid){
+  X.logs ||= {}; if (X.logs[aid] !== undefined) return; X.logs[aid] = 'loading';
+  try {
+    const [gl, el] = await Promise.all([
+      fetch(`https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${aid}/gamelog`).then(r=>r.json()),
+      fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${seasonYear()}/athletes/${aid}/eventlog?limit=100`).then(r=>r.json()).catch(()=>null)]);
+    const names = gl.names || [], meta = gl.events || {}, games = [];
+    for (const st of gl.seasonTypes || []){ if (/pre/i.test(st.displayName)) continue;
+      for (const c of st.categories || []) if (c.type==='event') for (const e of c.events || []){ const m = meta[e.eventId]; if (!m) continue;
+        games.push({ id:String(e.eventId), date:m.gameDate, label:(m.atVs==='@' ? '@' : '') + (m.opponent?.abbreviation || ''), g:Object.fromEntries(names.map((n,i)=>[n, gnum(e.stats?.[i])])) }); } }
+    // games the team played without this player (shown as a gap, never as a zero)
+    const have = new Set(games.map(x=>x.id));
+    const missed = (el?.events?.items || []).filter(i=>i.played===false).map(i=>({ ref:String(i.event?.$ref || ''), team:String(i.teamId) }))
+      .filter(i=>{ const id = i.ref.match(/events\/(\d+)/)?.[1]; return id && !have.has(id); }).slice(-8);
+    await Promise.all(missed.map(async i => { try {
+      const ev = await (await fetch(i.ref.replace(/^http:/, 'https:'))).json();
+      if (!ev.date || new Date(ev.date).getTime() > Date.now() - 5*3600e3) return; // not played yet
+      const away = ev.competitions?.[0]?.competitors?.find(c=>c.homeAway==='away')?.id == i.team, [a, h] = String(ev.shortName || '').split(/ @ | vs\.? /i);
+      games.push({ id:String(ev.id), date:ev.date, label:(away ? '@'+(h||'') : (a||'')), out:true }); } catch {} }));
+    games.sort((a,b)=>new Date(a.date)-new Date(b.date));
+    X.logs[aid] = { games };
+  } catch { X.logs[aid] = null; }
+  plDraw();
+}
+// the NFL season a date belongs to (January and February games are part of the season that began the year before)
+const seasonYear = () => { const d = new Date(S.game?.commence_time || Date.now()); return d.getUTCMonth() < 2 ? d.getUTCFullYear()-1 : d.getUTCFullYear(); };
+function plFind(name){
+  const d = S.game && infoOf(S.game); if (!d) return null;
+  for (const k of ['away','home']){ const r = (d[k].roster || []).find(x=>pnorm(x.name)===pnorm(name)); if (r) return { ...r, team:S.game[k] }; }
+  return null;
+}
+const plOuts = (name, stat) => S.outs.filter(o=>o.player && o.active!==false && pnorm(o.player)===pnorm(name) && statOf(o.market_key)===stat);
+function plOpen(name, key){
+  X.pl = { name, stat:statOf(key), line:null, n:5 };
+  openDlg('<div class="plsheet"></div>'); plDraw();
+}
+function plChart(rows, line, lineLab){
+  const W=334, H=150, top=20, bot=22, right=42, pw=W-right, n=rows.length, slot=pw/n, bw=Math.min(36, slot*.64), base=H-bot;
+  const hi = Math.max(line, ...rows.filter(r=>!r.out).map(r=>r.v))*1.12 || 1, Y = v => base-(v/hi)*(base-top), fs = n<=6 ? 11 : n<=10 ? 10 : 8;
+  let bars = '', labs = '';
+  rows.forEach((r,i)=>{ const cx=slot*i+slot/2, x=cx-bw/2;
+    labs += `<text x="${cx.toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="${fs}" font-weight="600" style="fill:var(--muted)">${esc(r.label)}</text>`;
+    if (r.out){ labs += `<text x="${cx.toFixed(1)}" y="${base-8}" text-anchor="middle" font-size="${Math.min(fs,10)}" font-weight="700" style="fill:var(--muted)">DNP</text>`; return; }
+    const y = Math.min(Y(r.v), base-3), q = Math.min(4, bw/2), c = r.v>line ? 'var(--good)' : r.v<line ? 'var(--danger)' : 'var(--muted)';
+    bars += `<path d="M${x.toFixed(1)},${base} V${(y+q).toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${(x+q).toFixed(1)},${y.toFixed(1)} H${(x+bw-q).toFixed(1)} Q${(x+bw).toFixed(1)},${y.toFixed(1)} ${(x+bw).toFixed(1)},${(y+q).toFixed(1)} V${base} Z" style="fill:${c}"/>`;
+    labs += `<text x="${cx.toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="${fs+1}" font-weight="700" style="fill:var(--text);stroke:var(--bg);stroke-width:4px;paint-order:stroke">${r.v}</text>`; });
+  const ly = Y(line);
+  return `<svg class="plchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rows.map(r=>r.label+' '+(r.out ? 'did not play' : r.v)).join(', '))}. Line ${esc(lineLab)}.">
+    <line x1="0" x2="${pw}" y1="${base}" y2="${base}" style="stroke:var(--line)"/>${bars}
+    <line x1="0" x2="${pw}" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}" stroke-width="1.5" stroke-dasharray="5 4" style="stroke:var(--text)"/>${labs}
+    <rect x="${pw+4}" y="${(ly-10).toFixed(1)}" width="${right-4}" height="20" rx="10" style="fill:var(--text)"/><text x="${pw+4+(right-4)/2}" y="${(ly+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" style="fill:var(--bg)">${esc(lineLab)}</text></svg>`;
+}
+function plDraw(){
+  const box = document.querySelector('#dlg2.open .plsheet'), P = X.pl; if (!box || !P) return;
+  const who = plFind(P.name), info = S.game && infoOf(S.game), loadingInfo = S.game && (X.info[S.game.id]===undefined || X.info[S.game.id]==='loading');
+  const stats = [...new Set(S.outs.filter(o=>o.player && pnorm(o.player)===pnorm(P.name)).map(o=>statOf(o.market_key)).filter(Boolean))].sort((a,b)=>Object.keys(PSHORT).indexOf(a)-Object.keys(PSHORT).indexOf(b));
+  if (!stats.includes(P.stat)) P.stat = stats[0] || P.stat;
+  const ini = P.name.split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).map(w=>w[0]).slice(0,2).join('').toUpperCase(), col = TEAM[who?.team] || '#444';
+  const head = `<div class="plhead"><span class="plav" style="background:${col};color:${inkOn(col)}">${esc(ini)}</span><div><h2 class="cond">${esc(P.name.toUpperCase())}${injTag(P.name)}</h2><small>${esc([who?.pos, who && nick(who.team), S.game && nick(S.game.away)+' @ '+nick(S.game.home)].filter(Boolean).join(' · '))}</small></div><button class="x" id="dlg2Close" aria-label="Close">×</button></div>`
+    + (stats.length>1 ? `<div class="plchips">${stats.map(st=>`<button class="${st===P.stat?'on':''}" data-plstat="${st}">${PSHORT[st]}</button>`).join('')}</div>` : '');
+  const inj = info && [...info.away.inj, ...info.home.inj].find(x=>pnorm(x.name)===pnorm(P.name));
+  const injBox = inj && (injRank(inj.status)<=2 || injRank(inj.status)===4) ? `<div class="plinj"><b>${esc(inj.status)}${inj.what ? ' · '+esc(inj.what) : ''}</b>${inj.note ? ' <span>'+esc(inj.note)+'</span>' : ''}</div>` : '';
+  // lines the books offer on this stat right now
+  const outs = plOuts(P.name, P.stat), td = P.stat==='td';
+  const mainO = outs.filter(o=>!parseKey(o.market_key).alt && (o.label==='Over' || o.label==='Under') && o.point!=null && !td);
+  const altO = outs.filter(o=>parseKey(o.market_key).alt && o.label==='Over' && o.point!=null && !td);
+  const mainPts = [...new Set(mainO.map(o=>+o.point))].sort((a,b)=>a-b), altPts = [...new Set(altO.map(o=>+o.point))].sort((a,b)=>a-b);
+  const pick = pts => pts.slice().sort((a,b)=>{ const pr = p => Math.abs((mainO.find(o=>+o.point===p && o.label==='Over') || altO.find(o=>+o.point===p))?.price - 2 || 9); return pr(a)-pr(b); })[0];
+  if (td) P.line = 0.5; else if (P.line==null || ![...mainPts, ...altPts].includes(P.line)) P.line = mainPts.length ? pick(mainPts) : altPts.length ? pick(altPts) : null;
+  const isMain = mainPts.includes(P.line), plus = p => p%1 ? Math.ceil(p)+'+' : num(p)+'+', lineLab = td ? '1 TD' : isMain ? num(P.line) : plus(P.line);
+  let btns = '';
+  if (td){ const f = k => outs.find(o=>parseKey(o.market_key).base==='player_'+k && o.label!=='No' && o.label!=='Under');
+    btns = [[f('anytime_td'),'Anytime TD'],[f('1st_td'),'First TD'],[f('last_td'),'Last TD']].filter(x=>x[0]).map(([o,l])=>oddBtn(o, l)).join('')
+      + outs.filter(o=>parseKey(o.market_key).base==='player_tds_over' && o.label==='Over' && o.point!=null).slice(0,1).map(o=>oddBtn(o, Math.ceil(+o.point)+'+ TDs')).join(''); }
+  else if (P.line!=null){ const ov = mainO.find(o=>+o.point===P.line && o.label==='Over'), un = mainO.find(o=>+o.point===P.line && o.label==='Under'), al = altO.find(o=>+o.point===P.line);
+    btns = (ov ? oddBtn(ov, {n:'Over', v:num(P.line)}) : '') + (un ? oddBtn(un, {n:'Under', v:num(P.line)}) : '') + (!ov && al ? oddBtn(al, {v:plus(P.line)+' '+PSHORT[P.stat].toLowerCase()}) : ''); }
+  const ladder = !td && altPts.length>1 ? `<div class="plladder" aria-label="Other lines">${[...new Set([...mainPts, ...altPts])].sort((a,b)=>a-b).map(p=>`<button class="${p===P.line?'on':''}" data-plline="${p}">${mainPts.includes(p) ? num(p) : plus(p)}</button>`).join('')}</div>` : '';
+  // the games
+  let body;
+  const log = who && X.logs?.[who.id];
+  if (!who) body = loadingInfo ? wait : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
+  else if (log===undefined || log==='loading'){ xLoadLog(who.id); body = wait; }
+  else if (!log) body = '<div class="empty"><b>Couldn’t load recent games</b>ESPN didn’t answer. Close this and try again.</div>';
+  else if (P.line==null) body = '<div class="empty"><b>No line right now</b>The books aren’t offering this prop at the moment.</div>';
+  else {
+    const all = log.games.map(x=>x.out ? x : { ...x, v:GLSTAT[P.stat](x.g) }), known = all.some(x=>!x.out && x.v!==undefined);
+    const rows = all.filter(x=>x.out || x.v!==undefined).slice(-P.n), played = rows.filter(r=>!r.out), miss = rows.length-played.length;
+    if (!known || !played.length) body = `<div class="empty"><b>No recent games</b>${known ? 'No games played this season yet.' : 'ESPN has no '+esc(PSHORT[P.stat].toLowerCase())+' numbers for this player.'}</div>`;
+    else {
+      const hits = played.filter(r=>r.v>P.line).length, tot = played.reduce((a,r)=>a+r.v, 0), nG = `${played.length===1 ? 'the last game' : 'the last '+played.length}`;
+      const h = td ? `Scored in ${hits} of ${nG}` : isMain ? `Over ${num(P.line)} in ${hits} of ${nG}` : `${plus(P.line).replace('+',' or more')} in ${hits} of ${nG}`;
+      const sub = (td ? `${tot} touchdown${tot===1?'':'s'} in ${played.length===1 ? 'that game' : 'those games'}` : `Averaging ${(tot/played.length).toFixed(1)} ${PLONG[P.stat] || PSHORT[P.stat].toLowerCase()}`) + (miss ? ` · missed ${miss} of the last ${rows.length} games` : '');
+      const total = all.filter(x=>x.out || x.v!==undefined).length;
+      body = (total>5 ? `<div class="seg plseg">${[[5,'Last 5'],[10,'Last 10'],[99,'Season']].filter(([k])=>k===5 || total>5 && k===10 || total>10).map(([k,l])=>`<button data-pln="${k}" class="${P.n===k?'on':''}">${l}</button>`).join('')}</div>` : '')
+        + `<div class="plsay"><b>${h}</b><small>${esc(sub)}</small></div><div class="plbox">${plChart(rows, P.line, lineLab)}
+          <div class="plleg"><span><i style="background:var(--good)"></i>${td ? 'Scored' : isMain ? 'Over' : 'Reached it'}</span><span><i style="background:var(--danger)"></i>${td ? 'Did not score' : isMain ? 'Under' : 'Fell short'}</span><span><i class="ln"></i>${td ? 'One touchdown' : 'Selected line, '+esc(lineLab)}</span></div></div>`;
+    }
+  }
+  box.innerHTML = head + injBox + body + ladder + (btns ? `<div class="plbtns">${btns}</div>` : '')
+    + `<p class="disclaimer" style="margin-top:10px">Game results from ESPN, this season. Colors compare each game with the line selected here, not the line offered that week.${td ? ' Counts rushing and receiving touchdowns.' : ''}${injBox ? ' Bets on players who don’t record a stat are refunded.' : ''}</p>`;
 }
 // key players: quarterbacks, and anyone the books offer props on for this game
 function keyPlayers(m){
@@ -3597,6 +3741,11 @@ async function xGo(k){
 }
 async function xClick(t){
   const d = t.dataset;
+  if (d.pl){ plOpen(d.pl, d.plk); return true; }
+  if (d.plstat){ X.pl.stat = d.plstat; X.pl.line = null; plDraw(); return true; }
+  if (d.pln){ X.pl.n = Number(d.pln); plDraw(); return true; }
+  if (d.plline){ X.pl.line = Number(d.plline); plDraw(); return true; }
+  if (d.o && X.pl && t.closest('.plsheet')){ closeDlg(); return false; } // picking a price closes the sheet; the pick goes on as usual
   if (cashClick(t)) return true;
   if (await yClick(t)) return true;
   if (await xClick2(t)) return true;

@@ -39,6 +39,9 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Most-picked: what all players are betting right now
 - Head-to-head duels against a friend: Sunday ($100 of duel money), full week ($250) or pick'em against the spread. Duel bets use real spread/total/moneyline prices and never touch the bankroll; an opponent's picks stay hidden until kickoff
 - Game info from ESPN (records, points per game, last five, injuries) on each game page
+- Recent games for any player prop: tap a player's name to see a bar chart of the last 5, last 10 or all games this season against the current line
+  (green over, red under, missed games shown as DNP). Alt lines recolor the chart when tapped; touchdown props show touchdowns per game.
+  Game logs come from ESPN's free per-player feed, so this uses no API credits.
 - Full injury report from ESPN for both teams: every player on the team's report (from the roster feed), each with the body part and the latest news note.
   Key players (quarterbacks, and anyone with props in that game) are listed first and called out on the game page strip; injured players are flagged
   (Q / D / OUT / IR) next to their props. Injured reserve and players ruled out for more than three weeks are grouped into one line. Free, no API credits.
