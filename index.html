@@ -283,6 +283,7 @@
   .swbar{display:block;height:6px;border-radius:3px;background:var(--card2);margin-top:8px;overflow:hidden}.swbar i{display:block;height:100%;border-radius:3px;background:currentColor}
   .swleg{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.swleg:first-of-type{margin-top:8px}.swleg .d{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.swleg .t{flex:1}.swleg .t b{font-weight:600}.swleg em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap}
   .clv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 14px 10px 16px}.clv small{color:var(--muted);font-size:12px}.clv small b{color:var(--text)}
+  .clv .lv{font-style:normal;font-weight:700;color:var(--danger)}.pl .lvs{font-weight:700}
   .clvbig{display:flex;align-items:baseline;gap:8px;margin-top:2px}.clvbig b{font-size:36px}.clvbig small{color:var(--muted);font-size:12px}
   .clvrow{padding:8px 0;border-top:1px solid var(--line)}.clvrow div{display:flex;justify-content:space-between;margin-bottom:6px}.clvrow b{font-weight:600}.clvrow small{color:var(--muted);font-size:12px}
   .popbar.amber i{background:var(--warn)}.berow{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px}.berow span{font-weight:600}.berow b{font-size:20px}
@@ -697,6 +698,7 @@ async function loadScores(){
       if (h && a) L[a.team.displayName+'|'+h.team.displayName] = { id:e.id, state:e.status.type.state, detail:e.status.type.shortDetail, as:Number(a.score), hs:Number(h.score) };
     }
     S.live = L;
+    await xLoadBox();
   } catch {}
 }
 function gameState(m){
@@ -982,6 +984,7 @@ function betTitle(x){
   const o = { market_key:x.market_key, label:x.sel_label, player:x.sel_player, point:x.sel_point };
   return { sel: fullSel(o), market: marketTitle(x.market_key) };
 }
+const legNow = (l, x) => { if (x.status!=='pending') return ''; const s = legLive({ ...l, legStatus:l.status }); return s.k==='pre' || ['won','lost','void'].includes(l.status) ? '' : ` <small class="lvs sw-${swCls(s)}">· ${esc(s.text)}</small>`; };
 function renderBets(){
   const b = S.bets;
   const settled = b.filter(x=>x.status==='won'||x.status==='lost'), wins = settled.filter(x=>x.status==='won').length;
@@ -1009,7 +1012,7 @@ function renderBets(){
     if (x.legs){
       const sels = x.legs.map(l=>fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}));
       title = `${x.legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i>`; sub = esc(sels.join(' · '));
-      detail = x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small></span></div>`).join('')
+      detail = x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
         + kv('Stake', money(stake)) + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
@@ -1023,7 +1026,7 @@ function renderBets(){
     return `<div class="bc st-${esc(x.status)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
-        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
+        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${xLiveLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
       <div class="bcd">${detail}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
   }).join('') + reset;
 }
@@ -1804,6 +1807,13 @@ setInterval(async ()=>{
   if (!S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render();
 }, 60000);
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
+// while one of your open bets is in play, refresh the live scores every 30 seconds on My Bets
+setInterval(async ()=>{
+  if (!S.booted || document.hidden || S.tab!=='bets' || !['list','sweat',undefined].includes(S.bview) || $('#slip').classList.contains('open')) return;
+  if (!S.bets.some(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>started(l) && !['won','lost','void'].includes(x.legs ? l.status : '')))) return;
+  await loadScores();
+  if (S.tab==='bets' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !document.querySelector('dialog[open]')) render();
+}, 30000);
 function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); clearTimeout(v._f); v._f=setTimeout(()=>v.classList.remove('fade'), 700); }
 // header shrinks to a slim bar once you scroll
 addEventListener('scroll', ()=>{ const h=document.querySelector('header'), y=scrollY; if (y>56) h.classList.add('slim'); else if (y<6) h.classList.remove('slim'); }, { passive:true });
@@ -2236,6 +2246,7 @@ function legLive(l){
   if (!started(l)) return { k:'pre', text:'Not started', close:99, w:0, score:`${dayKey(l.commence_time)} · ${timeStr(l.commence_time)}` };
   const g = S.live?.[l.away+'|'+l.home], has = g && (g.state==='in' || g.state==='post') && Number.isFinite(g.as) && Number.isFinite(g.hs);
   const score = has ? `${nick(l.away)} ${g.as} – ${nick(l.home)} ${g.hs}` : `${nick(l.away)} @ ${nick(l.home)}`, clock = has ? g.detail : 'Live';
+  if (has){ const pp = propLive(l, score, clock); if (pp) return pp; }
   if (!has || !FULL.has(l.market_key) || l.sel_player) return { k:'unk', text:'In play', close:50, w:50, score, clock };
   const mine = l.sel_label===l.home ? g.hs - g.as : g.as - g.hs, tot = g.hs + g.as, pt = Number(l.sel_point);
   let m, text;
@@ -2246,10 +2257,77 @@ function legLive(l){
   else { m = pt - tot; text = m>0 ? `${ptxt(m)} under the line` : 'Over the line'; if (m<=0) return { k:'lost', good:false, text, close:99, w:100, score, clock }; }
   return { k:'live', good:m>0, text, close:Math.abs(m), w: Math.max(6, Math.min(100, 50 + m*5)), score, clock, tie:m===0 };
 }
+// ----- live player props from ESPN's box score (free, no key; one request per live game you have a prop on) -----
+const pnorm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
+const pv = (p, ...k) => k.reduce((a,x)=>a + (p[x] ?? 0), 0);
+const PSTAT = {
+  pass_yds:[p=>pv(p,'passing.passingYards'),'pass yds'], pass_tds:[p=>pv(p,'passing.passingTouchdowns'),'pass TDs'], pass_completions:[p=>pv(p,'passing.completions'),'completions'],
+  pass_attempts:[p=>pv(p,'passing.passingAttempts'),'pass attempts'], pass_interceptions:[p=>pv(p,'passing.interceptions'),'INTs thrown'],
+  rush_yds:[p=>pv(p,'rushing.rushingYards'),'rush yds'], rush_attempts:[p=>pv(p,'rushing.rushingAttempts'),'carries'], rush_tds:[p=>pv(p,'rushing.rushingTouchdowns'),'rush TDs'], rush_longest:[p=>pv(p,'rushing.longRushing'),'yd long rush'],
+  receptions:[p=>pv(p,'receiving.receptions'),'catches'], reception_yds:[p=>pv(p,'receiving.receivingYards'),'rec yds'], reception_tds:[p=>pv(p,'receiving.receivingTouchdowns'),'rec TDs'], reception_longest:[p=>pv(p,'receiving.longReception'),'yd long catch'],
+  rush_reception_yds:[p=>pv(p,'rushing.rushingYards','receiving.receivingYards'),'rush+rec yds'], rush_reception_tds:[p=>pv(p,'rushing.rushingTouchdowns','receiving.receivingTouchdowns'),'rush+rec TDs'],
+  pass_rush_yds:[p=>pv(p,'passing.passingYards','rushing.rushingYards'),'pass+rush yds'], pass_rush_reception_yds:[p=>pv(p,'passing.passingYards','rushing.rushingYards','receiving.receivingYards'),'total yds'],
+  pass_rush_reception_tds:[p=>pv(p,'passing.passingTouchdowns','rushing.rushingTouchdowns','receiving.receivingTouchdowns'),'total TDs'],
+  sacks:[p=>pv(p,'defensive.sacks'),'sacks'], solo_tackles:[p=>pv(p,'defensive.soloTackles'),'solo tackles'], tackles_assists:[p=>pv(p,'defensive.totalTackles'),'tackles'],
+  assists:[p=>pv(p,'defensive.totalTackles') - pv(p,'defensive.soloTackles'),'assists'], defensive_interceptions:[p=>pv(p,'interceptions.interceptions'),'INTs'],
+  field_goals:[p=>pv(p,'kicking.fieldGoalsMade'),'field goals'], kicking_points:[p=>pv(p,'kicking.totalKickingPoints'),'kicking pts'], pats:[p=>pv(p,'kicking.extraPointsMade'),'extra pts'],
+};
+async function xLoadBox(){
+  const need = new Set();
+  for (const x of S.bets || []) if (x.status==='pending') for (const l of (x.legs || [x]))
+    if (String(l.market_key || '').startsWith('player_') && started(l)){ const g = S.live?.[l.away+'|'+l.home]; if (g && g.state!=='pre' && g.id) need.add(l.away+'|'+l.home); }
+  X.box ??= {};
+  await Promise.all([...need].map(async k=>{
+    const g = S.live[k], c = X.box[k]; if (c && (c.final || Date.now() - c.at < 20000)) return;
+    try {
+      const s = await (await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.id)).json();
+      const stats = {}, num = v => parseFloat(String(v)) || 0;
+      for (const team of s.boxscore?.players || []) for (const grp of team.statistics || []) for (const a of grp.athletes || []){
+        const name = pnorm(a.athlete?.displayName); if (!name) continue;
+        const p = stats[name] ??= {};
+        (grp.keys || []).forEach((key, i)=>{ const raw = a.stats?.[i] ?? '0';
+          if (key.includes('/')){ const [x, y] = String(raw).split('/').map(Number), [kx, ky] = key.split('/'); p[grp.name+'.'+kx] = x || 0; p[grp.name+'.'+ky] = y || 0; }
+          else p[grp.name+'.'+key] = num(raw); });
+      }
+      const scorers = [];
+      for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
+      X.box[k] = { at: Date.now(), final: g.state==='post', stats, scorers };
+    } catch {}
+  }));
+}
+function propLive(l, score, clock){
+  const mk = String(l.market_key || ''); if (!mk.startsWith('player_') || /_(q[1-4]|h[12])$/.test(mk)) return null;
+  const b = X.box?.[l.away+'|'+l.home]; if (!b) return null;
+  const stat = mk.slice(7).replace(/_alternate$/,''), who = pnorm(l.sel_player || l.sel_label);
+  if (stat==='1st_td'){
+    if (!b.scorers.length) return { k:'live', good:false, amber:true, text:'No TD yet', close:1, w:10, score, clock };
+    const hit = b.scorers[0]===who; return { k: hit?'won':'lost', good:hit, text: hit ? 'Scored first' : 'Someone else scored first', close:99, w:100, score, clock };
+  }
+  let v, unit;
+  if (stat==='anytime_td' || stat==='tds_over'){ v = b.scorers.filter(n=>n===who).length; unit = v===1 ? 'TD' : 'TDs'; }
+  else if (PSTAT[stat]){ v = PSTAT[stat][0](b.stats[who] || {}); unit = PSTAT[stat][1]; }
+  else return null;
+  const pt = l.sel_point==null ? null : Number(l.sel_point), target = pt==null ? 1 : Math.floor(pt) + 1, against = /^(under|no)$/i.test(l.sel_label);
+  const prog = pt==null ? (v ? `${v} ${unit}` : `No ${unit.replace(/s$/,'')} yet`) : `${v} / ${pt} ${unit}`;
+  if (v >= target) return against ? { k:'lost', good:false, text:`Over the line · ${v} ${unit}`, close:99, w:100, score, clock } : { k:'won', good:true, text:`Hit · ${v} ${unit}`, close:99, w:100, score, clock };
+  return against ? { k:'live', good:true, text:prog, close:target - v, w:Math.max(6, 100 - v/target*100), score, clock }
+                 : { k:'live', good:false, amber:true, text:prog, close:(target - v)/target*10, w:Math.max(6, v/target*100), score, clock };
+}
+const swCls = s => s.k==='pre' ? 'pre' : s.k==='unk' || s.tie || s.amber ? 'warn' : s.good ? 'ok' : 'no';
+// live line on an open bet card: score + how the pick is doing
+function xLiveLine(x){
+  if (x.status!=='pending' || isFut(x) || !(x.legs ? x.legs.length : x.outcome_id!=null)) return '';
+  const ss = (x.legs || [x]).map(l=>legLive({ ...l, legStatus: x.legs ? l.status : null }));
+  if (!ss.some(s=>s.k!=='pre')) return '';
+  if (!x.legs){ const s = ss[0]; return `<div class="clv livel"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small><span class="xpill sw-${swCls(s)}">${esc(s.text)}</span></div>`; }
+  const dead = ss.some(s=>s.k==='lost'), ok = ss.filter(s=>s.k==='won' || (s.k==='live' && s.good)).length, live = ss.filter(s=>s.k==='live' || s.k==='unk');
+  const risk = live.filter(s=>s.k==='live' && !s.good), pool = risk.length ? risk : live, key = pool.length ? pool.reduce((a,b)=>a.close<=b.close?a:b) : null;
+  return `<div class="clv livel"><small>${dead ? 'A pick has already lost' : `${ok} of ${ss.length} picks on track`}</small>${dead ? '<span class="xpill sw-no">Out</span>' : key ? `<span class="xpill sw-${swCls(key)}">${esc(key.text)}</span>` : ''}</div>`;
+}
 function renderSweat(){
   const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null));
   if (!open.length) return '<div class="empty"><b>Nothing to sweat</b>Your open bets show here with the live score once their games kick off.<br><button class="btn ghost" data-tab="games">Today’s games ›</button></div>';
-  const cls = s => s.k==='pre' ? 'pre' : s.k==='unk' || s.tie || s.amber ? 'warn' : s.good ? 'ok' : 'no';
+  const cls = swCls;
   const rows = open.map(x=>{
     const legs = (x.legs || [x]).map(l=>({ l, s: legLive({ ...l, legStatus: x.legs ? l.status : null }) }));
     const dead = legs.some(q=>q.s.k==='lost'), live = legs.filter(q=>q.s.k==='live' || q.s.k==='unk'), anyStarted = legs.some(q=>q.s.k!=='pre');
@@ -2272,7 +2350,7 @@ function renderSweat(){
       <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
       ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
       ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}</div>`;
-  }).join('') + '<p class="disclaimer">Live scores from ESPN, refreshed every minute. Status is shown for the winner, spread and total; other bets show the score only. Nothing settles until the game is final.</p>';
+  }).join('') + '<p class="disclaimer">Live scores from ESPN, refreshed every minute. Status is shown for the winner, spread, total and most player props; other bets show the score only. Nothing settles until the game is final.</p>';
 }
 
 // ----- 6. closing line -----
@@ -2457,6 +2535,7 @@ S.booted = true;
 dropSplash();
 fadeView();
 await route();
+xLoadBox().then(()=>{ if (S.tab==='bets') render(); });
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
 const lr = await sb.rpc('get_login', { p_player: pid }); S.login = lr.error ? null : lr.data;
 if (!lr.error && !S.login) xIntro(()=>openLogin('create'));
