@@ -152,6 +152,9 @@
   .leg{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
   .leg:first-child{border-top:0}
   .leg .t{flex:1;min-width:0}.leg .t div{font-weight:600;font-size:15px}.leg .t small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .leg.bad{background:var(--t-lost);margin:0 -16px;padding-left:16px;padding-right:16px}
+  .leg .t small.why{color:var(--danger);white-space:normal;font-weight:600}
+  .slipnote{color:var(--danger);font-size:12px;font-weight:600;margin:-4px 0 10px}.slipnote:empty{display:none}
   .leg .o{font-weight:700;font-variant-numeric:tabular-nums}
   .leg .rm{background:none;border:0;color:var(--muted);font-size:22px;width:36px;height:36px;flex:none}
   .slipbar{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:16;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--text);color:var(--bg);border:0;border-radius:16px;padding:13px 16px;font-weight:700;font-size:15px;max-width:696px;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -244,6 +247,7 @@
   <div class="stake"><input id="stake" type="number" inputmode="decimal" min="1" step="1" placeholder="Stake" value="10" aria-label="Stake"></div>
   <div class="quick"><button data-q="10">$10</button><button data-q="25">$25</button><button data-q="50">$50</button><button data-q="100">$100</button><button data-q="max">Max</button></div>
   <div class="muted small" style="display:flex;justify-content:space-between;margin-bottom:12px"><span id="retLabel">Potential return</span><b id="ret" style="color:var(--text)">—</b></div>
+  <div class="slipnote" id="slipNote" role="status"></div>
   <button class="btn" id="placeBtn">Place bet</button>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="addMore" style="flex:2">+ Add more picks</button><button class="btn ghost" id="clearSlip" style="flex:1">Clear</button></div>
 </div>
@@ -831,22 +835,48 @@ function togglePick(o){
     const j = S.slip.findIndex(x=>legKey(x)===legKey(o));
     if (j>=0){ S.slip[j]=o; toast('Swapped pick in this market'); }
     else if (S.slip.length>=12) return toast('A parlay can have up to 12 picks');
-    else { S.slip.push(o); if (S.slip.length>1 && !$('#slip').classList.contains('open')) toast(`Added — ${S.slip.length}-pick parlay`); }
+    else { const c = conflictsOf(o); S.slip.push(o);
+      if (c.length) toast(`Can’t parlay with ${fullSel(c[0])} — same game. Bet as singles or remove one.`);
+      else if (S.slip.length>1 && !$('#slip').classList.contains('open')) toast(`Added — ${S.slip.length}-pick parlay`); }
     if (S.slip.length===1) $('#slip').classList.add('open');
   }
   if (!S.slip.length) $('#slip').classList.remove('open');
   syncSlip(); render();
 }
+// Same-game picks that depend on each other can't share a parlay (mirrors pick_groups() in the database):
+// spread/alt spread/moneyline, total/alt total, a player's stat and its alt line, a player's TD markets...
+function pickGroups(key, player){
+  const m = key.match(/_(q[1-4]|h[12])$/), per = m ? '_'+m[1] : '', pl = player || '';
+  const b = key.replace(/_(q[1-4]|h[12])$/,'').replace(/_alternate$/,'').replace(/^alternate_/,'');
+  const P = s => `p:${pl}:${s}${per}`;
+  if (['h2h','h2h_3_way','spreads'].includes(b)) return ['side'+per];
+  if (b==='totals') return ['total'+per];
+  if (b==='correct_score') return ['side'+per, 'total'+per];
+  if (b==='halftime_fulltime') return ['side','side_h1'];
+  if (b==='team_totals') return [`tt${per}:${pl}`];
+  if (b==='total_tds') return ['tds'+per];
+  if (['player_anytime_td','player_1st_td','player_last_td','player_tds_over'].includes(b)) return [P('td')];
+  if (b==='player_pass_rush_yds') return [P('pass_yds'), P('rush_yds')];
+  if (b==='player_rush_reception_yds') return [P('rush_yds'), P('reception_yds')];
+  if (b==='player_pass_rush_reception_yds') return [P('pass_yds'), P('rush_yds'), P('reception_yds')];
+  if (b.startsWith('player_')) return [P(b.slice(7))];
+  return [`${b}${per}:${pl}`];
+}
+const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && pickGroups(a.market_key,a.player).some(g=>pickGroups(b.market_key,b.player).includes(g));
+const conflictsOf = o => S.slip.filter(x=>related(x,o));
 function syncSlip(){
   const n = S.slip.length, multi = n>1, parlay = multi && S.slipMode==='parlay';
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
-  $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o);
-    return `<div class="leg"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small></div>
+  const clash = multi && S.slip.some(o=>conflictsOf(o).length);
+  $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
+    return `<div class="leg ${bad?'bad':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — same game</small>`:''}</div>
       <span class="o">${fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
   $('#stake').setAttribute('aria-label', multi && !parlay ? 'Stake per bet' : 'Stake');
-  $('#placeBtn').textContent = !multi ? 'Place bet' : parlay ? 'Place parlay' : `Place ${n} bets`;
+  $('#placeBtn').textContent = !multi ? 'Place bet' : parlay ? (clash ? 'Related picks can’t be parlayed' : 'Place parlay') : `Place ${n} bets`;
+  $('#placeBtn').disabled = parlay && clash;
+  $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.' : '';
   $('#addMore').textContent = multi ? '+ Add more picks' : '+ Add picks for a parlay';
   const bar = $('#slipBar');
   bar.classList.toggle('show', n>0 && !$('#slip').classList.contains('open'));
