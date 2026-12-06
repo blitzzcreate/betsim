@@ -1809,10 +1809,22 @@ const VOL = { low:.35, med:.7, high:1 };
 // what plays: 'add' (pick selected; pass the pick's place in the slip so a parlay climbs), 'remove', 'nav' (tabs, slip, pages),
 // 'placed', 'odds' (price moved), 'win', 'loss', 'refund', 'count' (bankroll rolling), 'whistle' (kickoff)
 const CLIMB = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+// iPhones mute web sounds with the ringer switch unless the page says its sounds are media playback.
+// iOS 17+ has navigator.audioSession for that; older iOS switches over once an <audio> element is playing, so a silent one loops while sound is on.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+function playThroughSilent(){
+  if (navigator.audioSession){ try { navigator.audioSession.type = 'playback'; } catch {} return; }
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)) return;
+  if (!SND.tag){ SND.tag = document.createElement('audio'); SND.tag.src = SILENT_WAV; SND.tag.loop = true; SND.tag.setAttribute('playsinline', ''); SND.tag.setAttribute('x-webkit-airplay', 'deny'); }
+  if (SND.tag.paused && !document.hidden) SND.tag.play().catch(()=>{});
+}
+if (navigator.audioSession && SND.on) try { navigator.audioSession.type = 'playback'; } catch {}
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden) SND.tag?.pause(); else if (SND.on && SND.ctx) playThroughSilent(); });
 function sfx(kind, n){
   if (!SND.on) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    playThroughSilent();
     const ac = SND.ctx ??= new AC(); if (ac.state==='suspended') ac.resume();
     if (!SND.out){ SND.out = ac.createGain(); SND.out.connect(ac.destination); }
     SND.out.gain.value = VOL[SND.vol];
@@ -1911,7 +1923,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
   else if (t.dataset.expand){ S.expanded.add(t.dataset.expand); render(); }
-  else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); render(); sfx('add'); }
+  else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); if (!SND.on){ SND.tag?.pause(); if (navigator.audioSession) try { navigator.audioSession.type = 'auto'; } catch {} } render(); sfx('add'); }
   else if (t.dataset.vol){ SND.vol = t.dataset.vol; store.set('betsim_vol', SND.vol); render(); sfx('add'); }
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
