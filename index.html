@@ -1218,10 +1218,10 @@ function gCloseTrend(){ // 3A: share of the last 10 tracked bets that beat the c
       <defs><clipPath id="cvUp"><rect x="0" y="0" width="${W}" height="${Y(50)}"/></clipPath><clipPath id="cvDn"><rect x="0" y="${Y(50)}" width="${W}" height="${H}"/></clipPath></defs>
       <rect x="0" y="${Y(100)}" width="${W-40}" height="${Y(50)-Y(100)}" fill="var(--accent-ink)" fill-opacity=".06"/><rect x="0" y="${Y(50)}" width="${W-40}" height="${Y(0)-Y(50)}" fill="var(--danger)" fill-opacity=".06"/>
       <line x1="0" x2="${W-40}" y1="${Y(50)}" y2="${Y(50)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5"/>${Math.abs(last-50) < 9 ? '' : `<text x="${W-36}" y="${Y(50)+4}" font-size="11" fill="var(--muted)">50%</text>`}
-      ${ln('cvUp','accent-ink')}${ln('cvDn','danger')}<circle cx="${X(roll.length-1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="5" fill="var(--${last>=50?'accent-ink':'danger'})" stroke="var(--card)" stroke-width="2"/>
+      ${ln('cvUp','accent-ink')}${ln('cvDn','accent-ink')}<circle cx="${X(roll.length-1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="5" fill="var(--accent-ink)" stroke="var(--card)" stroke-width="2"/>
       <text x="${(X(roll.length-1)+9).toFixed(1)}" y="${(Y(last)+4).toFixed(1)}" font-size="12" font-weight="700" fill="var(--text)">${Math.round(last)}%</text></svg>
     <div class="lmh" style="margin:2px 0 0"><span class="muted small" style="font-weight:500">Tracked bet 5</span><span class="muted small" style="font-weight:500;margin-right:40px">Bet ${rows.length}</span></div>
-    <p class="muted small" style="margin:8px 0 0">Green means more than half of your recent bets beat the closing line, red means fewer. Counts single bets on the winner, spread or total that have a recorded closing line.</p></div>`;
+    <p class="muted small" style="margin:8px 0 0">Above the dashed 50% line, more than half of your recent bets beat the closing line; below it, fewer. Counts single bets on the winner, spread or total that have a recorded closing line.</p></div>`;
 }
 function gTypes(G){ // 4B: one small graph per bet type, all on the same scale
   const bets = G.pts.slice(1).map(p=>p.bet), M = new Map();
