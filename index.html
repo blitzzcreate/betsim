@@ -435,7 +435,7 @@
   /* bet cards */
   .bc{position:relative;background:var(--card);border-radius:16px;margin:8px 0;overflow:hidden}
   .bc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
-  .bc.st-won::before{background:var(--good)}.bc.st-lost::before{background:var(--danger)}.bc.st-pending::before{background:var(--warn)}
+  .bc.st-won::before{background:var(--good)}.bc.st-lost::before{background:var(--danger)}.bc.st-pending::before{background:var(--warn)}.bc.st-pending.tr-ok::before{background:var(--good)}.bc.st-pending.tr-no::before{background:var(--danger)}
   .bch{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;text-align:left;padding:12px 14px 12px 18px;color:var(--text)}
   .bch .bt{flex:1;min-width:0}.bch .bt b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bch .bt b i{font-style:normal;color:var(--muted);font-weight:600}
@@ -1109,7 +1109,7 @@ function renderBets(){
   const stats = `<div class="stats">
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
     <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
-    <div class="stat"><b style="color:${pl>=0?'var(--up)':'var(--down)'}">${money(pl)}</b><small>Settled P/L</small></div></div>`;
+    <div class="stat"><b class="${pl>0?'pos':pl<0?'neg':''}">${sp(pl)}</b><small>Settled P/L</small></div></div>`;
   const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 100)}</div>`;
   const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
   const games = '<br><button class="btn ghost" data-tab="games">Today’s games ›</button>';
@@ -1140,7 +1140,7 @@ function renderBets(){
       detail = (isFut(x) ? kv('Market', 'Super Bowl winner') : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Super Bowl':'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
-    return `<div class="bc st-${esc(x.status)} ${x.legs?'pcard':''} ${open?'open':''}">
+    return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
         <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
@@ -1200,7 +1200,7 @@ function renderGraphs(){
   const best = Math.max(0, ...inRange.map(b=>Number(b.payout)-Number(b.stake)));
   const tiles = `<div class="tiles"><div class="tile"><b>${won}–${lost}</b><small>Record</small></div>
     <div class="tile"><b>${won+lost?Math.round(won/(won+lost)*100):0}%</b><small>Win rate</small></div>
-    <div class="tile"><b style="color:var(--accent-ink)">${best?signedMoney(best):'—'}</b><small>Biggest win</small></div></div>`;
+    <div class="tile"><b style="color:var(--accent-ink)">${best?sp(best):'—'}</b><small>Biggest win</small></div></div>`;
   const rows = G.pts.map((p,j)=>j).slice(1).reverse().map(j=>{
     const b = G.pts[j].bet, pl = Number(b.payout)-Number(b.stake);
     const t = b.legs ? { sel: `${b.legs.length}-pick parlay`, market: b.legs.map(l=>l.sel_player||l.sel_label).map(nick).join(', ') } : betTitle(b);
@@ -1245,7 +1245,7 @@ function gMarks(G, PW, B){ // 1A: markers on the line
   };
   if (R.ipk > 0) tag(R.ipk, `Peak ${pct1(G.pc(R.peak))}`, 'var(--accent-ink)', 'middle');
   if (R.ilo > 0 && R.ilo !== R.ipk) tag(R.ilo, `Low ${pct1(G.pc(R.low))}`, 'var(--danger)', 'start');
-  if (R.best && R.best !== R.ipk){ const b = G.pts[R.best].bet; tag(R.best, `Best win ${sm(Number(b.payout)-Number(b.stake))}`, 'var(--accent-ink)', 'end'); }
+  if (R.best && R.best !== R.ipk){ const b = G.pts[R.best].bet; tag(R.best, `Best win ${sp(Number(b.payout)-Number(b.stake))}`, 'var(--accent-ink)', 'end'); }
   const L = R.run.l; let streak = '';
   if (L.n >= 3){ const xa = G.x(L.a), xb = G.x(L.b), w = 6.2*`${L.n} losses in a row`.length, cx = Math.max(w/2+2, Math.min(PW-w/2-2, (xa+xb)/2));
     streak = `<rect x="${xa.toFixed(1)}" y="${B+3}" width="${Math.max(6, xb-xa).toFixed(1)}" height="5" rx="2.5" fill="var(--danger)"/><text x="${cx.toFixed(1)}" y="${B+19}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">${L.n} losses in a row</text>`; }
@@ -1253,10 +1253,10 @@ function gMarks(G, PW, B){ // 1A: markers on the line
 }
 function gStreaks(G){
   if (G.pts.length < 7) return '';
-  const R = gRuns(G), row = (k, v, c) => `<div class="pjr"><span>${k}</span><b class="${c ? 'sw-'+c : ''}">${v}</b></div>`, runTxt = r => r.n ? `${r.n} bet${r.n===1?'':'s'} · ${sm(r.p)}` : '—';
+  const R = gRuns(G), row = (k, v, c) => `<div class="pjr"><span>${k}</span><b class="${c ? 'sw-'+c : ''}">${v}</b></div>`, runTxt = r => r.n ? `${r.n} bet${r.n===1?'':'s'} · ${sp(r.p)}` : '—';
   const cur = R.cur ? `${R.cur.n} ${R.cur.k==='w' ? (R.cur.n===1?'win':'wins') : (R.cur.n===1?'loss':'losses')}` : '—';
   return `<div class="card gcard"><div class="gcap">HIGHS, LOWS AND RUNS</div><div style="margin-top:4px">${row('Peak bankroll', gm0(R.peak), 'ok')}${row('Low point', gm0(R.low), R.low < G.pts[0].v ? 'no' : '')}
-    ${row('From peak now', R.end >= R.peak ? 'At your peak' : sm(R.end-R.peak), R.end >= R.peak ? 'ok' : 'no')}${row('Longest winning run', runTxt(R.run.w), R.run.w.n ? 'ok' : '')}${row('Longest losing run', runTxt(R.run.l), R.run.l.n ? 'no' : '')}${row('Current run', cur)}</div></div>`;
+    ${row('From peak now', R.end >= R.peak ? 'At your peak' : sp(R.end-R.peak), R.end >= R.peak ? 'ok' : 'no')}${row('Longest winning run', runTxt(R.run.w), R.run.w.n ? 'ok' : '')}${row('Longest losing run', runTxt(R.run.l), R.run.l.n ? 'no' : '')}${row('Current run', cur)}</div></div>`;
 }
 function gProj(now){ // 9: where the next 20 bets could land, from the player's own last 30 results. An estimate, never a prediction.
   const done = S.bets.filter(x=>x.status==='won' || x.status==='lost').sort((a,b)=>gTime(a)-gTime(b) || a.id-b.id).slice(-30);
@@ -1281,7 +1281,7 @@ function gProjCard(P, now){ // 9B
     <div class="ptiles">${tl('Cold run', lo)}${tl('Typical', mid)}${tl('Hot run', hi)}</div>
     <div class="lmeter" style="height:42px"><div class="trk"></div><div class="fill" style="left:0;right:0;background:var(--muted);opacity:.5"></div><div class="pin" style="left:${at.toFixed(0)}%"></div>
       <small style="left:${Math.max(12, Math.min(88, at)).toFixed(0)}%;transform:translateX(-50%);white-space:nowrap">now ${gm0(now)}</small></div>
-    <div><div class="pjr"><span>Your average per bet</span><b class="${P.mean > 0 ? 'sw-ok' : P.mean < 0 ? 'sw-no' : ''}">${sm(P.mean)}</b></div><div class="pjr"><span>Typical swing per bet</span><b>±${gm0(P.sd)}</b></div></div>
+    <div><div class="pjr"><span>Your average per bet</span><b class="${P.mean > 0 ? 'sw-ok' : P.mean < 0 ? 'sw-no' : ''}">${sp(P.mean)}</b></div><div class="pjr"><span>Typical swing per bet</span><b>±${gm0(P.sd)}</b></div></div>
     <p class="muted small" style="margin:8px 0 0">Built from your last ${P.n} settled bets. You would land inside this range about 8 times in 10 if your results stay the same. A short hot or cold streak skews it. Not a prediction.</p></div>`;
 }
 function gLuck(){ // 2B: wins compared with what the prices you took implied
@@ -1686,11 +1686,11 @@ function renderInsights(){
   const tile = (v, l) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`;
   const bt = D.types[0], wt = D.types.at(-1), bteam = D.teams[0], wteam = D.teams.at(-1);
   const tiles = [D.fav && tile(pct(D.fav), `Favorites · ${rec(D.fav)}`), D.dog && tile(pct(D.dog), `Underdogs · ${rec(D.dog)}`),
-    bt && bt.p>0 && tile(`<span class="sw-ok">${sm(bt.p)}</span>`, `Best: ${esc(bt.k.toLowerCase())}`), wt && wt.p<0 && wt!==bt && tile(`<span class="sw-no">${sm(wt.p)}</span>`, `Worst: ${esc(wt.k.toLowerCase())}`),
+    bt && bt.p>0 && tile(`<span class="sw-ok">${sp(bt.p)}</span>`, `Best: ${esc(bt.k.toLowerCase())}`), wt && wt.p<0 && wt!==bt && tile(`<span class="sw-no">${sp(wt.p)}</span>`, `Worst: ${esc(wt.k.toLowerCase())}`),
     bteam && bteam.p>0 && tile(esc(nick(bteam.k)), `Best team · ${rec(bteam)}`), wteam && wteam.p<0 && wteam!==bteam && tile(esc(nick(wteam.k)), `Worst team · ${rec(wteam)}`),
     tile(money(D.avg).replace('.00',''), 'Average stake'), D.bestOdds && tile(fmtOdds(D.bestOdds), 'Longest odds you won at')].filter(Boolean).join('');
   const teams = D.teams.length ? `<div class="card ins"><div class="lmh"><span>By team you bet on</span><span class="muted small">record · profit</span></div>${D.teams.map(t=>
-    `<div class="trow">${badge(t.k)}<span class="cond">${esc(nick(t.k))}</span><small>${rec(t)}</small><b class="${t.p>0?'sw-ok':t.p<0?'sw-no':''}">${sm(t.p)}</b></div>`).join('')}</div>` : '';
+    `<div class="trow">${badge(t.k)}<span class="cond">${esc(nick(t.k))}</span><small>${rec(t)}</small><b class="${t.p>0?'sw-ok':t.p<0?'sw-no':''}">${sp(t.p)}</b></div>`).join('')}</div>` : '';
   return insTable(D.done) + `<div class="tiles two">${tiles}</div>${teams}
     <p class="disclaimer">Built from your settled bets. Refunded bets aren’t counted.</p>`;
 }
@@ -2139,7 +2139,7 @@ const DEF_TAGS = ['Gut feel','Research','Tailing','Hedge'];
 const KIND = { sunday:'Sunday showdown', week:'Full week', pickem:'Pick’em' };
 const rpc = async (fn, args={}) => { const { data, error } = await sb.rpc(fn, args); if (error){ toast(error.message); return undefined; } return data ?? null; };
 const fav = (n, me) => `<span class="fav ${me?'me':''}" aria-hidden="true">${esc(String(n||'?').slice(0,2).toUpperCase())}</span>`;
-const pm = (v, txt) => `<b class="xnum ${v>0?'pos':v<0?'neg':''}">${txt ?? sm(v)}</b>`;
+const pm = (v, txt) => `<b class="xnum ${v>0?'pos':v<0?'neg':''}">${txt ?? sp(v)}</b>`;
 const xseg = (items, on, attr) => `<div class="seg">${items.map(([k,n])=>`<button data-${attr}="${k}" class="${on===k?'on':''}">${n}</button>`).join('')}</div>`;
 const ord = n => n + (['th','st','nd','rd'][(n%100>10&&n%100<14) ? 0 : n%10] || 'th');
 const wait = '<div class="loading small">Loading…</div>';
@@ -2475,7 +2475,7 @@ function xTagInsights(){
   const notes = done.filter(x=>x.note).slice(0,3);
   if (!m.size && !notes.length) return '';
   const tags = [...m.values()].sort((a,b)=>b.p-a.p), mx = Math.max(1, ...tags.map(t=>Math.abs(t.p))), best = tags[0], worst = tags.at(-1);
-  const say = best && best.p>0 && best.n>=3 ? `<div class="say"><b>Your “${esc(best.k)}” bets are carrying you</b><small>${best.w} wins from ${best.n}, up ${money(best.p).replace('.00','')}.${worst!==best && worst.p<0 ? ` “${esc(worst.k)}” bets are ${worst.w} from ${worst.n}, down ${money(-worst.p).replace('.00','')}.` : ''}</small></div>` : '';
+  const say = best && best.p>0 && best.n>=3 ? `<div class="say"><b>Your “${esc(best.k)}” bets are carrying you</b><small>${best.w} wins from ${best.n}, up ${spa(best.p)}.${worst!==best && worst.p<0 ? ` “${esc(worst.k)}” bets are ${worst.w} from ${worst.n}, down ${spa(worst.p)}.` : ''}</small></div>` : '';
   return insTags(done)
     + (notes.length ? `<div class="card ins"><div class="lmh"><span>Recent notes</span></div>${notes.map(x=>`<div class="lrow"><span class="t"><b>“${esc(x.note)}”</b><small>${esc(x.legs ? x.legs.length+'-pick parlay' : betTitle(x).sel)} · ${x.status==='won'?'Won':'Lost'}</small></span>${pm(Number(x.payout)-Number(x.stake))}</div>`).join('')}</div>` : '');
 }
@@ -2987,15 +2987,15 @@ function xSizing(){
   const d = y - fl, lo = avg*0.75, hi = avg*1.5;
   const B = [['Under '+f$(lo), x=>Number(x.stake) < lo], [`${f$(lo)} to ${f$(hi)}`, x=>Number(x.stake) >= lo && Number(x.stake) <= hi], ['Over '+f$(hi), x=>Number(x.stake) > hi]]
     .map(([k, fn])=>{ const b = done.filter(fn), w = b.filter(x=>x.status==='won').length; return { k, n:b.length, w, wr: b.length ? Math.round(w/b.length*100) : 0, p: b.reduce((a,x)=>a+pl(x),0) }; });
-  const rows = B.filter(b=>b.n).map(b=>`<div class="szr"><span><b>${b.k}</b><small>${b.n} bet${b.n===1?'':'s'}</small></span><span><span class="popbar"><i style="width:${b.wr}%;background:var(--up)"></i></span><small>${b.wr}% won</small></span><b class="${b.p>=0?'sw-ok':'sw-no'}">${sm(b.p)}</b></div>`).join('');
+  const rows = B.filter(b=>b.n).map(b=>`<div class="szr"><span><b>${b.k}</b><small>${b.n} bet${b.n===1?'':'s'}</small></span><span><span class="popbar"><i style="width:${b.wr}%;background:var(--up)"></i></span><small>${b.wr}% won</small></span><b class="${b.p>=0?'sw-ok':'sw-no'}">${sp(b.p)}</b></div>`).join('');
   const sm_ = B[0], bg = B[2];
   const say = sm_.n>=3 && bg.n>=3 ? (bg.wr > sm_.wr ? ['Your big bets are your best bets', `You won ${bg.wr}% of bets over ${f$(hi)} and ${sm_.wr}% of bets under ${f$(lo)}. Sizing up when you are confident has paid off so far, but ${bg.n} bets is a small sample.`]
       : bg.wr < sm_.wr ? ['Your big bets lose more often', `You won ${bg.wr}% of bets over ${f$(hi)} and ${sm_.wr}% of bets under ${f$(lo)}. Your confidence is not matching your results yet; a flatter stake would cost you less.`]
       : ['Stake size makes no difference yet', `You win about ${bg.wr}% whether you bet big or small.`]) : null;
   return `<div class="card ins"><div class="lmh"><span>Bet sizing</span><span class="muted small">last ${done.length} bets</span></div>
-    <div class="ybig"><b class="cond ${d>=0?'sw-ok':'sw-no'}">${signedMoney(Math.round(d*100)/100)}</b><span>from how you sized your bets</span></div>
+    <div class="ybig"><b class="cond ${d>=0?'sw-ok':'sw-no'}">${sp(d)}</b><span>from how you sized your bets</span></div>
     ${yLines([{ v:Fv, col:'var(--up)', dash:true }, { v:Yv, col:'sign', w:3 }], 0, 'Your profit compared with the same picks at a flat stake')}
-    <div class="gleg"><span><i class="ln"></i>Your stakes ${sm(y)}</span><span><i class="ln bot"></i>Same picks, ${f$(F)} every time ${sm(fl)}</span></div>
+    <div class="gleg"><span><i class="ln"></i>Your stakes ${sp(y)}</span><span><i class="ln bot"></i>Same picks, ${f$(F)} every time ${sp(fl)}</span></div>
     <div class="lmh" style="margin-top:8px"><span>Win rate by stake size</span></div>${rows}
     ${say ? `<div class="say"><b>${esc(say[0])}</b><small>${esc(say[1])}</small></div>` : ''}
     <p class="muted small" style="margin:8px 0 0">Flat staking replays your real picks and real odds with your average stake every time. Nothing is simulated.</p></div>`;
@@ -3174,7 +3174,8 @@ const isDone = x => x.status==='won' || x.status==='lost';
 const plOf = x => Number(x.payout) - Number(x.stake);
 const few = n => n < IMIN;
 const r2 = v => Math.round(v*100)/100;
-const pm2 = v => signedMoney(r2(v));
+const sb0 = () => Number(S.player?.starting_balance) || 100; // profit shown as a percent of the starting bankroll
+const sp = v => pct1(v/sb0()*100), pm2 = sp, spa = v => Math.abs(v/sb0()*100).toFixed(1)+'%';
 const cls = v => v > 0.004 ? 'sw-ok' : v < -0.004 ? 'sw-no' : '';
 const wrOf = g => g.n ? Math.round(g.w/g.n*100) : 0;
 const nb = n => `${n} bet${n===1?'':'s'}`;
@@ -3211,7 +3212,8 @@ function renderInsightsTab(){
   const list = insFiltered(all), chips = insChips(all, list);
   if (!list.some(isDone)) return chips + '<div class="empty"><b>No settled bets match</b>Try a wider date range or clear the filters.<br><button class="btn ghost" data-ifclear="1">Clear filters</button></div>';
   S.bets = list;
-  try { return chips + link + insHeadline() + renderInsights() + insLuck() + insExpected() + xCloseInsights() + insCloseStrip() + insCloseCalls() + insTiming() + xSizing() + insStakes() + insParlayReplay() + insCashOut() + insDrawdown() + xTagInsights(); }
+  const unit = `<p class="muted small" style="margin:4px 2px 8px">Profit and loss are shown as a percent of your starting bankroll (${money(sb0()).replace('.00','')}).</p>`;
+  try { return chips + unit + link + insHeadline() + renderInsights() + insLuck() + insExpected() + xCloseInsights() + insCloseStrip() + insCloseCalls() + insTiming() + xSizing() + insStakes() + insParlayReplay() + insCashOut() + insDrawdown() + xTagInsights(); }
   finally { S.bets = all; }
 }
 function insClick(d){
@@ -3359,7 +3361,7 @@ function insParlayReplay(){
     return { x, n, each, single: ret - Number(x.stake), par: plOf(x), won: x.legs.filter(l=>l.status==='won').length }; }).sort((a,b)=>gTime(b.x)-gTime(a.x));
   const S1 = R.reduce((a,r)=>a+r.single,0), P1 = R.reduce((a,r)=>a+r.par,0);
   const res = s => s==='won' ? '<b class="sw-ok">Won</b>' : s==='lost' ? '<b class="sw-no">Lost</b>' : '<b>Push</b>';
-  const card = r => `<div class="prep"><div class="hd"><span>${r.n}-leg parlay · ${f$(r.x.stake)}</span><span class="${r.x.status==='won'?'sw-ok':'sw-no'}">${r.x.status==='won' ? 'Won '+f$(r2(r.par)) : 'Lost '+f$(r.x.stake)}</span></div>
+  const card = r => `<div class="prep"><div class="hd"><span>${r.n}-leg parlay · ${f$(r.x.stake)}</span><span class="${r.x.status==='won'?'sw-ok':'sw-no'}">${r.x.status==='won' ? 'Won '+sp(r.par) : 'Lost '+sp(-Number(r.x.stake))}</span></div>
     ${r.n <= 4 ? r.x.legs.map(l=>`<div class="pl"><span>${esc(fullSel({ market_key:l.market_key, label:l.sel_label, point:l.sel_point, player:l.sel_player }))} <small class="muted">${fmtOdds(l.odds)}</small></span>${res(l.status)}</div>`).join('') : ''}
     <div class="ft"><span>As ${r.n} ${f$(r2(r.each))} singles${r.n > 4 ? ` · ${r.won} of ${r.n} won` : ''}</span><b class="${cls(r.single)}">${pm2(r.single)}</b></div></div>`;
   return `<div class="card ins">${insCap('IF EVERY LEG HAD BEEN A SINGLE', pm2(S1), `instead of ${pm2(P1)} from ${R.length} parlay${R.length===1?'':'s'}`, cls(S1))}
@@ -3421,8 +3423,8 @@ function insHeadline(){
   C.sort((a,b)=>Math.abs(b.p)-Math.abs(a.p));
   const h = C[0], o = C.find(c=>Math.sign(c.p) !== Math.sign(h.p));
   const title = h.p > 0 ? `${h.t} are carrying your profit` : `${h.t} are costing you`;
-  const sub = (h.p > 0 ? (total > 0 ? `<b>${pm2(h.p)}</b> of your ${pm2(total)} came from ${nb(h.n)}, ${wrOf(h)}% won.` : `<b>${pm2(h.p)}</b> from ${nb(h.n)}, while you are ${pm2(total)} overall.`) : `${nb(h.n)}, ${wrOf(h)}% won, down <b>${f$(r2(-h.p))}</b>.`)
-    + (o ? ` ${esc(o.t)} ${o.p < 0 ? 'gave back' : 'made'} ${f$(r2(Math.abs(o.p)))}.` : '');
+  const sub = (h.p > 0 ? (total > 0 ? `<b>${pm2(h.p)}</b> of your ${pm2(total)} came from ${nb(h.n)}, ${wrOf(h)}% won.` : `<b>${pm2(h.p)}</b> from ${nb(h.n)}, while you are ${pm2(total)} overall.`) : `${nb(h.n)}, ${wrOf(h)}% won, down <b>${sp(h.p)}</b>.`)
+    + (o ? ` ${esc(o.t)} ${o.p < 0 ? 'gave back' : 'made'} ${spa(o.p)} of your bankroll.` : '');
   const more = C.slice(1).filter(c=>c!==o && c.t!==h.t).slice(0,3), w = done.filter(x=>x.status==='won').length;
   const cl = done.map(clv).filter(Boolean);
   return `<div class="hlbox"><div class="gcap">THE SHORT VERSION</div><div class="hlt">${esc(title)}</div><p>${sub}</p></div>
@@ -3646,6 +3648,13 @@ function liveSum(legs, par){
   const dead = ss.some(s=>s.k==='lost'), ok = ss.filter(s=>s.k==='won' || (s.k==='live' && s.good)).length, live = ss.filter(s=>s.k==='live' || s.k==='unk');
   const risk = live.filter(s=>s.k==='live' && !s.good), pool = risk.length ? risk : live, key = pool.length ? pool.reduce((a,b)=>a.close<=b.close?a:b) : null;
   return { ss, dead, small: dead ? 'A pick has already lost' : `${ok} of ${ss.length} picks on track`, pill: dead ? '<span class="xpill sw-no">Out</span>' : key ? `<span class="xpill sw-${swCls(key)}">${esc(key.text)}</span>` : '' };
+}
+// card stripe for an open bet: green on track, red unlikely to hit, yellow (default) not started or too close to call
+function xTrack(x){
+  if (x.status!=='pending' || isFut(x) || !(x.legs ? x.legs.length : x.outcome_id!=null)) return '';
+  const ss = (x.legs || [x]).map(l=>legLive({ ...l, legStatus: x.legs ? l.status : null })).filter(q=>q.k!=='void'), c = ss.map(swCls);
+  if (!c.length) return '';
+  return c.includes('no') ? 'tr-no' : c.every(k=>k==='ok') ? 'tr-ok' : '';
 }
 function xLiveLine(x){
   if (x.status!=='pending' || isFut(x) || !(x.legs ? x.legs.length : x.outcome_id!=null)) return '';
