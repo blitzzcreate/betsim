@@ -365,6 +365,22 @@
   .msg{display:flex;gap:8px;align-items:flex-end}.msg.me{justify-content:flex-end}.msg .fav{width:26px;height:26px;font-size:11px}.msg .bub{max-width:78%;background:var(--card);border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;overflow-wrap:anywhere}
   .msg.me .bub{background:color-mix(in srgb,var(--accent) 18%,var(--card))}.msg .who2{font-weight:700;color:var(--muted);font-size:12px}.msg .tm{color:var(--muted);font-size:11px;margin-top:2px}.msg .del{border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;padding:0;font-family:inherit}
   .chatin{margin-bottom:0}
+  .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left;font:inherit}.card>.mrow:first-child{border-top:0}
+  .mrow .fav{width:44px;height:44px;font-size:17px;flex:none}.mrow .t{flex:1;min-width:0}.mrow .t>span{display:flex;justify-content:space-between;gap:8px;align-items:center}.mrow .t b{font-size:15px}
+  .mrow .pv{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow.un .pv{color:var(--text);font-weight:600}.mrow .wn{font-size:12px;color:var(--muted);white-space:nowrap}.mrow.un .wn{color:var(--accent-ink);font-weight:700}
+  .ubadge{min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:var(--accent);color:var(--onaccent);font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .dmhead{display:flex;align-items:center;gap:10px;padding:0 0 10px;border-bottom:1px solid var(--line)}.dmhead .fav{width:38px;height:38px;font-size:15px;flex:none}.dmhead .t{flex:1;min-width:0}.dmhead .t b{display:block;font-size:16px}.dmhead .t small{color:var(--muted);font-size:12px}
+  .dmhead .ib,.dmin .ib{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--text);display:flex;align-items:center;justify-content:center;flex:none;font-size:26px}.dmin .ib{background:var(--card2);border-radius:50%}
+  .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .chat.dm{max-height:none;height:calc(100vh - 372px);height:calc(100dvh - 372px);min-height:180px}.chat.dm .msg .bub{font-size:15px;line-height:1.35}.chat.dm .seen{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
+  .dmin{display:flex;align-items:center;gap:8px;margin-top:8px}.dmin.wslip{margin-bottom:70px}.chat.dm.wslip{height:calc(100vh - 442px);height:calc(100dvh - 442px)}.dmin .xin{margin:0;flex:1;border-radius:22px;padding:11px 16px}.dmin .snd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.mrow .pv{min-width:0}.dmin .snd{width:44px;height:44px;border:0;border-radius:50%;background:var(--accent);color:var(--onaccent);display:flex;align-items:center;justify-content:center;flex:none}
+  .dmbet{margin-top:6px;border-radius:12px;background:var(--card2);padding:10px 12px;min-width:200px}.msg.me .dmbet{background:color-mix(in srgb,var(--bg) 45%,transparent)}.dmbet .k{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--muted)}.dmbet .k svg{width:14px;height:14px}
+  .dmbet b{display:block;font-size:16px;margin-top:3px}.dmbet b i{font-style:normal;font-weight:600;color:var(--muted)}.dmbet small{display:block;font-size:12px;color:var(--muted);line-height:1.35}.dmbet .btn{width:100%;min-height:44px;margin:10px 0 6px}
+  .dmempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 20px}.dmempty .tl{width:84px;height:84px;border-radius:22px;background:var(--card);display:flex;align-items:center;justify-content:center}.dmempty .tl svg{width:36px;height:36px}
+  .dmempty h2{margin:8px 0 0;font:800 30px/1 var(--num)}.dmempty p{margin:0;color:var(--muted);line-height:1.45}
+  .dmq{display:flex;gap:8px;overflow-x:auto;margin-top:8px}.dmq button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:600;font-size:14px}
+  .arow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left;font:inherit;padding:6px 0}.arow:first-child{border-top:0}.arow.bad,.arow.bad svg{color:var(--danger)}
+  .arow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}.arow b{display:block;font-size:15px}.arow small{display:block;font-size:12px;color:var(--muted);line-height:1.35}
   .dlg .box{max-height:92vh;overflow-y:auto}
   .dlg.full{background:var(--bg);align-items:stretch;z-index:45}
   .dlg.full .box{background:var(--bg);max-height:none;height:100%;border-radius:0;display:flex;flex-direction:column;justify-content:flex-start;padding:calc(10vh + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
@@ -581,6 +597,7 @@
   <button data-tab="discover"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg><i class="td" id="discDot"></i></span><span>DISCOVER</span></button>
   <button data-tab="bets"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14.5 5.5v13" stroke-dasharray="2 2.6"/></svg><b class="tb" id="openBadge"></b></span><span>MY BETS</span></button>
   <button data-tab="profile"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1-3.6 3.8-5 7-5s6 1.4 7 5"/></svg></span><span>PROFILE</span></button>
+  <button data-tab="messages"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L4.5 20z"/></svg><b class="tb" id="msgBadge"></b></span><span>MESSAGES</span></button>
 </nav>
 <main id="view"><div class="skel" aria-hidden="true"><span class="sk slotsk"></span><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:70px"></span><span class="sk" style="width:95px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:87px"></span><span class="sk" style="width:118px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:104px"></span><span class="sk" style="width:96px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:81px"></span><span class="sk" style="width:119px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><span class="sk slotsk"></span><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:98px"></span><span class="sk" style="width:97px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:75px"></span><span class="sk" style="width:120px"></span></span><span class="sk" style="width:62px;height:16px"></span></div><div class="skrow"><span class="sk" style="width:8px;height:42px;border-radius:4px"></span><span class="skt"><span class="sk" style="width:92px"></span><span class="sk" style="width:98px"></span></span><span class="sk" style="width:62px;height:16px"></span></div></div></main>
 
@@ -1417,13 +1434,14 @@ function renderProfile(){
 
 function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
-  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
   $('#eyebrow').textContent = S.tab==='games' && !S.game && S.day!=='All' ? 'NFL · '+S.day : S.tab==='profile' ? (S.player?.name || 'Play money') : 'NFL · Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
+  const nMsg = Number(X.inbox?.unread || 0), mb = $('#msgBadge'); mb.textContent = nMsg; mb.classList.toggle('show', nMsg>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
   if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -3839,13 +3857,107 @@ async function xClick2(t){
   return true;
 }
 document.addEventListener('input', e=>{ const id = e.target.id; if (id==='cStake' || id==='cOdds') calcOut(); else if (/^cv[ADFP]$/.test(id)) convFrom(id); else if (id==='stake'){ xSlipBE(); ySlipCoach(); } });
-document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.id==='chatIn'){ e.preventDefault(); $('#chatSend')?.click(); } });
+document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.id==='chatIn'){ e.preventDefault(); $('#chatSend')?.click(); } if (e.key==='Enter' && e.target.id==='dmIn'){ e.preventDefault(); $('#dmSend')?.click(); } });
 
 async function xGo(k){
   closeDlg(); $('#slip').classList.remove('open');
   if (k==='insights'){ S.tab='bets'; S.bview='insights'; }
   else { S.tab='profile'; S.ppage=k; XPAGES[k]?.[1]?.().then(render); }
   S.game=null; if (location.hash) history.replaceState(null,'',location.pathname); render(); window.scrollTo(0,0);
+}
+// ===== messages: one-to-one chats between friends (text, a shared bet, mute, block and report) =====
+const M_IC = { chat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L4.5 20z"/></svg>', tkt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 0 0-4V6H4z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg>',
+  send:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg>', dots:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
+  mute:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8"/><path d="M4 4l16 16"/></svg>', bell:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>',
+  user:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1-3.6 3.8-5 7-5s6 1.4 7 5"/></svg>', block:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>', flag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>' };
+const mShort = t => { const m = Math.round((Date.now()-new Date(t))/60000); return m<1 ? 'now' : m<60 ? m+'m' : m<1440 ? Math.round(m/60)+'h' : m<10080 ? new Date(t).toLocaleDateString(undefined,{weekday:'short'}) : new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'}); };
+async function mLoadInbox(){ if (!S.login) return false; const r = await sb.rpc('get_inbox', { p_player: pid }); if (r.error) return false; const j = JSON.stringify(r.data); if (j===X.inboxJ) return false; X.inboxJ = j; X.inbox = r.data; return true; }
+async function mLoadDm(){ const n = X.dmWith; if (!n) return false; const r = await sb.rpc('get_dm', { p_player: pid, p_name: n }); if (X.dmWith!==n) return false;
+  if (r.error){ X.dmWith = null; X.dm = null; toast(r.error.message); return true; }
+  const j = JSON.stringify(r.data); if (j===X.dmJ) return false; X.dmJ = j; X.dm = r.data; return true; }
+function renderMessages(){
+  if (!S.login) return '<div class="empty"><b>Sign in first</b>Messages use your username. Set one in Profile, then add friends.<br><button class="btn ghost" data-tab="profile">Go to Profile ›</button></div>';
+  if (X.dmWith) return renderDm();
+  const I = X.inbox; if (!I) return wait;
+  const row = c => `<button class="mrow ${c.unread?'un':''}" data-dm="${esc(c.name)}">${fav(c.name)}<span class="t"><span><b>${esc(c.name)}</b><span class="wn">${c.at ? mShort(c.at) : ''}</span></span>
+    <span><span class="pv">${c.at ? esc((c.me ? 'You: ' : '') + (c.last || (c.bet ? 'Shared a bet' : ''))) : 'Say something'}</span>${c.unread ? `<span class="ubadge" aria-label="${c.unread} unread">${c.unread}</span>` : c.muted ? '<span class="wn">Muted</span>' : ''}</span></span></button>`;
+  return (I.chats.length ? `<div class="card" style="padding:2px 14px">${I.chats.map(row).join('')}</div>`
+      : '<div class="empty"><b>No friends yet</b>You can message anyone you are friends with.<br><button class="btn ghost" data-mfriends="1">Add friends ›</button></div>')
+    + (I.blocked.length ? `<div class="card"><div class="lmh"><span>Blocked</span><span class="muted small">${I.blocked.length}</span></div>${I.blocked.map(n=>`<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b></span><button class="mini" data-unblock="${esc(n)}">Unblock</button></div>`).join('')}</div>` : '')
+    + '<p class="disclaimer">Only friends can message each other. Nobody else can read your chats.</p>';
+}
+function dmBet(m){
+  const b = m.bet, t = fullSel({ market_key:b.market_key, label:b.sel_label, player:b.sel_player, point:b.sel_point }), started = !isFut(b) && new Date(b.commence_time) <= new Date();
+  return `<div class="dmbet"><div class="k">${M_IC.tkt}SHARED BET</div><b>${esc(t)} <i>${fmtOdds(b.odds)}</i></b><small>${esc(marketTitle(b.market_key))} · ${esc(vs(b))}${isFut(b) ? '' : ' · '+esc(dayKey(b.commence_time))+' '+timeStr(b.commence_time)}</small>
+    ${m.me ? '' : started ? '<small style="margin-top:6px">This game has started.</small>' : `<button class="btn" data-dmadd="${m.id}">Add to my slip</button><small>Uses the sportsbook’s price right now, which may differ from ${fmtOdds(b.odds)}.</small>`}</div>`;
+}
+function renderDm(){
+  const D = X.dm, n = X.dmWith, fr = X.fr?.friends?.find(f=>f.name===n);
+  const head = `<div class="dmhead"><button class="ib" data-dmback="1" aria-label="Back to messages">‹</button>${fav(n)}<span class="t"><b>${esc(n)}</b>${fr ? `<small>${fr.w}–${fr.l} this week · <span class="${fr.ret>0?'pos':fr.ret<0?'neg':''}">${pct1(Number(fr.ret ?? 0))}</span>${D?.muted ? ' · Muted' : ''}</small>` : D?.muted ? '<small>Muted</small>' : ''}</span>
+    <button class="ib" data-dmmenu="1" aria-label="More options">${M_IC.dots}</button></div>`;
+  if (!D) return head + wait;
+  const day = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}), tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+  let last = ''; const c = D.msgs, lastMine = c.length && c.at(-1).me ? c.at(-1) : null;
+  setTimeout(()=>{ const b = $('#dmList'); if (b) b.scrollTop = b.scrollHeight; }, 0);
+  const body = c.length ? c.map(m=>{ const d = day(m.at), sep = d!==last ? `<div class="cday">${esc(d)}</div>` : ''; last = d;
+      return sep + `<div class="msg ${m.me?'me':''}"><div class="bub">${m.body ? `<span>${esc(m.body)}</span>` : ''}${m.bet ? dmBet(m) : ''}<small class="tm">${tm(m.at)}</small></div></div>`; }).join('') + (lastMine ? `<div class="seen">${lastMine.seen ? 'Seen' : 'Delivered'}</div>` : '')
+    : `<div class="dmempty"><span class="tl">${M_IC.chat.replace('<svg','<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"')}</span><h2>SAY SOMETHING<br>TO ${esc(n.toUpperCase())}</h2><p>Only friends can message each other. Nobody else can read this chat.</p></div>`;
+  const quick = c.length ? '' : `<div class="dmq">${['Good luck','Who you got?','Duel me','Rematch?'].map(q=>`<button data-dmquick="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+  return head + `<div class="chat dm ${S.slip.length?'wslip':''}" id="dmList">${body}</div>${quick}
+    <div class="dmin ${S.slip.length?'wslip':''}"><button class="ib" data-dmbet="1" aria-label="Share one of your open bets">${M_IC.tkt}</button><input class="xin" id="dmIn" maxlength="500" placeholder="Message ${esc(n)}" aria-label="Message" autocomplete="off"><button class="snd" id="dmSend" aria-label="Send">${M_IC.send}</button></div>`;
+}
+async function dmPoll(){
+  if (document.hidden || !S.login) return;
+  if (S.tab==='messages' && X.dmWith){ if (await mLoadDm()){ const el = $('#dmIn'), v = el?.value, f = document.activeElement===el; render(); const n = $('#dmIn'); if (n && v!=null){ n.value = v; if (f) n.focus(); } } return; }
+  if ((X.dmTick = (X.dmTick || 0) + 1) % 4 === 0 || S.tab==='messages'){ if (await mLoadInbox() && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render(); }
+}
+async function dmSend(body, bet){
+  if (await rpc('send_dm', { p_player: pid, p_name: X.dmWith, p_body: body, p_bet: bet ?? null }) === undefined) return false;
+  sfx('add', 1); await mLoadDm(); render(); $('#dmIn')?.focus(); mLoadInbox(); return true;
+}
+function dmMenu(){
+  const n = X.dmWith, mu = !!X.dm?.muted, row = (k, ic, t, s, bad) => `<button class="arow ${bad?'bad':''}" ${k}>${ic}<span><b>${t}</b><small>${s}</small></span></button>`;
+  openDlg(`<h2 class="cond">${esc(n.toUpperCase())}</h2><div>${row('data-dmmute="1"', mu ? M_IC.bell : M_IC.mute, mu ? 'Unmute alerts' : 'Mute alerts', mu ? 'Get alerts for new messages again' : 'Messages still arrive; your phone stays quiet')}
+    ${row(`data-prof="${esc(n)}"`, M_IC.user, 'View profile', 'Record, graph and picks')}${row('data-dmblock="0"', M_IC.block, 'Block', 'Removes the friendship, deletes this chat and stops all messages', true)}
+    ${row('data-dmblock="1"', M_IC.flag, 'Report and block', 'Also sends the last 10 messages for review', true)}</div><button class="btn ghost" id="dlg2Close" style="width:100%;margin-top:10px">Cancel</button>`);
+}
+function dmPicker(){
+  const mine = S.bets.filter(x=>x.status==='pending' && !x.legs && x.outcome_id!=null);
+  openDlg(`<h2 class="cond">SHARE A BET</h2>${mine.length ? `<p class="muted small" style="margin:0 0 6px">Your friend sees the pick and the odds you took. Your stake is not shared.</p><div>${mine.map(x=>{ const t = betTitle(x);
+      return `<button class="arow" data-dmshare="${x.id}"><span style="flex:1"><b>${esc(t.sel)} <span class="muted">${fmtOdds(x.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(x))}</small></span></button>`; }).join('')}</div>`
+    : '<div class="empty" style="padding:16px 0"><b>No open bets to share</b>Single bets that have not settled show up here.</div>'}<button class="btn ghost" id="dlg2Close" style="width:100%;margin-top:10px">Cancel</button>`);
+}
+async function dmAdd(id){
+  const m = X.dm?.msgs.find(x=>String(x.id)===String(id)); if (!m?.bet) return;
+  const { data, error } = await sb.from('outcomes').select('*').eq('id', m.bet.outcome_id).eq('active', true);
+  if (error) return toast(error.message);
+  if (!data.length) return toast('That pick is no longer offered');
+  const o = data[0]; index(data);
+  if (S.slip.some(x=>x.id===o.id)) toast('Already in your slip');
+  else if (!S.slip.length){ S.slip = [o]; S.slipMode = 'parlay'; X.copied = { name: X.dmWith, was: { [o.id]: m.bet.odds } }; X.tags = new Set(['Tailing']); }
+  else togglePick(o);
+  $('#slip').classList.add('open'); syncSlip(); sfx('add', 1);
+}
+async function mClick(t){
+  const d = t.dataset;
+  if (d.tab==='messages'){ S.ppage = null; fadeView(); S.tab = 'messages'; S.game = null; X.dmWith = null; X.dm = null; if (location.hash) history.replaceState(null,'',location.pathname); render(); window.scrollTo(0,0);
+    if (S.login){ await Promise.all([mLoadInbox(), X.fr ? null : xLoadFriends()]); if (S.tab==='messages') render(); } }
+  else if (d.dm){ X.dmWith = d.dm; X.dm = null; X.dmJ = null; render(); window.scrollTo(0,0); await mLoadDm(); render(); $('#dmIn')?.focus({ preventScroll:true }); mLoadInbox().then(()=>{ if (S.tab==='messages') { const b = $('#msgBadge'), u = Number(X.inbox?.unread || 0); b.textContent = u; b.classList.toggle('show', u>0); } }); }
+  else if (d.dmback){ X.dmWith = null; X.dm = null; render(); await mLoadInbox(); if (S.tab==='messages' && !X.dmWith) render(); }
+  else if (t.id==='dmSend' || t.closest?.('#dmSend')){ const el = $('#dmIn'), v = el.value.trim(); if (!v) return true; el.value = ''; if (!await dmSend(v)){ const e2 = $('#dmIn'); if (e2) e2.value = v; } }
+  else if (d.dmquick) await dmSend(d.dmquick);
+  else if (d.dmbet) dmPicker();
+  else if (d.dmshare){ const v = $('#dmIn')?.value.trim() || ''; closeDlg(); if ($('#dmIn')) $('#dmIn').value = ''; await dmSend(v, Number(d.dmshare)); }
+  else if (d.dmadd) await dmAdd(d.dmadd);
+  else if (d.dmmenu) dmMenu();
+  else if (d.dmmute){ const on = !X.dm?.muted; closeDlg(); if (await rpc('dm_mute', { p_player: pid, p_name: X.dmWith, p_on: on }) !== undefined){ toast(on ? 'Muted' : 'Alerts back on'); X.dmJ = null; await mLoadDm(); render(); mLoadInbox(); } }
+  else if (d.dmblock){ const n = X.dmWith, rep = d.dmblock==='1';
+    if (!confirm(rep ? `Report and block ${n}? The last 10 messages are sent for review, the friendship ends and this chat is deleted.` : `Block ${n}? The friendship ends and this chat is deleted.`)) return true;
+    closeDlg(); if (await rpc('block_player', { p_player: pid, p_name: n, p_report: rep }) !== undefined){ X.dmWith = null; X.dm = null; toast(rep ? 'Reported and blocked' : 'Blocked'); await Promise.all([mLoadInbox(), xLoadFriends()]); render(); } }
+  else if (d.unblock){ if (await rpc('unblock_player', { p_player: pid, p_name: d.unblock }) !== undefined){ toast('Unblocked. Send a friend request to chat again.'); await mLoadInbox(); render(); } }
+  else if (d.mfriends){ S.tab = 'profile'; S.ppage = 'friends'; render(); window.scrollTo(0,0); await xLoadFriends(); if (S.ppage==='friends') render(); }
+  else return false;
+  return true;
 }
 async function xClick(t){
   const d = t.dataset;
@@ -3857,6 +3969,7 @@ async function xClick(t){
   if (d.stkcat){ X.stk.cat = d.stkcat; render(); return true; }
   if (d.o && X.pl && t.closest('.plsheet')){ closeDlg(); return false; } // picking a price closes the sheet; the pick goes on as usual
   if (cashClick(t)) return true;
+  if (await mClick(t)) return true;
   if (await yClick(t)) return true;
   if (await xClick2(t)) return true;
   if (d.lbv){ X.lbView=d.lbv; render(); }
@@ -3907,7 +4020,7 @@ async function xClick(t){
 async function xBoot(){
   X.t0 = new Date(); X.bal0 = Number(S.player?.balance ?? 0);
   setInterval(sessionTick, 60000); setInterval(maybeCoach, 1500);
-  setInterval(chatPoll, 15000); setInterval(()=>{ if (!document.hidden && S.tab==='bets') xLoadClose(); }, 300000);
+  setInterval(chatPoll, 15000); setInterval(dmPoll, 8000); mLoadInbox().then(render); setInterval(()=>{ if (!document.hidden && S.tab==='bets') xLoadClose(); }, 300000);
   await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues(), xLoadClose(), xLoadMyRx(), yLoadPrefs()]);
   if (S.tab==='bets') render();
   if (S.tab==='profile' || onBreak()) render();
