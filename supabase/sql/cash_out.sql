@@ -17,15 +17,17 @@ alter table public.bets drop constraint if exists bets_status_check;
 alter table public.bets add constraint bets_status_check check (status = any (array['pending','won','lost','void','cashed']));
 
 -- ---------- pricing ----------
+-- Futures (championship winners) cash out the same way. Their price is checked at most every 10 minutes.
+drop function if exists priv.cash_legs(uuid, text, bigint);
 create or replace function priv.cash_legs(p_player uuid, p_kind text, p_id bigint)
 returns table(stake numeric, bet_status text, outcome_id bigint, match_id bigint, market_key text, odds numeric, leg_status text,
-              mstatus text, msource text, commence_time timestamptz, ext text, odds_at timestamptz, props_at timestamptz)
+              mstatus text, msource text, commence_time timestamptz, ext text, odds_at timestamptz, props_at timestamptz, sport_key text)
 language sql stable set search_path = public, priv as $$
-  select b.stake, b.status, b.outcome_id, b.match_id, b.market_key, b.odds, 'pending'::text, m.status, m.source, m.commence_time, m.external_id, m.odds_updated_at, m.props_updated_at
+  select b.stake, b.status, b.outcome_id, b.match_id, b.market_key, b.odds, 'pending'::text, m.status, m.source, m.commence_time, m.external_id, m.odds_updated_at, m.props_updated_at, m.sport_key
     from public.bets b join public.matches m on m.id = b.match_id
    where p_kind = 'single' and b.id = p_id and b.player_id = p_player
   union all
-  select p.stake, p.status, l.outcome_id, l.match_id, l.market_key, l.odds, l.status, m.status, m.source, m.commence_time, m.external_id, m.odds_updated_at, m.props_updated_at
+  select p.stake, p.status, l.outcome_id, l.match_id, l.market_key, l.odds, l.status, m.status, m.source, m.commence_time, m.external_id, m.odds_updated_at, m.props_updated_at, m.sport_key
     from public.parlays p join public.parlay_legs l on l.parlay_id = p.id join public.matches m on m.id = l.match_id
    where p_kind = 'parlay' and p.id = p_id and p.player_id = p_player
 $$;
@@ -37,7 +39,7 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare r record; o public.outcomes; cp public.cash_prices;
   n int := 0; pend int := 0; stake numeric; full_odds numeric := 1; now_odds numeric := 1; fee numeric; amount numeric;
   about boolean := true; fresh boolean := true; oldest timestamptz; reason text; detail text; rat timestamptz;
-  need jsonb := '[]'::jsonb; live boolean; featured boolean; isfresh boolean; usable boolean;
+  need jsonb := '[]'::jsonb; live boolean; featured boolean; isfresh boolean; usable boolean; fut boolean;
   oat timestamptz; oprice numeric; oreason text; odetail text;
 begin
   fee := coalesce((select value::numeric from app_config where key = 'cashout_fee_pct'), 5) / 100;
@@ -48,10 +50,11 @@ begin
     if r.leg_status = 'void' then continue; end if;
     full_odds := full_odds * r.odds;
     if r.leg_status = 'won' then continue; end if;
-    if r.outcome_id is null or r.msource <> 'odds_api' or r.market_key = 'outrights' then return jsonb_build_object('ok', false, 'reason', 'unsupported'); end if;
+    fut := r.msource = 'futures' and r.market_key = 'outrights';
+    if r.outcome_id is null or not (fut or (r.msource = 'odds_api' and r.market_key <> 'outrights')) then return jsonb_build_object('ok', false, 'reason', 'unsupported'); end if;
     if r.mstatus <> 'open' then return jsonb_build_object('ok', false, 'reason', 'grading'); end if;
     pend := pend + 1;
-    live := r.commence_time <= now(); featured := r.market_key in ('h2h','spreads','totals');
+    live := r.commence_time <= now() and not fut; featured := fut or r.market_key in ('h2h','spreads','totals');
     select * into o from outcomes where id = r.outcome_id;
     select * into cp from cash_prices where outcome_id = r.outcome_id;
     -- what the regular sync last saw
@@ -63,10 +66,10 @@ begin
     end if;
     isfresh := oat > now() - make_interval(secs => (case when live then 60 else 600 end) + p_grace);
     -- a price from before kickoff says nothing about a game in progress
-    usable := oat > case when live then greatest(r.commence_time, now() - interval '40 minutes') else now() - interval '12 hours' end;
+    usable := oat > case when live then greatest(r.commence_time, now() - interval '40 minutes') when fut then now() - interval '26 hours' else now() - interval '12 hours' end;
     if not isfresh then
       fresh := false;
-      need := need || jsonb_build_object('outcome_id', r.outcome_id, 'match_id', r.match_id, 'ext', r.ext, 'market_key', r.market_key, 'live', live);
+      need := need || jsonb_build_object('outcome_id', r.outcome_id, 'match_id', r.match_id, 'ext', r.ext, 'market_key', r.market_key, 'live', live, 'sport_key', r.sport_key);
     end if;
     if not usable then about := false;
     elsif oprice is null or oprice <= 1 then
@@ -89,7 +92,7 @@ language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(v), '[]'::json) from (
     select (priv.cash_calc(p_player, 'single', b.id) - 'need') || jsonb_build_object('id', b.id::text) v
       from bets b join matches m on m.id = b.match_id
-     where b.player_id = p_player and b.status = 'pending' and b.outcome_id is not null and m.source = 'odds_api' and b.market_key <> 'outrights'
+     where b.player_id = p_player and b.status = 'pending' and b.outcome_id is not null and m.source in ('odds_api', 'futures')
     union all
     select (priv.cash_calc(p_player, 'parlay', p.id) - 'need') || jsonb_build_object('id', 'p' || p.id)
       from parlays p where p.player_id = p_player and p.status = 'pending') t
@@ -193,7 +196,7 @@ language sql stable security definer set search_path = public as $$
           union select l.outcome_id from parlay_legs l join parlays p on p.id = l.parlay_id where p.status = 'pending' and l.status = 'pending') t
     join outcomes o on o.id = t.outcome_id
     join matches m on m.id = o.match_id
-   where o.market_key = any(p_markets) and m.source = 'odds_api' and m.status = 'open' and (p_match is null or m.id = p_match)
+   where o.market_key = any(p_markets) and m.source in ('odds_api', 'futures') and m.status = 'open' and (p_match is null or m.id = p_match)
 $$;
 
 create or replace function public.cash_store(p_rows jsonb) returns integer

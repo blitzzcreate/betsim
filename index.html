@@ -506,6 +506,9 @@
   .frow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:7px 7px 7px 10px;margin:0 0 6px}
   .frow>span.cond{flex:1;min-width:0;font-size:20px;font-weight:700;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .frow .odd{flex:none;width:96px;min-height:46px}.frow .bdg{border-radius:50%}
+  .frow>span.cond small{display:block;font:400 12px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-transform:none;color:var(--muted);letter-spacing:0;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fall{display:block;width:100%;min-height:44px;margin:0 0 8px;background:none;border:0;color:var(--accent-ink);font-weight:700;font-size:14px}
+  .futc{padding:0 14px 10px 16px}.futc>div{display:flex;gap:8px}.futc>div>span{flex:1;background:var(--card2);border-radius:10px;padding:7px 10px}.futc>div small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.3px}.futc>div b{font:700 20px var(--num)}.futc>small{display:block;font-size:12px;color:var(--muted);margin-top:7px;line-height:1.4}.futc>small.sw-ok{color:var(--accent-ink)}.futc>small.sw-no{color:var(--danger)}
   /* extras: social, duels, game info, notes, onboarding, limits */
   .fav{width:34px;height:34px;border-radius:50%;background:var(--card2);color:var(--text);font-family:var(--num);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;flex:none}
   .fav.me{background:color-mix(in srgb,var(--accent) 28%,var(--card))}
@@ -660,7 +663,7 @@ const dayKey = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',mo
 const timeStr = t => new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 const ago = t => { const m=Math.round((Date.now()-new Date(t))/60000); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'; };
 const isFut = x => x?.market_key==='outrights';
-const vs = x => isFut(x) ? 'NFL futures' : `${nick(x.away)} @ ${nick(x.home)}`;
+const vs = x => isFut(x) ? (x.away || 'Futures') : `${nick(x.away)} @ ${nick(x.home)}`;
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
 const nick = t => String(t||'').split(' ').slice(-1)[0];
 const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimore Ravens':'#241773','Buffalo Bills':'#00338D',
@@ -701,7 +704,7 @@ function applyTheme(){
 const PERIOD_RE = /_(q[1-4]|h[12])$/;
 const PERIODS = {q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half'};
 const PORDER = {'':0,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6};
-const NAMES = { outrights:'Super Bowl Winner',
+const NAMES = { outrights:'Championship winner',
   h2h:'Moneyline', h2h_3_way:'3-Way Moneyline', spreads:'Spread', totals:'Total Points', team_totals:'Team Total Points',
   correct_score:'Correct Score', btts:'Both Teams to Score', odd_even:'Total Points Odd/Even', first_team_to_score:'First Team to Score',
   last_team_to_score:'Last Team to Score', halftime_fulltime:'Halftime / Fulltime', overtime:'Will There Be Overtime?',
@@ -838,24 +841,49 @@ async function loadGames(){
   S.lines = {};
   for (const o of outs) (S.lines[o.match_id] ??= []).push(o);
 }
-// Futures: the Super Bowl winner market (real prices from one sportsbook)
+// Futures: championship winner markets (real prices from one sportsbook each). S.fut is a list of { m, outs }, soonest first.
 async function loadFutures(){
-  const [m, s] = await Promise.all([
-    sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(1).maybeSingle(),
-    sb.from('sync_state').select('*').eq('key','americanfootball_nfl_super_bowl_winner').maybeSingle()]);
-  if (m.error || !m.data){ S.fut = null; return; }
-  const { data: outs } = await sb.from('outcomes').select('*').eq('match_id', m.data.id).eq('market_key','outrights').eq('active', true);
+  const m = await sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(12);
+  if (m.error || !m.data?.length){ S.fut = null; return; }
+  const { data: outs } = await sb.from('outcomes').select('*').in('match_id', m.data.map(x=>x.id)).eq('market_key','outrights').eq('active', true).limit(2000);
   index(outs || []);
-  S.fut = { m: m.data, sync: s.data, outs: (outs || []).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) };
+  const fut = m.data.map(x=>({ m: x, outs: (outs || []).filter(o=>o.match_id===x.id).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) })).filter(f=>f.outs.length);
+  S.fut = fut.length ? fut : null;
+  if (S.futOpen && !fut.some(f=>f.m.id===S.futOpen)) S.futOpen = null;
 }
+const futOf = id => (S.fut || []).find(f=>f.m.id===id);
+// the chance a price implies: 1 / decimal odds (it includes the sportsbook's margin)
+const futChance = p => { const c = 100/Number(p); return c < 1 ? 'Under 1%' : Math.round(c)+'%'; };
+const futBy = m => 'BY ' + new Date(m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase();
+// teams outside the NFL have no badge colours or short names: use the city's initials, or its first three letters
+const futAbbr = t => ABBR[t] || (w=>w.length > 1 ? w.map(x=>x[0]).join('').slice(0,3) : (w[0] || t).slice(0,3))(String(t).split(' ').slice(0,-1)).toUpperCase();
+const futBadge = t => { const c=teamColor(t); return `<i class="bdg" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(futAbbr(t))}</i>`; };
+const futRow = (o, closed) => `<div class="frow">${futBadge(o.label)}<span class="cond">${esc(o.label)}<small>${futChance(o.price)} chance at this price</small></span>${oddBtn(o, null, closed)}</div>`;
 function renderFutures(){
-  const F = S.fut;
-  if (!F || !F.outs.length) return '<div class="empty"><b>No futures on the board</b>Sportsbooks aren’t listing a Super Bowl winner right now. Pull down to check again.</div>';
-  const closed = started(F.m), when = new Date(F.m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  return `<div class="src">Real odds from ${esc(F.m.bookmaker || 'a US sportsbook')} · updated ${ago(F.m.odds_updated_at)}</div>
-    <div class="slot cond"><span>SUPER BOWL WINNER</span><span>${closed ? 'BETTING CLOSED' : esc(('Game '+when).toUpperCase())}</span></div>`
-    + F.outs.map(o=>`<div class="frow">${badge(o.label)}<span class="cond">${esc(o.label)}</span>${oddBtn(o, null, closed)}</div>`).join('')
-    + '<p class="disclaimer">Futures settle after the Super Bowl: the champion’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
+  const L = S.fut;
+  if (!L?.length) return '<div class="empty"><b>No futures on the board</b>Sportsbooks aren’t listing a championship winner right now. Pull down to check again.</div>';
+  const F = S.futOpen ? futOf(S.futOpen) : null;
+  const note = '<p class="disclaimer">The chance is worked out from the sportsbook’s price. All the teams add up to more than 100% because the price includes the book’s margin.<br>Futures settle when the champion is decided: that team’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked. Play money only.</p>';
+  if (F){
+    const closed = started(F.m);
+    return `<button class="back" data-futback="1">‹ All futures</button>
+      <div class="src">Real odds from ${esc(F.m.bookmaker || 'a US sportsbook')} · updated ${ago(F.m.odds_updated_at)}</div>
+      <div class="slot cond"><span>${esc(F.m.home.toUpperCase())}</span><span>${closed ? 'BETTING CLOSED' : 'DECIDED ' + futBy(F.m)}</span></div>`
+      + F.outs.map(o=>futRow(o, closed)).join('') + note;
+  }
+  const newest = L.map(f=>f.m.odds_updated_at).sort().pop();
+  return `<div class="src">Real sportsbook odds · updated ${ago(newest)}</div>`
+    + L.map(f=>{ const closed = started(f.m), n = f.outs.length, top = n > 4 ? f.outs.slice(0, 3) : f.outs;
+      return `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${closed ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`
+        + top.map(o=>futRow(o, closed)).join('') + (n > top.length ? `<button class="fall" data-fut="${f.m.id}">All ${n} teams ›</button>` : ''); }).join('') + note;
+}
+// An open futures bet: the price you took next to the sportsbook's price now
+function futLine(x){
+  if (x.status!=='pending' || x.legs || !isFut(x) || x.outcome_id == null || !S.fut) return '';
+  const o = S.byId.get(x.outcome_id), got = Number(x.odds), now = o?.active ? Number(o.price) : null;
+  const say = now == null ? ['', 'The sportsbook isn’t quoting this team right now.'] : now < got ? ['sw-ok', 'The book now pays less on this team, so you got the better price.']
+            : now > got ? ['sw-no', 'The book now pays more on this team than when you bet.'] : ['', 'Same price as when you bet.'];
+  return `<div class="futc"><div><span><small>YOU GOT</small><b>${fmtOdds(got)}</b></span><span><small>PRICE NOW</small><b>${now == null ? '—' : fmtOdds(now)}</b></span></div><small class="${say[0]}">${say[1]}</small></div>`;
 }
 async function loadBets(){
   const [b, p, cv] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots()]);
@@ -1150,17 +1178,17 @@ function renderBets(){
         + kv('Stake', money(stake)) + (x.cashed ? kv('Cashed out for', money(x.payout)) : '') + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
-      title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = `${esc(t.market)} · ${esc(vs(x))}`;
+      title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = isFut(x) ? esc(x.home || t.market) : `${esc(t.market)} · ${esc(vs(x))}`;
       const when = x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
-                 : x.commence_time ? (new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
-      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles after the Super Bowl.' : 'Settles automatically after the game.') : '';
-      detail = (isFut(x) ? kv('Market', 'Super Bowl winner') : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Super Bowl':'Kickoff', when) : '') + kv('Stake', money(stake))
+                 : x.commence_time ? (isFut(x) ? esc(new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})) : new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
+      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the champion is decided.' : 'Settles automatically after the game.') : '';
+      detail = (isFut(x) ? kv('Market', esc(x.home || 'Championship winner')) : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Decided by':'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
-        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
+        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${futLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
       <div class="bcd">${detail}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
   }).join('') + reset;
 }
@@ -1447,7 +1475,7 @@ function render(){
 
 // ---------- bet slip (single, parlay or several singles) ----------
 const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
-const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (S.fut?.m.id===o.match_id ? S.fut.m : null) || (S.game?.id===o.match_id ? S.game : null);
+const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (futOf(o.match_id)?.m || null) || (S.game?.id===o.match_id ? S.game : null);
 const parlayPrice = () => S.slip.reduce((a,o)=>a*Number(o.price),1);
 function togglePick(o){
   const i = S.slip.findIndex(x=>x.id===o.id);
@@ -1491,7 +1519,7 @@ function syncSlip(){
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${esc(marketTitle(o.market_key))}${isFut(o)?'':m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):''}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'only one team can win':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(marketTitle(o.market_key))+(m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'only one team can win':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
@@ -1618,7 +1646,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'Only one team can win the Super Bowl, so a parlay can only hold one of them.' : 'These picks are from the same game and depend on each other, so a parlay can only hold one of them.'}</p>
+    <p>${isFut(o) ? 'Only one team can win this championship, so a parlay can only hold one of them.' : 'These picks are from the same game and depend on each other, so a parlay can only hold one of them.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -1957,7 +1985,9 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
-  else if (t.dataset.gview){ S.gview=t.dataset.gview; render(); }
+  else if (t.dataset.gview){ S.gview=t.dataset.gview; S.futOpen=null; render(); }
+  else if (t.dataset.fut){ S.futOpen=Number(t.dataset.fut); fadeView(); render(); window.scrollTo(0,0); }
+  else if (t.dataset.futback){ S.futOpen=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.dview){ S.dview=t.dataset.dview; X.lbAll=false; render(); window.scrollTo(0,0); await discLoad(); render(); }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
@@ -2240,7 +2270,7 @@ function renderPopular(){
     // a friends' pick on the other side of a market where most open bets are on one pick
     let clash = null;
     for (const f of X.fpop){ const c = X.pop.find(p=>p.match_id===f.match_id && p.market_key===f.market_key && p.id!==f.id && !p.player && !f.player && popShare(p)>50); if (c){ clash = [c, f]; break; } }
-    return segs + `<div class="card">${X.fpop.map(r=>`<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${isFut(r)?'NFL futures':esc(vs(r))} · ${esc(names(r))}</small></span>${oddBtn(r, null)}</div>`).join('')}</div>`
+    return segs + `<div class="card">${X.fpop.map(r=>`<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(vs(r))} · ${esc(names(r))}</small></span>${oddBtn(r, null)}</div>`).join('')}</div>`
       + (clash ? `<div class="card"><b>Your friends disagree with the crowd</b><p class="muted small" style="margin:4px 0 0">${popShare(clash[0])}% of open ${esc(marketTitle(clash[0].market_key).toLowerCase())} bets on ${esc(vs(clash[0]))} are on ${esc(fullSel(clash[0]))}. Your friends have ${esc(fullSel(clash[1]))}.</p></div>` : '')
       + '<p class="disclaimer">Open bets from your friends on games that have not kicked off. Usernames only.</p>';
   }
@@ -2250,7 +2280,7 @@ function renderPopular(){
 }
 function popRow(r){
     const n = r.bets ?? r.players, sh = popShare(r), team = r => isFut(r) || [r.home, r.away].includes(r.label) ? r.label : r.home;
-    return `<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))}${isFut(r)?'':' · '+esc(vs(r))} · ${n} bet${n===1?'':'s'}</small>
+    return `<div class="prow">${badge(team(r))}<span class="t"><b>${esc(fullSel(r))}</b><small>${esc(marketTitle(r.market_key))} · ${esc(vs(r))} · ${n} bet${n===1?'':'s'}</small>
       ${sh==null ? '' : `<span class="popbar blue"><i style="width:${sh}%"></i></span><small>${sh}% of bets on this market</small>`}</span>${oddBtn(r, null)}</div>`;
 }
 
@@ -3480,7 +3510,12 @@ function cashOpen(id){ const x = S.bets.find(b=>String(b.id)===String(id) && b.s
 async function cashQuote(){
   const c = S.co; if (!c) return; c.st = 'load'; clearInterval(S.coT); cashDraw();
   let q;
-  try { const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'quote', player: pid, ...cashKey(c.x) } }); q = error || !data ? { ok:false, reason:'busy' } : data; }
+  try {
+    const ask = async fn => { const { data, error } = await sb.functions.invoke(fn, { body: { action:'quote', player: pid, ...cashKey(c.x) } }); return error || !data || data.error ? { ok:false, reason:'busy' } : data; };
+    // futures picks are priced by the futures function; it says "more" when the bet also has game picks
+    q = (c.x.legs || [c.x]).some(isFut) ? await ask('sync-futures') : { more:true };
+    if (q.more) q = await ask('sync-nfl');
+  }
   catch { q = { ok:false, reason:'busy' }; }
   if (S.co !== c) return;
   if (q.ok && q.amount != null){ c.st = 'offer'; c.q = q; c.old = null; cashHold(); }
