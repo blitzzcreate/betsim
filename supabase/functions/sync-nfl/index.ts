@@ -1,4 +1,4 @@
-// BetSim NFL data service.
+// BetSim game data service: NFL, NBA, college football and MLB. Each sport runs on its own schedule ({"sport":"nba"} etc.).
 //  - action "sync" (cron, every 30 min on game days, every 6h on other days): game lines (moneyline/spread/total) for all games,
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
@@ -9,11 +9,26 @@
 // The Odds API key is read from the Supabase secret ODDS_API_KEY — it is never stored in the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SPORT = "americanfootball_nfl";
+// The account's remaining credits are kept on the NFL row of sync_state (one Odds API key serves every sport).
+const QUOTA_KEY = "americanfootball_nfl";
 const API = "https://api.the-odds-api.com/v4";
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 // ESPN turns away requests that do not say who they are, so every ESPN request names this app.
-const espn = (url: string) => fetch(url, { headers: { "User-Agent": "BetSim/1.0 (NFL play-money simulator)", Accept: "application/json" } });
+const espn = (url: string) => fetch(url, { headers: { "User-Agent": "BetSim/1.0 (play-money sports simulator)", Accept: "application/json" } });
+
+type Sport = {
+  id: string; key: string; espn: string; sbq: string; sport: string; league: string;
+  // how old per-game markets may get: close to the start, and further out
+  freshNear: number; freshFar: number;
+};
+const SPORTS: Record<string, Sport> = {
+  nfl: { id: "nfl", key: "americanfootball_nfl", espn: "football/nfl", sbq: "", sport: "American Football", league: "NFL", freshNear: 3600e3, freshFar: 6 * 3600e3 },
+  ncaaf: { id: "ncaaf", key: "americanfootball_ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=300", sport: "American Football", league: "NCAAF", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  nba: { id: "nba", key: "basketball_nba", espn: "basketball/nba", sbq: "", sport: "Basketball", league: "NBA", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  mlb: { id: "mlb", key: "baseball_mlb", espn: "baseball/mlb", sbq: "", sport: "Baseball", league: "MLB", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+};
+const pick = (id: unknown) => (typeof id === "string" && Object.hasOwn(SPORTS, id) ? SPORTS[id] : SPORTS.nfl);
+const sportOf = (key: string) => Object.values(SPORTS).find((s) => s.key === key) ?? SPORTS.nfl;
+const espnBase = (sp: Sport) => `https://site.api.espn.com/apis/site/v2/sports/${sp.espn}`;
 // Up to 10 bookmakers cost the same as one region; the first book in this list that offers a market is used.
 const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers", "hardrockbet", "bovada", "betonlineag"];
 const FEATURED = ["h2h", "spreads", "totals"];
@@ -32,15 +47,18 @@ const scrub = (e: unknown) => String(e instanceof Error ? e.message : e).replace
 // ---------- Odds API helpers ----------
 // kind says which daily budget a request counts against besides the overall total: "props" (per-game markets) or "cash" (cash out).
 // Budget days run midnight to midnight US Eastern.
-async function oddsGet(path: string, params: Record<string, string>, kind: "props" | "cash" | null = null) {
+async function oddsGet(path: string, params: Record<string, string>, kind: "props" | "cash" | null = null, sportKey: string | null = null) {
   const qs = new URLSearchParams({ apiKey, ...params });
   const res = await fetch(`${API}${path}?${qs}`);
   const cost = Number(res.headers.get("x-requests-last") ?? 0);
   const remaining = res.headers.get("x-requests-remaining");
   if (cost) await db.rpc("add_api_usage", { p_credits: cost });
   if (cost && kind === "cash") await db.rpc("add_cashout_usage", { p_credits: cost });
-  if (cost && kind === "props") await db.rpc("add_props_usage", { p_credits: cost });
-  if (remaining) await db.from("sync_state").upsert({ key: SPORT, requests_remaining: remaining });
+  if (cost && kind === "props") {
+    await db.rpc("add_props_usage", { p_credits: cost });
+    if (sportKey) await db.rpc("add_sport_props_usage", { p_sport: sportKey, p_credits: cost });
+  }
+  if (remaining) await db.from("sync_state").upsert({ key: QUOTA_KEY, requests_remaining: remaining });
   if (!res.ok) throw new Error(`${path} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return { data: await res.json(), cost, remaining: remaining ? Number(remaining) : null };
 }
@@ -89,23 +107,33 @@ const norm = (s: string) =>
 type PS = Record<string, any>; // "<group>.<stat>" -> number, plus "team"
 type Play = { team: string; period: number; td: boolean; scorer: string | null; yards: number | null };
 type Ctx = {
-  home: string; away: string; final: { home: number; away: number };
+  sport: Sport; home: string; away: string; final: { home: number; away: number };
   periods: { home: number[]; away: number[] } | null;
   stats: Map<string, PS> | null; tds: string[] | null; scoring: Play[] | null; expired: boolean;
+  // NBA: who scored the game's first basket (null: none yet; "ft": the first points were free throws)
+  firstBasket?: string | null;
 };
 
-async function espnEventId(m: any): Promise<string | null> {
+// ESPN and the Odds API name most teams the same way; college names sometimes differ ("Hawai'i Rainbow Warriors")
+const sameTeam = (espnTeam: any, name: string) => {
+  const n = norm(name);
+  if (norm(espnTeam?.displayName) === n) return true;
+  const loc = norm(espnTeam?.location), nick = norm(espnTeam?.name);
+  return !!loc && !!nick && n.startsWith(loc) && n.endsWith(nick);
+};
+
+async function espnEventId(m: any, sp: Sport): Promise<string | null> {
   if (m.espn_id) return m.espn_id;
   const t = new Date(m.commence_time);
   const days = [new Date(t.getTime() - 86400000), t, new Date(t.getTime() + 86400000)]
     .map((d) => d.toISOString().slice(0, 10).replaceAll("-", ""));
   for (const d of [...new Set(days)]) {
-    const r = await espn(`${ESPN}/scoreboard?dates=${d}`);
+    const r = await espn(`${espnBase(sp)}/scoreboard?dates=${d}${sp.sbq}`);
     if (!r.ok) continue;
     const sb = await r.json();
     for (const e of sb.events ?? []) {
-      const names = (e.competitions?.[0]?.competitors ?? []).map((c: any) => norm(c.team?.displayName));
-      if (names.includes(norm(m.home)) && names.includes(norm(m.away))) {
+      const teams = (e.competitions?.[0]?.competitors ?? []).map((c: any) => c.team);
+      if (teams.some((x: any) => sameTeam(x, m.home)) && teams.some((x: any) => sameTeam(x, m.away))) {
         await db.from("matches").update({ espn_id: e.id }).eq("id", m.id);
         return e.id;
       }
@@ -114,43 +142,68 @@ async function espnEventId(m: any): Promise<string | null> {
   return null;
 }
 
-async function espnContext(m: any): Promise<Partial<Ctx>> {
-  const id = await espnEventId(m);
-  if (!id) return {};
-  const r = await espn(`${ESPN}/summary?event=${id}`);
-  if (!r.ok) return {};
-  const s = await r.json();
-  const comp = s.header?.competitions?.[0];
-  if (!comp?.status?.type?.completed) return {};
-  const periods: any = { home: [], away: [] };
-  for (const c of comp.competitors ?? []) periods[c.homeAway] = (c.linescores ?? []).map((l: any) => Number(l.displayValue ?? l.value ?? 0));
-
+// One player's box score line: "<group>.<stat>" -> number. Split stats ("22/29", "10-17") give both parts.
+export function boxStats(s: any): Map<string, PS> {
   const stats = new Map<string, PS>();
-  const num = (v: string) => parseFloat(String(v)) || 0; // "22/29"->22, "2-5"->2, "-3"->-3
+  const num = (v: string) => parseFloat(String(v)) || 0; // "-3"->-3, "5.2"->5.2
   for (const team of s.boxscore?.players ?? []) {
     const teamName = norm(team.team?.displayName);
     for (const g of team.statistics ?? []) {
+      const grp = g.name ?? g.type ?? "all";
       for (const a of g.athletes ?? []) {
         const name = norm(a.athlete?.displayName);
-        if (!name) continue;
+        // a player who did not play has no stats: he is left out, so his bets are refunded
+        if (!name || a.didNotPlay || !(a.stats ?? []).length) continue;
         const p: PS = stats.get(name) ?? {};
         p.team = teamName;
         (g.keys ?? []).forEach((k: string, i: number) => {
-          const raw = a.stats?.[i] ?? "0";
-          if (k.includes("/")) {
-            const [x, y] = String(raw).split("/").map(Number);
-            const [kx, ky] = k.split("/");
-            p[`${g.name}.${kx}`] = x || 0; p[`${g.name}.${ky}`] = y || 0;
-          } else p[`${g.name}.${k}`] = num(raw);
+          const raw = String(a.stats?.[i] ?? "0");
+          const sep = k.includes("/") ? "/" : k.includes("-") && /^\d+-\d+$/.test(raw) ? "-" : null;
+          if (sep) {
+            const [x, y] = raw.split(sep).map(Number);
+            const [kx, ky] = k.split(sep);
+            p[`${grp}.${kx}`] = x || 0; p[`${grp}.${ky}`] = y || 0;
+          } else p[`${grp}.${k}`] = num(raw);
         });
         stats.set(name, p);
       }
     }
   }
-  // Scoring plays in order ("Chuba Hubbard 3 Yd Rush", "Jalen Coker 15 Yd pass from ...", "... Field Goal")
+  return stats;
+}
+
+// The first basket of an NBA game: the first scoring play. Books settle free throws differently, so a game whose
+// first points were free throws is marked "ft" and those bets are refunded.
+export function firstBasketOf(s: any): string | null {
+  const ids = new Map<string, string>();
+  for (const team of s.boxscore?.players ?? []) for (const g of team.statistics ?? []) for (const a of g.athletes ?? [])
+    if (a.athlete?.id) ids.set(String(a.athlete.id), norm(a.athlete.displayName));
+  const first = (s.plays ?? []).find((p: any) => p.scoringPlay);
+  if (!first) return null;
+  if (/free throw/i.test(first.type?.text ?? "") || /free throw/i.test(first.text ?? "")) return "ft";
+  const who = first.participants?.[0]?.athlete?.id;
+  return who ? ids.get(String(who)) ?? null : null;
+}
+
+async function espnContext(m: any, sp: Sport): Promise<Partial<Ctx>> {
+  const id = await espnEventId(m, sp);
+  if (!id) return {};
+  const r = await espn(`${espnBase(sp)}/summary?event=${id}`);
+  if (!r.ok) return {};
+  const s = await r.json();
+  return contextFrom(s);
+}
+
+export function contextFrom(s: any): Partial<Ctx> {
+  const comp = s.header?.competitions?.[0];
+  if (!comp?.status?.type?.completed) return {};
+  const periods: any = { home: [], away: [] };
+  for (const c of comp.competitors ?? []) periods[c.homeAway] = (c.linescores ?? []).map((l: any) => Number(l.displayValue ?? l.value ?? 0));
+  const stats = boxStats(s);
+  // Football scoring plays in order ("Chuba Hubbard 3 Yd Rush", "Jalen Coker 15 Yd pass from ...", "... Field Goal")
   const scoring: Play[] = [];
   for (const sp of s.scoringPlays ?? []) {
-    const td = /touchdown/i.test(sp.type?.text ?? "");
+    const td = sp.scoringType?.name ? sp.scoringType.name === "touchdown" : /touchdown/i.test(sp.type?.text ?? "");
     const mm = String(sp.text ?? "").match(/^(.+?)\s+(\d+)\s+Yd/i);
     scoring.push({
       team: norm(sp.team?.displayName), period: Number(sp.period?.number ?? 0), td,
@@ -158,20 +211,25 @@ async function espnContext(m: any): Promise<Partial<Ctx>> {
     });
   }
   const tds = scoring.filter((p) => p.td && p.scorer).map((p) => p.scorer!);
-  return { periods, stats, tds, scoring };
+  return { periods, stats, tds, scoring, firstBasket: (s.plays ?? []).length ? firstBasketOf(s) : undefined };
 }
 
 // ---------- Grading ----------
-const PERIOD_RE = /_(q[1-4]|h[12])$/;
+// Periods: quarters and halves (football, basketball), and the first N innings (baseball)
+const PERIOD_RE = /_(q[1-4]|h[12]|1st_\d_innings)$/;
+function periodIdx(period: string, n: number): number[] | null {
+  const all = Array.from({ length: n }, (_, i) => i);
+  const inn = period.match(/^1st_(\d)_innings$/);
+  if (inn) { const k = Number(inn[1]); return n >= k ? all.slice(0, k) : null; } // a game called early has no result for these
+  return ({ q1: [0], q2: [1], q3: [2], q4: [3], h1: [0, 1], h2: all.slice(2) } as Record<string, number[]>)[period] ?? null; // 2nd half includes overtime
+}
 function periodScore(ctx: Ctx, period: string | null): { home: number; away: number } | null {
   if (!period) return ctx.final;
   if (!ctx.periods) return null;
-  const sum = (arr: number[], idx: number[]) => idx.reduce((a, i) => a + (arr[i] ?? 0), 0);
-  const all = (arr: number[]) => arr.map((_, i) => i);
-  const idx: Record<string, (a: number[]) => number[]> = {
-    q1: () => [0], q2: () => [1], q3: () => [2], q4: () => [3], h1: () => [0, 1], h2: (a) => all(a).slice(2), // 2nd half includes OT
-  };
-  return { home: sum(ctx.periods.home, idx[period](ctx.periods.home)), away: sum(ctx.periods.away, idx[period](ctx.periods.away)) };
+  const idx = periodIdx(period, Math.min(ctx.periods.home.length, ctx.periods.away.length) || ctx.periods.home.length);
+  if (!idx) return null;
+  const sum = (arr: number[]) => idx.reduce((a, i) => a + (arr[i] ?? 0), 0);
+  return { home: sum(ctx.periods.home), away: sum(ctx.periods.away) };
 }
 const ou = (label: string, value: number, point: number) => {
   const over = !/^under$/i.test(label) && !/^no$/i.test(label);
@@ -179,7 +237,7 @@ const ou = (label: string, value: number, point: number) => {
   return (value > point) === over ? "won" : "lost";
 };
 
-const STAT: Record<string, (p: PS) => number> = {
+const FB_STAT: Record<string, (p: PS) => number> = {
   pass_yds: (p) => p["passing.passingYards"] ?? 0,
   pass_tds: (p) => p["passing.passingTouchdowns"] ?? 0,
   pass_completions: (p) => p["passing.completions"] ?? 0,
@@ -207,11 +265,37 @@ const STAT: Record<string, (p: PS) => number> = {
   kicking_points: (p) => p["kicking.totalKickingPoints"] ?? 0,
   pats: (p) => p["kicking.extraPointsMade"] ?? 0,
 };
+const b = (k: string) => (p: PS) => p[`all.${k}`] ?? 0;
+const NBA_STAT: Record<string, (p: PS) => number> = {
+  points: b("points"), rebounds: b("rebounds"), assists: b("assists"), threes: b("threePointFieldGoalsMade"),
+  threes_attempts: b("threePointFieldGoalsAttempted"), blocks: b("blocks"), steals: b("steals"), turnovers: b("turnovers"),
+  field_goals: b("fieldGoalsMade"), field_goals_attempted: b("fieldGoalsAttempted"), frees_made: b("freeThrowsMade"), frees_attempts: b("freeThrowsAttempted"),
+  blocks_steals: (p) => b("blocks")(p) + b("steals")(p),
+  points_rebounds_assists: (p) => b("points")(p) + b("rebounds")(p) + b("assists")(p),
+  points_rebounds: (p) => b("points")(p) + b("rebounds")(p),
+  points_assists: (p) => b("points")(p) + b("assists")(p),
+  rebounds_assists: (p) => b("rebounds")(p) + b("assists")(p),
+};
+// how many of points, rebounds, assists, steals and blocks reached 10
+const tens = (p: PS) => ["points", "rebounds", "assists", "steals", "blocks"].filter((k) => b(k)(p) >= 10).length;
+// MLB: batters and pitchers. Outs from innings pitched ("5.2" is 5 innings and 2 outs).
+const MLB_STAT: Record<string, (p: PS) => number> = {
+  batter_hits: (p) => p["batting.hits"] ?? 0, batter_home_runs: (p) => p["batting.homeRuns"] ?? 0, batter_rbis: (p) => p["batting.RBIs"] ?? 0,
+  batter_runs_scored: (p) => p["batting.runs"] ?? 0, batter_walks: (p) => p["batting.walks"] ?? 0, batter_strikeouts: (p) => p["batting.strikeouts"] ?? 0,
+  batter_hits_runs_rbis: (p) => (p["batting.hits"] ?? 0) + (p["batting.runs"] ?? 0) + (p["batting.RBIs"] ?? 0),
+  pitcher_strikeouts: (p) => p["pitching.strikeouts"] ?? 0, pitcher_hits_allowed: (p) => p["pitching.hits"] ?? 0,
+  pitcher_walks: (p) => p["pitching.walks"] ?? 0, pitcher_earned_runs: (p) => p["pitching.earnedRuns"] ?? 0,
+  pitcher_outs: (p) => { const v = p["pitching.fullInnings.partInnings"] ?? 0; return Math.floor(v) * 3 + Math.round((v % 1) * 10); },
+};
 
-const GAME_MARKETS = new Set(["h2h", "h2h_3_way", "spreads", "totals", "team_totals", "correct_score", "btts", "odd_even",
+const FB_GAME = new Set(["h2h", "h2h_3_way", "spreads", "totals", "team_totals", "correct_score", "btts", "odd_even",
   "first_team_to_score", "last_team_to_score", "halftime_fulltime", "overtime", "total_tds", "longest_td_yds", "total_td_yds"]);
+// Basketball and baseball: only lines settled from the score (regulation-only 3-way lines are left out)
+const NBA_GAME = new Set(["h2h", "spreads", "totals", "team_totals", "odd_even", "overtime"]);
+const MLB_GAME = new Set(["h2h", "spreads", "totals", "team_totals", "odd_even"]);
 const TD_MARKETS = new Set(["anytime_td", "1st_td", "last_td", "tds_over"]);
 const PERIOD_NUM: Record<string, number[]> = { q1: [1], q2: [2], q3: [3], q4: [4], h1: [1, 2], h2: [3, 4, 5, 6] };
+const isPlayerKey = (k: string) => /^(player|batter|pitcher)_/.test(k);
 
 function parseKey(k: string) {
   const pm = k.match(PERIOD_RE);
@@ -220,15 +304,29 @@ function parseKey(k: string) {
   return { base, period };
 }
 // Markets we can settle from final scores + ESPN box scores. Anything else is never requested or offered.
-function supported(k: string) {
+export function supported(k: string, sp: Sport = SPORTS.nfl) {
   const { base, period } = parseKey(k);
-  if (!base.startsWith("player_")) return GAME_MARKETS.has(base);
+  const innings = !!period && period.includes("innings");
+  if (sp.id === "nba") {
+    if (innings) return false;
+    if (!isPlayerKey(base)) return NBA_GAME.has(base) && !(period && base === "overtime");
+    if (period) return false;
+    const stat = base.slice(7);
+    return stat in NBA_STAT || stat === "double_double" || stat === "triple_double" || stat === "first_basket";
+  }
+  if (sp.id === "mlb") {
+    if (period && !innings) return false;
+    if (!isPlayerKey(base)) return MLB_GAME.has(base) && !(period && base === "team_totals");
+    return !period && base in MLB_STAT;
+  }
+  if (innings) return false;
+  if (!base.startsWith("player_")) return FB_GAME.has(base);
   const stat = base.slice(7);
   if (period) return stat === "anytime_td";
-  return TD_MARKETS.has(stat) || stat in STAT || stat === "pass_longest_completion";
+  return TD_MARKETS.has(stat) || stat in FB_STAT || stat === "pass_longest_completion";
 }
 
-function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
+export function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
   const { base: key, period } = parseKey(o.market_key);
   const point = o.point == null ? null : Number(o.point);
   const wait = () => (ctx.expired ? "void" : null);
@@ -236,10 +334,11 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
   const inPeriod = (p: Play) => !period || PERIOD_NUM[period].includes(p.period);
   const isHome = (t: string) => norm(t) === norm(ctx.home);
   const isTeam = (t: string) => isHome(t) || norm(t) === norm(ctx.away);
+  const fb = ctx.sport.id === "nfl" || ctx.sport.id === "ncaaf";
 
-  if (!key.startsWith("player_")) {
+  if (!isPlayerKey(key)) {
     const sc = periodScore(ctx, period);
-    if (!sc) return wait();
+    if (!sc) return period && ctx.periods ? "void" : wait();
     const teamScore = (t: string) => (isHome(t) ? sc.home : norm(t) === norm(ctx.away) ? sc.away : null);
     const oppScore = (t: string) => (isHome(t) ? sc.away : sc.home);
     switch (key) {
@@ -279,6 +378,7 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
         return h === res(ht) && f === res(ctx.final) ? "won" : "lost";
       }
     }
+    if (!fb) return "void";
     // Markets built from scoring plays
     if (!ctx.scoring) return wait();
     const plays = ctx.scoring.filter(inPeriod);
@@ -294,9 +394,26 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
   }
 
   // Player markets
-  if (!ctx.stats || !ctx.scoring) return wait();
-  const stat = key.slice("player_".length);
+  if (!ctx.stats) return wait();
   const who = norm(o.player || o.label);
+  if (!fb) {
+    const stat = key.replace(/^player_/, "");
+    if (stat === "first_basket") {
+      if (ctx.firstBasket === undefined) return wait();
+      if (ctx.firstBasket === null || ctx.firstBasket === "ft" || !ctx.stats.has(who)) return "void";
+      return yesNo(ctx.firstBasket === who);
+    }
+    if (!ctx.stats.has(who)) return "void"; // did not play: refunded
+    const p = ctx.stats.get(who)!;
+    if (stat === "double_double") return yesNo(tens(p) >= 2);
+    if (stat === "triple_double") return yesNo(tens(p) >= 3);
+    const fn = ctx.sport.id === "mlb" ? MLB_STAT[key] : NBA_STAT[stat];
+    if (!fn) return "void";
+    const v = fn(p);
+    return point == null ? yesNo(v >= 1) : ou(o.label, v, point);
+  }
+  if (!ctx.scoring) return wait();
+  const stat = key.slice("player_".length);
   const scorers = ctx.scoring.filter((p) => p.td && p.scorer && inPeriod(p)).map((p) => p.scorer!);
   if (/^no touchdown/i.test(o.player || o.label)) {
     return (stat === "1st_td" || stat === "last_td") ? (scorers.length === 0 ? "won" : "lost") : "void";
@@ -319,7 +436,7 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
     if (passers.length !== 1) return "void";
     v = Math.max(0, ...[...ctx.stats.values()].filter((p) => p.team === me.team).map((p) => p["receiving.longReception"] ?? 0));
   } else {
-    const fn = STAT[stat];
+    const fn = FB_STAT[stat];
     if (!fn) return "void";
     v = fn(ctx.stats.get(who) ?? {});
   }
@@ -328,6 +445,7 @@ function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
 }
 
 async function gradeMatch(m: any) {
+  const sp = sportOf(m.sport_key);
   const { data: pend } = await db.from("bets").select("outcome_id").eq("match_id", m.id).eq("status", "pending").not("outcome_id", "is", null);
   const { data: legs } = await db.from("parlay_legs").select("outcome_id").eq("match_id", m.id).eq("status", "pending");
   // cashed-out bets are graded too, so the app can show what letting them ride would have done
@@ -341,10 +459,11 @@ async function gradeMatch(m: any) {
   }
   const expired = m.settled_at && Date.now() - new Date(m.settled_at).getTime() > 72 * 3600 * 1000;
   let extra: Partial<Ctx> = {};
-  try { extra = await espnContext(m); } catch (_) { /* retry next run */ }
+  try { extra = await espnContext(m, sp); } catch (_) { /* retry next run */ }
   const ctx: Ctx = {
-    home: m.home, away: m.away, final: { home: m.home_score, away: m.away_score },
+    sport: sp, home: m.home, away: m.away, final: { home: m.home_score, away: m.away_score },
     periods: extra.periods ?? null, stats: extra.stats ?? null, tds: extra.tds ?? null, scoring: extra.scoring ?? null, expired: !!expired,
+    firstBasket: extra.firstBasket,
   };
   const results = outs.map((o) => ({ id: o.id, result: grade(o, ctx) })).filter((r) => r.result);
   if (results.length) {
@@ -356,15 +475,31 @@ async function gradeMatch(m: any) {
   return paid ?? 0;
 }
 
-async function gradePending() {
-  const { data: pendingMatches } = await db.from("bets").select("match_id, matches!inner(status, source)")
-    .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api");
-  const { data: pendingLegs } = await db.from("parlay_legs").select("match_id, matches!inner(status, source)")
-    .eq("status", "pending").eq("matches.status", "settled").eq("matches.source", "odds_api");
+// A game that won't be played: every pick on it is refunded (parlays count it as a void leg)
+async function voidMatch(id: number) {
+  const { data: pend } = await db.from("bets").select("outcome_id").eq("match_id", id).in("status", ["pending", "cashed"]).not("outcome_id", "is", null);
+  const { data: legs } = await db.from("parlay_legs").select("outcome_id").eq("match_id", id).eq("status", "pending");
+  const ids = [...new Set([...(pend ?? []), ...(legs ?? [])].map((b: any) => b.outcome_id))];
+  if (ids.length) {
+    const { error } = await db.rpc("set_outcome_results", { p_results: ids.map((i) => ({ id: i, result: "void" })) });
+    if (error) throw new Error(`void results: ${error.message}`);
+  }
+  await db.from("matches").update({ status: "void" }).eq("id", id).eq("status", "open");
+  const { data: paid, error } = await db.rpc("apply_outcome_results", { p_match: id });
+  if (error) throw new Error(`void apply: ${error.message}`);
+  return paid ?? 0;
+}
+
+async function gradePending(sp: Sport) {
+  const { data: pendingMatches } = await db.from("bets").select("match_id, matches!inner(status, source, sport_key)")
+    .eq("status", "pending").not("outcome_id", "is", null).eq("matches.status", "settled").eq("matches.source", "odds_api").eq("matches.sport_key", sp.key);
+  const { data: pendingLegs } = await db.from("parlay_legs").select("match_id, matches!inner(status, source, sport_key)")
+    .eq("status", "pending").eq("matches.status", "settled").eq("matches.source", "odds_api").eq("matches.sport_key", sp.key);
   const { data: cashedMatches } = await db.rpc("cashed_ungraded");
   let graded = 0;
   for (const mid of [...new Set([...(pendingMatches ?? []), ...(pendingLegs ?? [])].map((r: any) => r.match_id).concat((cashedMatches ?? []).map(Number)))]) {
     const { data: m } = await db.from("matches").select("*").eq("id", mid).single();
+    if (m?.sport_key !== sp.key) continue;
     graded += await gradeMatch(m);
   }
   return graded;
@@ -373,28 +508,30 @@ async function gradePending() {
 // ---------- Game-day check ----------
 // Only spend API credits on days with an NFL kickoff (US Eastern), or while a game is still awaiting its result.
 const etDate = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-async function gameDayStatus() {
-  const { data } = await db.from("matches").select("commence_time").eq("source", "odds_api").eq("status", "open");
+async function gameDayStatus(sp: Sport) {
+  const { data } = await db.from("matches").select("commence_time").eq("source", "odds_api").eq("sport_key", sp.key).eq("status", "open");
   const today = etDate(new Date());
   const now = Date.now();
   const games = data ?? [];
   const kickoffToday = games.some((g: any) => etDate(g.commence_time) === today);
   // kicked off in the last 2 days and not settled yet (ignores postponed games stuck in the list)
   const awaitingResult = games.some((g: any) => { const t = new Date(g.commence_time).getTime(); return t <= now && now - t < 48 * 3600e3; });
-  return { gameDay: kickoffToday || awaitingResult || games.length === 0, kickoffToday, awaitingResult };
+  return { gameDay: kickoffToday || awaitingResult || games.length === 0, kickoffToday, awaitingResult, none: games.length === 0 };
 }
 
 // ---------- Actions ----------
-async function sync() {
+async function sync(sp: Sport) {
+  const SPORT = sp.key;
   const { data: state } = await db.from("sync_state").select("*").eq("key", SPORT).maybeSingle();
   if (state?.last_run_at && Date.now() - new Date(state.last_run_at).getTime() < SYNC_MIN_INTERVAL_MS) {
     return { skipped: true, reason: "synced recently" };
   }
-  const day = await gameDayStatus();
-  if (!day.gameDay && state?.last_ok_at && Date.now() - new Date(state.last_ok_at).getTime() < OFF_DAY_INTERVAL_MS) {
-    // Off day: refresh lines less often — but still grade finished games whose box scores just arrived (ESPN is free)
-    const graded = await gradePending();
-    return { skipped: true, reason: "no NFL games today (lines refresh every 6h)", bets_graded: graded };
+  const day = await gameDayStatus(sp);
+  // Off day, or a sport out of season (no games listed): refresh lines less often — but still grade finished games
+  // whose box scores just arrived (ESPN is free)
+  if ((!day.gameDay || day.none) && state?.last_ok_at && Date.now() - new Date(state.last_ok_at).getTime() < OFF_DAY_INTERVAL_MS) {
+    const graded = await gradePending(sp);
+    return { skipped: true, reason: `no ${sp.league} games today (lines refresh every 6h)`, bets_graded: graded };
   }
   const ts = new Date().toISOString();
   await db.from("sync_state").upsert({ key: SPORT, last_run_at: ts });
@@ -403,7 +540,7 @@ async function sync() {
   const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, {
     bookmakers: BOOKS.join(","), markets: FEATURED.join(","), oddsFormat: "decimal", dateFormat: "iso",
   });
-  const { data: settledRows } = await db.from("matches").select("external_id").eq("source", "odds_api").neq("status", "open");
+  const { data: settledRows } = await db.from("matches").select("external_id").eq("source", "odds_api").eq("sport_key", SPORT).neq("status", "open");
   const settled = new Set((settledRows ?? []).map((r: any) => r.external_id));
   let upserted = 0;
   const allRows: Row[] = [];
@@ -413,7 +550,7 @@ async function sync() {
     const h = rows0.find((r) => r.market_key === "h2h" && r.label === g.home_team);
     const a = rows0.find((r) => r.market_key === "h2h" && r.label === g.away_team);
     const { data: m, error } = await db.from("matches").upsert({
-      source: "odds_api", external_id: g.id, sport_key: SPORT, sport: "American Football", league: "NFL",
+      source: "odds_api", external_id: g.id, sport_key: SPORT, sport: sp.sport, league: sp.league,
       home: g.home_team, away: g.away_team, commence_time: g.commence_time,
       odds_home: h?.price ?? 1.01, odds_away: a?.price ?? 1.01, odds_draw: null,
       bookmaker: h?.book ?? null, odds_updated_at: ts,
@@ -427,9 +564,24 @@ async function sync() {
   const ids = [...new Set(allRows.map((r) => r.match_id))];
   if (ids.length) await db.from("outcomes").update({ active: false }).in("match_id", ids).in("market_key", FEATURED).lt("updated_at", ts);
 
+  // Games the books stopped listing before they started (a playoff matchup that didn't happen, a postponed game):
+  // their lines come off the board. One still unlisted a day after its start time with no line left isn't being
+  // played, so bets on it are refunded. A game that was on the board at its start keeps waiting for its score.
+  const listed = new Set(games.map((g: any) => g.id));
+  const { data: openRows } = await db.from("matches").select("id, external_id, commence_time").eq("source", "odds_api").eq("sport_key", SPORT).eq("status", "open");
+  const nowMs = Date.now();
+  const unlisted = (openRows ?? []).filter((r: any) => !listed.has(r.external_id));
+  const pulled = unlisted.filter((r: any) => new Date(r.commence_time).getTime() > nowMs).map((r: any) => r.id);
+  if (pulled.length) await db.from("outcomes").update({ active: false }).in("match_id", pulled).eq("active", true);
+  let voided = 0;
+  for (const r of unlisted.filter((r: any) => nowMs - new Date(r.commence_time).getTime() > 24 * 3600e3)) {
+    const { count } = await db.from("outcomes").select("id", { count: "exact", head: true }).eq("match_id", r.id).eq("active", true);
+    if (!count) voided += await voidMatch(r.id);
+  }
+
   // 2) Scores — only when a game has kicked off and isn't settled yet
   let settledCount = 0;
-  const { data: live } = await db.from("matches").select("id").eq("source", "odds_api").eq("status", "open").lt("commence_time", ts).limit(1);
+  const { data: live } = await db.from("matches").select("id").eq("source", "odds_api").eq("sport_key", SPORT).eq("status", "open").lt("commence_time", ts).limit(1);
   if (live?.length) {
     const { data: scores } = await oddsGet(`/sports/${SPORT}/scores`, { daysFrom: "3", dateFormat: "iso" });
     for (const s of scores) {
@@ -447,39 +599,42 @@ async function sync() {
   }
 
   // 3) Grade every finished game that still has pending bets (props may wait for ESPN's final box score)
-  const graded = await gradePending();
+  const graded = await gradePending(sp);
 
   await db.from("sync_state").upsert({
     key: SPORT, last_run_at: new Date().toISOString(), last_ok_at: new Date().toISOString(), last_error: null,
     games_upserted: upserted, games_settled: settledCount,
   });
-  return { ok: true, games: upserted, settled: settledCount, bets_graded: graded };
+  return { ok: true, games: upserted, settled: settledCount, bets_graded: graded, pulled: pulled.length, refunded: voided };
 }
 
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
+  const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
 
-  // Freshness: refresh every 6h, or every hour in the 6h before kickoff
+  // Freshness: NFL every 6h, or every hour in the 6h before kickoff; other sports every 12h, or every 3h close to the start
   const toKick = new Date(m.commence_time).getTime() - Date.now();
-  const maxAge = toKick < 6 * 3600e3 ? 60 * 60e3 : 6 * 3600e3;
+  const maxAge = toKick < 6 * 3600e3 ? sp.freshNear : sp.freshFar;
   if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
-  // On days without NFL games, refresh props less often (every 12h)
-  if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus()).gameDay) {
+  // On days without games, refresh props less often (every 12h)
+  if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus(sp)).gameDay) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
 
   // Budget guard: a daily credit cap for these per-game requests, and a reserve that is never touched
   const { data: cfg } = await db.from("app_config").select("*");
   const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
-  // Only per-game requests count against this cap (not the 30-minute sync or cash out). Days with a kickoff get a bigger cap.
-  const { data: usage } = await db.from("api_usage").select("props").eq("day", etDate(new Date())).maybeSingle();
-  const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", SPORT).maybeSingle();
-  const estimate = m.props_markets ?? 120;
-  const cap = (await gameDayStatus()).kickoffToday ? (conf.props_gameday_credit_budget ?? 2000) : (conf.props_daily_credit_budget ?? 600);
+  // Only per-game requests count against this cap (not the 30-minute sync or cash out). Each sport has its own;
+  // NFL days with a kickoff get a bigger one.
+  const { data: usage } = await db.from("api_usage_sport").select("props").eq("day", etDate(new Date())).eq("sport", SPORT).maybeSingle();
+  const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", QUOTA_KEY).maybeSingle();
+  const estimate = m.props_markets ?? (sp.id === "nfl" ? 120 : 40);
+  const cap = sp.id !== "nfl" ? (conf[`props_budget_${SPORT}`] ?? 600)
+    : (await gameDayStatus(sp)).kickoffToday ? (conf.props_gameday_credit_budget ?? 2000) : (conf.props_daily_credit_budget ?? 600);
   if ((usage?.props ?? 0) + estimate > cap) return { skipped: "daily budget reached", updated_at: m.props_updated_at };
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { skipped: "monthly quota reserve", updated_at: m.props_updated_at };
 
@@ -490,14 +645,14 @@ async function eventMarkets(matchId: number, force = false) {
   if (!claimed?.length) return { fresh: true, updated_at: ts };
 
   try {
-    const { data: avail } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/markets`, { bookmakers: BOOKS.join(",") }, "props");
+    const { data: avail } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/markets`, { bookmakers: BOOKS.join(",") }, "props", SPORT);
     const keys = new Set<string>();
-    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key)) keys.add(mk.key);
+    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key, sp)) keys.add(mk.key);
     if (!keys.size) return { ok: true, markets: 0 };
     const { data: ev, cost } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/odds`, {
       bookmakers: BOOKS.join(","), markets: [...keys].join(","), oddsFormat: "decimal", dateFormat: "iso",
-    }, "props");
-    const rows = outcomeRows(m.id, ev.bookmakers, (k) => !FEATURED.includes(k) && supported(k), ts);
+    }, "props", SPORT);
+    const rows = outcomeRows(m.id, ev.bookmakers, (k) => !FEATURED.includes(k) && supported(k, sp), ts);
     await upsertRows(rows);
     await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${FEATURED.join(",")})`).lt("updated_at", ts);
     const markets = new Set(rows.map((r) => r.market_key)).size;
@@ -511,8 +666,8 @@ async function eventMarkets(matchId: number, force = false) {
 
 // Morning preload: every game that kicks off today (US Eastern) gets its props and alt lines loaded once,
 // earliest kickoff first, so the first person to open a game doesn't wait. Same freshness rules and budget as opening a game.
-async function preload() {
-  const { data } = await db.from("matches").select("id, home, away, commence_time").eq("source", "odds_api").eq("status", "open")
+async function preload(sp: Sport) {
+  const { data } = await db.from("matches").select("id, home, away, commence_time").eq("source", "odds_api").eq("sport_key", sp.key).eq("status", "open")
     .gt("commence_time", new Date().toISOString()).order("commence_time");
   const today = etDate(new Date());
   const games = (data ?? []).filter((g: any) => etDate(g.commence_time) === today);
@@ -552,8 +707,8 @@ function priceFor(ev: any, w: Want) {
   return { outcome_id: w.outcome_id, price: null, book: null, reason: offered ? "no_line" : "paused", detail: line };
 }
 
-async function storePrices(markets: string[], matchId: number | null, events: any[]) {
-  const { data: wanted, error } = await db.rpc("cash_wanted", { p_markets: markets, p_match: matchId });
+async function storePrices(markets: string[], matchId: number | null, events: any[], sportKey: string | null = null) {
+  const { data: wanted, error } = await db.rpc("cash_wanted", { p_markets: markets, p_match: matchId, p_sport: sportKey });
   if (error) throw new Error(`cash_wanted: ${error.message}`);
   const byExt = new Map(events.map((g: any) => [g.id, g]));
   const rows = (wanted ?? []).map((w: Want) => priceFor(byExt.get(w.ext), w));
@@ -568,16 +723,19 @@ async function cashQuote(player: string, kind: string, id: number) {
   if (!need.length) return out(c);
 
   const feat = need.filter((n) => FEATURED.includes(n.market_key)), other = need.filter((n) => !FEATURED.includes(n.market_key));
-  const featKeys = [...new Set(feat.map((n) => n.market_key))];
-  const byMatch = new Map<number, { ext: string; keys: Set<string> }>();
-  for (const n of other) (byMatch.get(n.match_id) ?? byMatch.set(n.match_id, { ext: n.ext, keys: new Set() }).get(n.match_id)!).keys.add(n.market_key);
+  // game lines: one request a sport covers every game, its cost the number of markets asked for
+  const featBy = new Map<string, Set<string>>();
+  for (const n of feat) (featBy.get(n.sport_key) ?? featBy.set(n.sport_key, new Set()).get(n.sport_key)!).add(n.market_key);
+  const featKeys = [...featBy.values()].flatMap((v) => [...v]);
+  const byMatch = new Map<number, { ext: string; sport: string; keys: Set<string> }>();
+  for (const n of other) (byMatch.get(n.match_id) ?? byMatch.set(n.match_id, { ext: n.ext, sport: n.sport_key, keys: new Set() }).get(n.match_id)!).keys.add(n.market_key);
 
   // Budget guard: cash out has its own daily credit cap, and the monthly reserve is never touched
   const estimate = featKeys.length + [...byMatch.values()].reduce((a, v) => a + v.keys.size, 0);
   const { data: cfg } = await db.from("app_config").select("*");
   const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
   const { data: usage } = await db.from("api_usage").select("cashout").eq("day", etDate(new Date())).maybeSingle();
-  const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", SPORT).maybeSingle();
+  const { data: st } = await db.from("sync_state").select("requests_remaining").eq("key", QUOTA_KEY).maybeSingle();
   if ((usage?.cashout ?? 0) + estimate > (conf.cashout_daily_credit_budget ?? 300)) return { ok: false, reason: "budget" };
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { ok: false, reason: "budget" };
 
@@ -585,23 +743,27 @@ async function cashQuote(player: string, kind: string, id: number) {
   const claim = async (key: string) => (await db.rpc("cash_claim", { p_key: key, p_secs: 60 })).data === true;
   const release = async (keys: string[]) => { if (keys.length) await db.from("cash_refresh").delete().in("key", keys); };
   let waiting = false;
-  const mine: string[] = [];
-  for (const k of featKeys) { if (await claim(`f:${k}`)) mine.push(k); else waiting = true; }
-  if (mine.length) {
+  for (const [sportKey, keys] of featBy) {
+    // the NFL keeps its old claim names
+    const cn = (k: string) => sportKey === "americanfootball_nfl" ? `f:${k}` : `f:${sportKey}:${k}`;
+    const mine: string[] = [];
+    for (const k of keys) { if (await claim(cn(k))) mine.push(k); else waiting = true; }
+    if (!mine.length) continue;
     try {
-      // Game lines: one request covers every game, and its cost is the number of markets asked for
-      const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, { bookmakers: BOOKS.join(","), markets: mine.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash");
-      await storePrices(mine, null, games ?? []);
-    } catch (e) { await release(mine.map((k) => `f:${k}`)); throw e; }
+      const { data: games } = await oddsGet(`/sports/${sportKey}/odds`, { bookmakers: BOOKS.join(","), markets: mine.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash");
+      await storePrices(mine, null, games ?? [], sportKey);
+    } catch (e) { await release(mine.map(cn)); throw e; }
   }
-  for (const [matchId, { ext, keys }] of byMatch) {
+  for (const [matchId, { ext, sport: sportKey, keys }] of byMatch) {
     const got: string[] = [];
     for (const k of keys) { if (await claim(`e:${matchId}:${k}`)) got.push(k); else waiting = true; }
     if (!got.length) continue;
     try {
       // Props and other markets: one request per game, only the markets open bets are on
       let ev: any = null;
-      try { ev = (await oddsGet(`/sports/${SPORT}/events/${ext}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash")).data; }
+      // (futures are not one of these sports: as before, they are asked for on the NFL path and come back not found)
+      const path = Object.values(SPORTS).some((x) => x.key === sportKey) ? sportKey : "americanfootball_nfl";
+      try { ev = (await oddsGet(`/sports/${path}/events/${ext}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash")).data; }
       catch (e) { if (!/ (404|422): /.test(String((e as Error).message))) throw e; } // the game is no longer listed
       await storePrices(got, matchId, ev ? [ev] : []);
     } catch (e) { await release(got.map((k) => `e:${matchId}:${k}`)); throw e; }
@@ -620,15 +782,15 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) { /* cron sends {} */ }
   try {
     if (body.action === "event") return json(await eventMarkets(Number(body.match_id)));
-    if (body.action === "preload") return json(await preload());
+    if (body.action === "preload") return json(await preload(pick(body.sport)));
     if (body.action === "quote") {
       if (!/^[0-9a-f-]{36}$/i.test(String(body.player)) || !Number.isFinite(Number(body.id))) return json({ ok: false, reason: "gone" });
       return json(await cashQuote(String(body.player), body.kind === "parlay" ? "parlay" : "single", Number(body.id)));
     }
-    return json(await sync());
+    return json(await sync(pick(body.sport)));
   } catch (e) {
     const msg = scrub(e);
-    await db.from("sync_state").upsert({ key: SPORT, last_error: msg });
+    await db.from("sync_state").upsert({ key: pick(body.sport).key, last_error: msg });
     return json({ error: msg }, 502);
   }
 });

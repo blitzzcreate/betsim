@@ -18,7 +18,7 @@
     if (t!=='light' && t!=='dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = t; })();
 </script>
-<title>BetSim — NFL Betting Simulator</title>
+<title>BetSim — Sports Betting Simulator</title>
 <style>
   :root{--bg:#F3F1EC;--card:#fff;--card2:#F7F6F2;--line:#E2E0DA;--text:#16181D;--muted:#5B6170;--link:#16181D;--good:#15803D;--danger:#B91C1C;--warn:#A16207;
     --onsel:#fff;--shadow:none;--notice-bg:#FEF3C7;--notice-line:#FCD34D;--notice-text:#78350F;--bar:#fff;
@@ -32,6 +32,15 @@
   button{font:inherit;color:inherit;cursor:pointer}
   header{background:var(--bg);padding:calc(env(safe-area-inset-top) + 16px) 18px 0}
   .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto}
+  .sportbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-4px 0;color:inherit}
+  .sportbtn svg{width:22px;height:22px;flex:none;color:var(--accent-ink);transition:transform .2s var(--ease)}.sportbtn[aria-expanded=true] svg{transform:rotate(180deg)}
+  .sportbtn:focus-visible{outline:2px solid var(--accent-ink);outline-offset:4px;border-radius:8px}
+  .smenu{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:none}.smenu.open{display:block}
+  .smenu .box{position:absolute;left:14px;width:min(320px,calc(100vw - 28px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+  .smenu .box button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 0}
+  .smenu .box button+button{border-top:1px solid var(--line)}.smenu .box button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px;border-radius:8px}
+  .smenu .box span{flex:1;min-width:0}.smenu .box b{display:block;font-size:22px;text-transform:uppercase;line-height:1.1}.smenu .box small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .smenu .box button.on b{color:var(--accent-ink)}.smenu .box svg{width:22px;height:22px;flex:none;color:var(--accent-ink)}
   .eyebrow{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
   h1{margin:2px 0 0;font-size:40px;line-height:1}
   .bal{text-align:right;display:flex;align-items:flex-end;gap:10px}
@@ -594,9 +603,10 @@
 </head>
 <body>
 <div id="splash" role="img" aria-label="BetSim is loading"><div class="szm"><i class="sring"></i><div class="slift"><div class="scoin"><div><svg aria-hidden="true" viewBox="0 0 512 512"><clipPath id="spf"><path d="M-124 0 C-76 -100 76 -100 124 0 C76 100 -76 100 -124 0Z"/></clipPath><circle cx="256" cy="256" r="250" fill="#39F27F"/><circle cx="256" cy="256" r="208" fill="#101114"/><g transform="translate(256 256) rotate(-35) scale(1.3)"><path d="M-124 0 C-76 -100 76 -100 124 0 C76 100 -76 100 -124 0Z" fill="#39F27F"/><g clip-path="url(#spf)" fill="#101114"><rect x="-96" y="-90" width="15" height="180"/><rect x="81" y="-90" width="15" height="180"/></g><g stroke="#101114" stroke-width="13" stroke-linecap="round" transform="scale(.56)"><line x1="-70" y1="0" x2="70" y2="0"/><line x1="-48" y1="-24" x2="-48" y2="24"/><line x1="-16" y1="-24" x2="-16" y2="24"/><line x1="16" y1="-24" x2="16" y2="24"/><line x1="48" y1="-24" x2="48" y2="24"/></g></g></svg></div><div class="sback"><svg aria-hidden="true" viewBox="0 0 512 512"><clipPath id="spb"><path d="M-124 0 C-76 -100 76 -100 124 0 C76 100 -76 100 -124 0Z"/></clipPath><circle cx="256" cy="256" r="250" fill="#39F27F"/><circle cx="256" cy="256" r="208" fill="#39F27F"/><circle cx="256" cy="256" r="208" fill="none" stroke="#101114" stroke-width="10"/><g transform="translate(256 256) rotate(-35) scale(1.3)"><path d="M-124 0 C-76 -100 76 -100 124 0 C76 100 -76 100 -124 0Z" fill="#101114"/><g clip-path="url(#spb)" fill="#39F27F"><rect x="-96" y="-90" width="15" height="180"/><rect x="81" y="-90" width="15" height="180"/></g><g stroke="#39F27F" stroke-width="13" stroke-linecap="round" transform="scale(.56)"><line x1="-70" y1="0" x2="70" y2="0"/><line x1="-48" y1="-24" x2="-48" y2="24"/><line x1="-16" y1="-24" x2="-16" y2="24"/><line x1="16" y1="-24" x2="16" y2="24"/><line x1="48" y1="-24" x2="48" y2="24"/></g></g></svg></div></div></div></div></div>
+<div class="smenu" id="smenu"></div>
 <header>
   <div class="top">
-    <div><div class="eyebrow" id="eyebrow">NFL · Play money</div><h1 class="cond" id="pageTitle">GAME DAY</h1></div>
+    <div><div class="eyebrow" id="eyebrow">Play money</div><h1 class="cond" id="pageTitle">GAME DAY</h1></div>
     <div class="bal">
       <div><small id="pname">Bankroll</small><b class="cond" id="balance">—</b></div>
     </div>
@@ -654,14 +664,28 @@
 const sb = supabase.createClient('https://lltcxyqoirmglgqdlrxm.supabase.co', 'sb_publishable_N-kRwXRT-xNKAmyrHjFmew_dwSwF-ld');
 const FEATURED = ['h2h','spreads','totals'];
 
+// Sports on the board. key: the Odds API sport; espn: ESPN's path for scores and team info; sbq: extra scoreboard query
+const SPORTS = {
+  nfl:   { key:'americanfootball_nfl',  label:'NFL', menu:'NFL',              src:'NFL',              espn:'football/nfl',              sbq:'',                    start:'kickoff',     more:'TDs, yards, alt lines' },
+  nba:   { key:'basketball_nba',        label:'NBA', menu:'NBA',              src:'NBA',              espn:'basketball/nba',            sbq:'',                    start:'tip-off',     more:'Points, rebounds, quarters' },
+  ncaaf: { key:'americanfootball_ncaaf',label:'CFB', menu:'College football', src:'college football', espn:'football/college-football', sbq:'&groups=80&limit=300', start:'kickoff',     more:'Props, alt lines, halves' },
+  mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
+};
+const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || 'nfl';
+// a match's sport id (nfl, nba, ncaaf, mlb); bets carry the sport's name instead of its key
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='Baseball' ? 'mlb' : 'nfl';
 const store = { get:k=>{try{return localStorage.getItem(k)}catch{return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}} };
 let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
-const S = { player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
+const S = { sport: SPORTS[store.get('betsim_sport')] ? store.get('betsim_sport') : 'nfl', syncs:{}, player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
   gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
+const SP = () => SPORTS[S.sport];
+const inSport = m => sportId(m)===S.sport;
+// the sport a market belongs to: the open game's, else the one picked in the header
+const ctxSport = () => S.game ? sportId(S.game) : S.sport;
 const money = n => '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const american = d => { d=Number(d); if (d>=2) return '+'+Math.round((d-1)*100); return '−'+Math.round(100/(d-1)); };
@@ -674,7 +698,42 @@ const ago = t => { const m=Math.round((Date.now()-new Date(t))/60000); return m<
 const isFut = x => x?.market_key==='outrights';
 const vs = x => isFut(x) ? (x.away || 'Futures') : `${nick(x.away)} @ ${nick(x.home)}`;
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
-const nick = t => String(t||'').split(' ').slice(-1)[0];
+// Teams outside the NFL: colours, short names and abbreviations from ESPN, matched to the sportsbook's team name
+const TI = { raw:[], memo:new Map(), loaded:new Set() };
+function tinfo(t){
+  if (!t || TEAM[t]) return null;
+  if (TI.memo.has(t)) return TI.memo.get(t);
+  let r = TI.raw.find(x=>x.d===t);
+  if (!r){ const c = TI.raw.filter(x=>x.n && t.endsWith(' '+x.n)); r = c.find(x=>x.l && t.startsWith(x.l+' ')) || (new Set(c.map(x=>x.d)).size===1 ? c[0] : null); }
+  if (r) TI.memo.set(t, r);
+  return r || null;
+}
+const slimTeam = t => ({ d:t.displayName, l:t.location, n:t.name, s:t.shortDisplayName, a:t.abbreviation, c:t.color, c2:t.alternateColor });
+function addTeams(list){
+  const have = new Set(TI.raw.map(x=>x.d)); let added = 0;
+  for (const x of list) if (x?.d && !have.has(x.d)){ TI.raw.push(x); have.add(x.d); added++; }
+  if (added) TI.memo.clear();
+  return added;
+}
+const espn = async p => (await fetch('https://site.api.espn.com/apis/site/v2/sports/'+p)).json();
+// once per sport: the league's team list (NBA, MLB), or this week's and the bowl scoreboards (college). Kept for a week (college: 12 hours).
+async function loadTeams(id){
+  if (id==='nfl' || TI.loaded.has(id)) return 0;
+  TI.loaded.add(id);
+  const ck = 'betsim_teams_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
+  if (c?.t?.length && Date.now()-c.at < (id==='ncaaf' ? 12 : 7*24)*3600e3) return addTeams(c.t);
+  const sp = SPORTS[id], paths = id==='ncaaf' ? [`${sp.espn}/scoreboard?groups=80&limit=300`, `${sp.espn}/scoreboard?seasontype=3&week=1&groups=80&limit=300`] : [`${sp.espn}/teams`];
+  const out = [];
+  await Promise.all(paths.map(async p=>{ try { const d = await espn(p);
+    for (const x of d.sports?.[0]?.leagues?.[0]?.teams || []) out.push(slimTeam(x.team));
+    for (const e of d.events || []) for (const k of e.competitions?.[0]?.competitors || []) out.push(slimTeam(k.team));
+  } catch {} }));
+  if (!out.length){ TI.loaded.delete(id); return 0; }
+  const uniq = [...new Map(out.map(x=>[x.d, x])).values()];
+  store.set(ck, JSON.stringify({ at:Date.now(), t:uniq }));
+  return addTeams(uniq);
+}
+const nick = t => tinfo(t)?.s || String(t||'').split(' ').slice(-1)[0];
 const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimore Ravens':'#241773','Buffalo Bills':'#00338D',
   'Carolina Panthers':'#0085CA','Chicago Bears':'#0B162A','Cincinnati Bengals':'#FB4F14','Cleveland Browns':'#311D00',
   'Dallas Cowboys':'#003594','Denver Broncos':'#FB4F14','Detroit Lions':'#0076B6','Green Bay Packers':'#203731',
@@ -683,9 +742,10 @@ const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimo
   'Minnesota Vikings':'#4F2683','New England Patriots':'#002244','New Orleans Saints':'#D3BC8D','New York Giants':'#0B2265',
   'New York Jets':'#125740','Philadelphia Eagles':'#004C54','Pittsburgh Steelers':'#FFB612','San Francisco 49ers':'#AA0000',
   'Seattle Seahawks':'#002244','Tampa Bay Buccaneers':'#D50A0A','Tennessee Titans':'#4B92DB','Washington Commanders':'#5A1414'};
-const teamColor = t => TEAM[t] || '#3F4654';
+const hexOk = h => /^[0-9a-f]{6}$/i.test(h || '') && !/^(f{6}|f[0-9a-f]f[0-9a-f]f[0-9a-f])$/i.test(h);
+const teamColor = t => { if (TEAM[t]) return TEAM[t]; const i = tinfo(t); return i ? '#' + (hexOk(i.c) ? i.c : hexOk(i.c2) ? i.c2 : '3F4654') : '#3F4654'; };
 const inkOn = hex => { const n=parseInt(hex.slice(1),16), r=n>>16&255, g=n>>8&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 165 ? '#111' : '#fff'; };
-const abbr = t => { const w=String(t||'').split(' '); return w.length>1 ? w.slice(0,-1).join(' ') : ''; };
+const abbr = t => { const i = tinfo(t); if (i) return i.l && i.l!==i.s ? i.l : i.n || ''; const w=String(t||'').split(' '); return w.length>1 ? w.slice(0,-1).join(' ') : ''; };
 const kickPill = m => {
   const g = gameState(m);
   if (g.state==='post') return `<span class="pill">${esc(g.detail.toUpperCase())} · ${g.as}–${g.hs}</span>`;
@@ -710,9 +770,10 @@ function applyTheme(){
 }
 
 // ---------- market naming & grouping ----------
-const PERIOD_RE = /_(q[1-4]|h[12])$/;
-const PERIODS = {q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half'};
-const PORDER = {'':0,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6};
+const PERIOD_RE = /_(q[1-4]|h[12]|1st_\d_innings)$/;
+const PERIODS = {q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half','1st_1_innings':'1st Inning','1st_3_innings':'First 3 Innings','1st_5_innings':'First 5 Innings','1st_7_innings':'First 7 Innings'};
+const PORDER = {'':0,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6,'1st_5_innings':1,'1st_7_innings':2,'1st_3_innings':3,'1st_1_innings':4};
+const isPlayerKey = k => /^(player|batter|pitcher)_/.test(String(k || ''));
 const NAMES = { outrights:'Futures',
   h2h:'Moneyline', h2h_3_way:'3-Way Moneyline', spreads:'Spread', totals:'Total Points', team_totals:'Team Total Points',
   correct_score:'Correct Score', btts:'Both Teams to Score', odd_even:'Total Points Odd/Even', first_team_to_score:'First Team to Score',
@@ -728,6 +789,20 @@ const NAMES = { outrights:'Futures',
   player_sacks:'Sacks', player_solo_tackles:'Solo Tackles', player_tackles_assists:'Tackles + Assists', player_assists:'Tackle Assists',
   player_defensive_interceptions:'Defensive Interceptions', player_field_goals:'Field Goals Made', player_kicking_points:'Kicking Points', player_pats:'Extra Points Made',
 };
+// names that differ by sport
+const NAMES_SP = {
+  nba: { player_points:'Points', player_rebounds:'Rebounds', player_assists:'Assists', player_threes:'Threes Made', player_threes_attempts:'Threes Attempted',
+    player_blocks:'Blocks', player_steals:'Steals', player_blocks_steals:'Blocks + Steals', player_turnovers:'Turnovers',
+    player_points_rebounds_assists:'Points + Rebounds + Assists', player_points_rebounds:'Points + Rebounds', player_points_assists:'Points + Assists', player_rebounds_assists:'Rebounds + Assists',
+    player_field_goals:'Field Goals Made', player_field_goals_attempted:'Field Goals Attempted', player_frees_made:'Free Throws Made', player_frees_attempts:'Free Throws Attempted',
+    player_first_basket:'First Basket', player_first_team_basket:'First Team Basket', player_double_double:'Double-Double', player_triple_double:'Triple-Double',
+    odd_even:'Total Points Odd/Even' },
+  mlb: { spreads:'Run Line', totals:'Total Runs', team_totals:'Team Total Runs', odd_even:'Total Runs Odd/Even',
+    batter_hits:'Hits', batter_home_runs:'Home Runs', batter_rbis:'RBIs', batter_runs_scored:'Runs Scored', batter_walks:'Walks', batter_strikeouts:'Batter Strikeouts',
+    batter_hits_runs_rbis:'Hits + Runs + RBIs', batter_singles:'Singles', batter_doubles:'Doubles', batter_triples:'Triples', batter_stolen_bases:'Stolen Bases',
+    pitcher_strikeouts:'Pitcher Strikeouts', pitcher_hits_allowed:'Hits Allowed', pitcher_walks:'Walks Allowed', pitcher_earned_runs:'Earned Runs', pitcher_outs:'Pitching Outs',
+    pitcher_record_a_win:'Pitcher to Win' },
+};
 function parseKey(k){
   const pm = k.match(PERIOD_RE); const period = pm ? pm[1] : '';
   let base = pm ? k.replace(PERIOD_RE,'') : k;
@@ -735,14 +810,33 @@ function parseKey(k){
   base = base.replace(/^alternate_/,'').replace(/_alternate$/,'');
   return { base, period, alt };
 }
-function marketTitle(k){
+function marketTitle(k, sp = ctxSport()){
   const { base, period, alt } = parseKey(k);
-  const name = NAMES[base] || base.replace(/^player_/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const name = NAMES_SP[sp]?.[base] || NAMES[base] || base.replace(/^(player|batter|pitcher)_/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
   return (alt ? 'Alt ' : '') + name + (period ? ' · ' + PERIODS[period] : '');
 }
-const CATS = ['Popular','Streaks','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
-function category(k){
+const CATS_FB = ['Popular','Streaks','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
+const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Streaks' && c!=='Info'),
+  nba:['Popular','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
+  mlb:['Popular','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'] };
+const CATS = [...new Set(Object.values(CATS_SP).flat())];
+function category(k, sp = ctxSport()){
   const { base, period, alt } = parseKey(k);
+  if (sp==='nba' && base.startsWith('player_')){
+    const s = base.slice(7);
+    if (/^(first_basket|first_team_basket|double_double|triple_double|method_of_first_basket)$/.test(s)) return 'Specials';
+    if (/^(points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals)$/.test(s)) return 'Combos';
+    if (s==='points') return 'Points';
+    if (s==='rebounds') return 'Rebounds';
+    if (s==='assists') return 'Assists';
+    if (/^threes/.test(s)) return 'Threes';
+    if (/^(blocks|steals|turnovers)$/.test(s)) return 'Defense';
+    if (/^(field_goals|frees)/.test(s)) return 'Shooting';
+    return 'Game Props';
+  }
+  if (base.startsWith('batter_')) return 'Batters';
+  if (base.startsWith('pitcher_')) return 'Pitchers';
+  if (/innings$/.test(period)) return base==='team_totals' ? 'Team Totals' : 'Innings';
   if (base.startsWith('player_')){
     const s = base.slice(7);
     if (/^(anytime_td|1st_td|last_td|tds_over)$/.test(s)) return 'TD Scorers';
@@ -759,9 +853,14 @@ function category(k){
   if (/^(h2h|spreads|totals|h2h_3_way)$/.test(base)) return alt ? 'Alt Lines' : 'Game Lines';
   return 'Game Props';
 }
-const POPULAR = ['h2h','spreads','totals','player_anytime_td','player_1st_td','player_pass_yds','player_rush_yds','player_reception_yds','player_receptions'];
+const POPULAR_SP = {
+  nfl:['h2h','spreads','totals','player_anytime_td','player_1st_td','player_pass_yds','player_rush_yds','player_reception_yds','player_receptions'],
+  nba:['h2h','spreads','totals','player_points','player_rebounds','player_assists','player_threes','player_points_rebounds_assists','player_first_basket','player_double_double'],
+  mlb:['h2h','spreads','totals','h2h_1st_5_innings','totals_1st_5_innings','batter_home_runs','batter_hits','batter_total_bases','pitcher_strikeouts','batter_rbis'] };
+POPULAR_SP.ncaaf = POPULAR_SP.nfl;
+const popular = (sp = ctxSport()) => POPULAR_SP[sp] || POPULAR_SP.nfl;
 function marketSort(a,b){
-  const pa=parseKey(a), pb=parseKey(b);
+  const pa=parseKey(a), pb=parseKey(b), POPULAR = popular();
   const ia = POPULAR.indexOf(a), ib = POPULAR.indexOf(b);
   if (ia!==ib) return (ia<0?99:ia)-(ib<0?99:ib);
   return (PORDER[pa.period]-PORDER[pb.period]) || (pa.alt-pb.alt) || marketTitle(a).localeCompare(marketTitle(b));
@@ -813,18 +912,34 @@ async function loadPlayer(name){
   setPlayer(data);
 }
 // Live and final scores from ESPN's public scoreboard (no key needed)
+// ESPN's team name to the sportsbook's (ESPN says "LA Clippers", the books "Los Angeles Clippers")
+function bookName(t, id){
+  const names = [...new Set(S.matches.filter(m=>sportId(m)===id).flatMap(m=>[m.home, m.away]))];
+  if (names.includes(t.displayName)) return t.displayName;
+  const c = names.filter(n=>t.name && n.endsWith(' '+t.name));
+  return c.find(n=>t.location && n.startsWith(t.location+' ')) || (c.length===1 ? c[0] : t.displayName);
+}
+const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/New_York' }).replace(/-/g,'');
+// Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
 async function loadScores(){
-  try {
-    const d = await (await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard')).json();
-    const L = {};
-    for (const e of d.events || []){
-      const c = e.competitions?.[0]; if (!c) continue;
-      const h = c.competitors.find(x=>x.homeAway==='home'), a = c.competitors.find(x=>x.homeAway==='away');
-      if (h && a) L[a.team.displayName+'|'+h.team.displayName] = { id:e.id, state:e.status.type.state, detail:e.status.type.shortDetail, as:Number(a.score), hs:Number(h.score) };
-    }
-    S.live = L;
-    await xLoadBox();
-  } catch {}
+  const jobs = [['nfl', 'football/nfl/scoreboard']], now = Date.now();
+  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl'){
+    const days = new Set(S.matches.filter(m=>sportId(m)===id && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 8*3600e3).map(m=>etDay(m.commence_time)));
+    for (const d of days) jobs.push([id, `${sp.espn}/scoreboard?dates=${d}${sp.sbq}`]);
+  }
+  const res = await Promise.all(jobs.map(([id, p])=>espn(p).then(d=>[id, d], ()=>[id, null])));
+  if (!res[0][1]) return;
+  const L = {};
+  for (const [id, d] of res) for (const e of d?.events || []){
+    const c = e.competitions?.[0]; if (!c) continue;
+    const h = c.competitors.find(x=>x.homeAway==='home'), a = c.competitors.find(x=>x.homeAway==='away');
+    if (!h || !a) continue;
+    if (id!=='nfl') addTeams([slimTeam(h.team), slimTeam(a.team)]);
+    const an = id==='nfl' ? a.team.displayName : bookName(a.team, id), hn = id==='nfl' ? h.team.displayName : bookName(h.team, id);
+    L[an+'|'+hn] = { id:e.id, sp:id, state:e.status.type.state, detail:e.status.type.shortDetail, as:Number(a.score), hs:Number(h.score) };
+  }
+  S.live = L;
+  try { await xLoadBox(); } catch {}
 }
 function gameState(m){
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
@@ -838,10 +953,10 @@ async function loadGames(){
   const since = new Date(Date.now()-30*3600e3).toISOString();
   const [m, s] = await Promise.all([
     sb.from('matches').select('*').eq('source','odds_api').or(`status.eq.open,commence_time.gte.${since}`).order('commence_time').order('id'),
-    sb.from('sync_state').select('*').eq('key','americanfootball_nfl').maybeSingle()
+    sb.from('sync_state').select('*').in('key', Object.values(SPORTS).map(x=>x.key))
   ]);
   if (m.error) return toast(m.error.message);
-  S.matches = m.data; S.sync = s.data;
+  S.matches = m.data; S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
   const ids = m.data.map(x=>x.id);
   if (!ids.length) { S.lines = {}; return; }
   const { data: outs, error } = await sb.from('outcomes').select('*').in('match_id', ids).in('market_key', FEATURED).eq('active', true);
@@ -849,6 +964,8 @@ async function loadGames(){
   index(outs);
   S.lines = {};
   for (const o of outs) (S.lines[o.match_id] ??= []).push(o);
+  // games the books pulled before they started (no line left) and games that won't be played stay off the board
+  S.matches = S.matches.filter(x=>x.status!=='void' && (x.status!=='open' || started(x) || S.lines[x.id]));
 }
 // Futures: championship winner markets (real prices from one sportsbook each). S.fut is a list of { m, outs }, soonest first.
 async function loadFutures(){
@@ -885,7 +1002,7 @@ const futCount = f => futKind(f.m)==='ou' ? new Set(f.outs.map(o=>o.player)).siz
 const futChance = p => { const c = 100/Number(p); return c < 1 ? 'Under 1%' : Math.round(c)+'%'; };
 const futBy = m => 'BY ' + new Date(m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase();
 // teams outside the NFL have no badge colours or short names: use the city's initials, or its first three letters
-const futAbbr = t => ABBR[t] || (w=>w.length > 1 ? w.map(x=>x[0]).join('').slice(0,3) : (w[0] || t).slice(0,3))(String(t).split(' ').slice(0,-1)).toUpperCase();
+const futAbbr = t => ABBR[t] || tinfo(t)?.a || (w=>w.length > 1 ? w.map(x=>x[0]).join('').slice(0,3) : (w[0] || t).slice(0,3))(String(t).split(' ').slice(0,-1)).toUpperCase();
 const futInit = t => (w=>((w[0]||'')[0]||'') + (w.length > 1 ? w.at(-1)[0] : ''))(String(t).split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w))).toUpperCase();
 const futBadge = (t, person) => { const c=teamColor(t); return `<i class="bdg" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(person ? futInit(t) : futAbbr(t))}</i>`; };
 const futRow = (o, closed, person) => { const name = o.player || o.label;
@@ -920,7 +1037,7 @@ const futList = (F, closed, top) => { const held = futHeld(F, !top);
   // near-certain picks lead (they are the favourites); thin ones go last
   return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
 function renderFutures(){
-  const L = S.fut;
+  const L = S.fut?.filter(f=>S.sport==='nfl' || !futNfl(f.m));
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
   const F = S.futOpen ? futOf(S.futOpen) : null;
   const groups = FGROUPS.filter(g=>L.some(f=>futGroup(f.m)===g[0]));
@@ -931,7 +1048,8 @@ function renderFutures(){
     + ' Play money only.</p>';
   const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
   const chips = groups.length > 1 ? `<div class="fgrp">${groups.map(g=>`<button class="chip ${g[0]===G?'on':''}" data-fgroup="${g[0]}">${g[1]}</button>`).join('')}</div>` : '';
-  const list = L.filter(f=>futGroup(f.m)===G).sort((a,b)=>futRank(a.m)-futRank(b.m));
+  const mine = f => String(f.m.sport_key || '').startsWith(SP().key) ? 0 : 1;
+  const list = L.filter(f=>futGroup(f.m)===G).sort((a,b)=>futRank(a.m)-futRank(b.m) || mine(a)-mine(b));
   if (F && list.length > 1)
     return `<button class="back" data-futback="1">‹ ${esc(groups.find(g=>g[0]===G)[1])}</button>
       <div class="src">${futSrc(F.m)} · updated ${ago(F.m.odds_updated_at)}</div>` + head(F) + futList(F, started(F.m)) + note;
@@ -1027,7 +1145,7 @@ function oddBtn(o, top, disabled, row){
 function renderChips(){
   const el = $('#chips');
   if (S.tab==='games' && S.game){
-    const cats = CATS.filter(c => c==='Popular' || c==='Info' || (c==='Streaks' ? stkCands().length>0 : S.outs.some(o=>category(o.market_key)===c)));
+    const cats = (CATS_SP[ctxSport()] || CATS_FB).filter(c => c==='Popular' || c==='Info' || (c==='Streaks' ? stkCands().length>0 : S.outs.some(o=>category(o.market_key)===c)));
     el.style.display='flex'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
@@ -1049,7 +1167,7 @@ function renderChips(){
   el.innerHTML = `<button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
     + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
-const gameDays = () => ['All', ...new Set(S.matches.filter(m=>gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
+const gameDays = () => ['All', ...new Set(S.matches.filter(m=>inSport(m) && gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
 const dayPills = () => { const days = gameDays(); return days.length > 2 ? `<div class="fgrp" role="group" aria-label="Day">${[...days.slice(1), 'All'].map(d=>`<button class="chip cond ${d===S.day?'on':''}" data-day="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''; };
 
 const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
@@ -1058,7 +1176,7 @@ const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Raven
   'Los Angeles Rams':'LAR','Miami Dolphins':'MIA','Minnesota Vikings':'MIN','New England Patriots':'NE','New Orleans Saints':'NO','New York Giants':'NYG',
   'New York Jets':'NYJ','Philadelphia Eagles':'PHI','Pittsburgh Steelers':'PIT','San Francisco 49ers':'SF','Seattle Seahawks':'SEA','Tampa Bay Buccaneers':'TB',
   'Tennessee Titans':'TEN','Washington Commanders':'WAS'};
-const tAbbr = t => ABBR[t] || nick(t).slice(0,3).toUpperCase();
+const tAbbr = t => ABBR[t] || tinfo(t)?.a || nick(t).slice(0,3).toUpperCase();
 const badge = t => { const c=teamColor(t); return `<i class="bdg" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(tAbbr(t))}</i>`; };
 function untilStr(t){
   const mins = Math.round((new Date(t)-Date.now())/60000);
@@ -1076,7 +1194,7 @@ function gameCard(m){
     return `<div class="tr">${badge(team)}<span class="tn cond">${esc(nick(team))}</span><span class="hbs">
       ${homeBtn(sp, sp?signed(Number(sp.point)):null, sp?fullSel(sp):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(ml, null, nick(team)+' to win')}</span></div>`; };
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
-    <button class="gmore" data-game="${m.id}"><span>TDs, yards, alt lines</span><span class="go">More lines ›</span></button></article>`;
+    <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
 }
 const HB_COLS = '<span class="hbcols"><span>SPREAD</span><span>TOTAL</span><span>WINNER</span></span>';
 const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
@@ -1084,7 +1202,7 @@ function liveCard(m, g){
   const n = myBetsOn(m), line = (t, sc, lead) => `<span class="lgr ${lead?'w':''}">${badge(t)}<span class="tn cond">${esc(nick(t))}</span><b class="cond">${sc}</b></span>`;
   return `<button class="lgc ${S.backTo===m.id?'vt-hero':''}" data-game="${m.id}" data-gid="${m.id}" aria-label="${esc(m.away)} ${g.as}, ${esc(m.home)} ${g.hs}, ${esc(g.detail||'live')}">
     <span class="lgh"><span class="live">● ${esc(g.detail||'Live')}</span><span class="xpill">LIVE</span></span>${line(m.away, g.as, g.as>=g.hs)}${line(m.home, g.hs, g.hs>=g.as)}
-    <span class="lgf">Betting closed at kickoff${n ? ` · you have ${n} bet${n===1?'':'s'} on this game` : ''}</span></button>`;
+    <span class="lgf">Betting closed at ${SPORTS[sportId(m)].start}${n ? ` · you have ${n} bet${n===1?'':'s'} on this game` : ''}</span></button>`;
 }
 function liveStrip(live, fin){
   const chip = ({ m, g }) => { const ok = g.as!=null && !Number.isNaN(g.as), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
@@ -1109,12 +1227,18 @@ function gameRow(m, g){
       <span class="gt cond"><span>${esc(nick(m.away))}</span><span>@ ${esc(nick(m.home))}</span></span>
       ${right}<span class="chev" aria-hidden="true">›</span></button>`;
 }
+// empty board: point to the sports that do have games
+function otherSports(){
+  const ids = Object.keys(SPORTS).filter(id=>id!==S.sport && S.matches.some(m=>sportId(m)===id && gameState(m).state==='pre'));
+  return ids.length ? '<br>' + ids.map(id=>`<button class="btn ghost" data-sport="${id}">${esc(SPORTS[id].label)} games ›</button>`).join(' ') : '';
+}
 function renderGames(){
   const inDay = m => S.day==='All' || dayKey(m.commence_time)===S.day;
-  const all = S.matches.filter(inDay).map(m=>({ m, g:gameState(m) }));
+  const all = S.matches.filter(m=>inSport(m) && inDay(m)).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
-  const src = S.sync?.last_ok_at ? `<div class="src">Real NFL odds from US sportsbooks · lines updated ${ago(S.sync.last_ok_at)}</div>` : '';
-  if (!all.length) return dayPills() + src + '<div class="empty"><b>No games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.</div>';
+  const sy = S.syncs[SP().key];
+  const src = sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
+  if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
   let html = dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '');
   if (live.length) html += `<div class="slot cond"><span class="live">● LIVE</span> · BETTING CLOSED</div>` + live.map(x=>gameRow(x.m,x.g)).join('');
   let lastDay = '', lastSlot = '';
@@ -1129,7 +1253,7 @@ function renderGames(){
 }
 function renderMarket(key, outs, open){
   const { base, alt } = parseKey(key);
-  const isPlayer = base.startsWith('player_');
+  const isPlayer = isPlayerKey(base);
   const labels = new Set(outs.map(o=>o.label));
   const ouOnly = [...labels].every(l=>l==='Over'||l==='Under');
   const yesNo = [...labels].every(l=>l==='Yes'||l==='No');
@@ -1193,17 +1317,18 @@ function renderGame(){
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero">${splitHead(m, true)}
     <div class="gbody"><div class="gmeta" style="margin:0"><span>${esc(m.away)} @ ${esc(m.home)}</span><span>${started(m)?'<span class="live">Betting closed</span>':esc(dayKey(m.commence_time))+' · '+esc(timeStr(m.commence_time))}</span></div></div></article>`;
-  if (S.cat==='Info') return head + xGameInfo(m);
-  if (S.cat==='Streaks') return head + xStreaks(m);
+  const nfl = sportId(m)==='nfl', pop = popular();
+  if (S.cat==='Info' && nfl) return head + xGameInfo(m);
+  if (S.cat==='Streaks' && nfl) return head + xStreaks(m);
   const byMarket = new Map();
   for (const o of S.outs){
-    const inCat = S.cat==='Popular' ? POPULAR.includes(o.market_key) : category(o.market_key)===S.cat;
+    const inCat = S.cat==='Popular' ? pop.includes(o.market_key) : category(o.market_key)===S.cat;
     if (inCat) (byMarket.get(o.market_key) ?? byMarket.set(o.market_key,[]).get(o.market_key)).push(o);
   }
   const keys = [...byMarket.keys()].sort(marketSort);
-  const hasPlayers = keys.some(k=>k.startsWith('player_'));
+  const hasPlayers = keys.some(isPlayerKey);
   const updated = m.props_updated_at ? `<div class="src">Props updated ${ago(m.props_updated_at)} · ${S.outs.length.toLocaleString()} odds</div>` : '';
-  let html = head + xInfoStrip(m) + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '');
+  let html = head + (nfl ? xInfoStrip(m) : '') + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '');
   if (hasPlayers) html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const hasMain = keys.some(k=>FEATURED.includes(k));
   const parts = keys.map((k,i)=>renderMarket(k, byMarket.get(k), FEATURED.includes(k) || !!S.q)).filter(Boolean);
@@ -1211,7 +1336,7 @@ function renderGame(){
   else if (S.gameLoading) html += '<div aria-hidden="true">' + [0,1,2].map(()=>'<div class="skmk"><span class="sk" style="width:110px"></span><div class="g"><span class="sk" style="height:46px;border-radius:12px"></span><span class="sk" style="height:46px;border-radius:12px"></span></div></div>').join('') + '</div>';
   else html += `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'No markets in this section yet.'}</div>`;
   if (S.gameLoading && parts.length) html += '<div class="loading small">Refreshing props…</div>';
-  return html + '<p class="disclaimer">Lines a game can’t be settled on are not offered. Bets on players who don’t record a stat are refunded.</p>';
+  return html + `<p class="disclaimer">Lines a game can’t be settled on are not offered. ${sportId(m)==='nba' || sportId(m)==='mlb' ? 'Bets on players who don’t play are refunded.' : 'Bets on players who don’t record a stat are refunded.'}</p>`;
 }
 
 function betTitle(x){
@@ -1220,7 +1345,7 @@ function betTitle(x){
     return { sel: label, market: 'Moneyline' };
   }
   const o = { market_key:x.market_key, label:x.sel_label, player:x.sel_player, point:x.sel_point };
-  return { sel: fullSel(o), market: marketTitle(x.market_key) };
+  return { sel: fullSel(o), market: marketTitle(x.market_key, sportId(x)) };
 }
 const legNow = (l, x) => { if (x.status!=='pending') return ''; const s = legLive({ ...l, legStatus:l.status }); return s.k==='pre' || ['won','lost','void'].includes(l.status) ? '' : ` <small class="lvs sw-${swCls(s)}">· ${esc(s.text)}</small>`; };
 function renderBets(){
@@ -1251,7 +1376,7 @@ function renderBets(){
     if (x.legs){
       const sels = x.legs.map(l=>fullSel({market_key:l.market_key,label:l.sel_label,player:l.sel_player,point:l.sel_point}));
       title = `${x.legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i>`; sub = esc(sels.join(' · '));
-      detail = xParlayTrack(x) + x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
+      detail = xParlayTrack(x) + x.legs.map((l,i)=>`<div class="pl"><span class="dot ${esc(l.status)}"></span><span><b>${esc(sels[i])}</b> ${fmtOdds(l.odds)} <small>· ${esc(marketTitle(l.market_key, sportId(l)))} · ${esc(vs(l))}</small>${legNow(l, x)}</span></div>`).join('')
         + kv('Stake', money(stake)) + (x.cashed ? kv('Cashed out for', money(x.payout)) : '') + (x.status==='pending' ? '<p style="margin:6px 0 0">Settles when every pick is decided. One miss loses the parlay; void picks drop out.</p>' : '');
     } else {
       const t = betTitle(x);
@@ -1537,10 +1662,48 @@ function renderProfile(){
     <p class="disclaimer">Play money only. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
 
+const CHEV_DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// what the sport menu says under each sport: live games, then how many games and when
+function sportLine(id){
+  const ms = S.matches.filter(m=>sportId(m)===id), live = ms.filter(m=>gameState(m).state==='in').length;
+  const up = ms.filter(m=>gameState(m).state==='pre').sort((a,b)=>new Date(a.commence_time)-new Date(b.commence_time));
+  if (!up.length) return live ? `${live} live now` : 'No games on the board yet';
+  const today = dayKey(Date.now()), first = dayKey(up[0].commence_time), last = dayKey(up.at(-1).commence_time);
+  const nFirst = up.filter(m=>dayKey(m.commence_time)===first).length;
+  const lead = live ? `${live} live · ` : '';
+  if (first===today) return lead + `${nFirst} game${nFirst===1?'':'s'} today` + (up.length > nFirst ? ` · ${up.length} on the board` : '');
+  return lead + `${up.length} game${up.length===1?'':'s'} · ${first}${last!==first ? ' to '+last : ''}`;
+}
+function openSportMenu(){
+  const el = $('#smenu'), b = $('#sportBtn'); if (!el || !b) return;
+  S.smenu = true; b.setAttribute('aria-expanded','true');
+  el.innerHTML = `<div class="box" role="menu" aria-label="Sport" style="top:${Math.round(b.getBoundingClientRect().bottom + 8)}px">${Object.entries(SPORTS).map(([id, sp])=>
+    `<button role="menuitemradio" aria-checked="${id===S.sport}" class="${id===S.sport?'on':''}" data-sport="${id}"><span><b class="cond">${esc(sp.menu)}</b><small>${esc(sportLine(id))}</small></span>${id===S.sport ? CHECK : ''}</button>`).join('')}</div>`;
+  el.classList.add('open');
+  el.querySelector('button.on')?.focus();
+}
+function closeSportMenu(refocus){
+  if (!S.smenu) return; S.smenu = false;
+  $('#smenu')?.classList.remove('open'); $('#sportBtn')?.setAttribute('aria-expanded','false');
+  if (refocus) $('#sportBtn')?.focus();
+}
+async function setSport(id){
+  closeSportMenu();
+  if (!SPORTS[id]) return;
+  if (location.hash) history.replaceState(null,'',location.pathname);
+  const same = id===S.sport;
+  S.sport = id; store.set('betsim_sport', id); S.game = null; S.tab = 'games'; S.gview = 'games'; S.day = 'All'; S.cat = 'Popular'; S.futOpen = null;
+  if (!same) fadeView();
+  render(); window.scrollTo(0,0); $('#sportBtn')?.focus();
+  if (await loadTeams(id)) render();
+}
 function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
-  $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
-  $('#eyebrow').textContent = S.tab==='games' && !S.game && S.day!=='All' ? 'NFL · '+S.day : S.tab==='profile' ? (S.player?.name || 'Play money') : 'NFL · Play money';
+  const pickSport = S.tab==='games' && !S.game;
+  if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(SP().menu)}. Change sport">${esc(SP().label)}${CHEV_DN}</button>`;
+  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  $('#eyebrow').textContent = pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   const nMsg = Number(X.inbox?.unread || 0), mb = $('#msgBadge'); mb.textContent = nMsg; mb.classList.toggle('show', nMsg>0);
@@ -1573,8 +1736,8 @@ function togglePick(o){
 // Same-game picks that depend on each other can't share a parlay (mirrors pick_groups() in the database):
 // spread/alt spread/moneyline, total/alt total, a player's stat and its alt line, a player's TD markets...
 function pickGroups(key, player){
-  const m = key.match(/_(q[1-4]|h[12])$/), per = m ? '_'+m[1] : '', pl = player || '';
-  const b = key.replace(/_(q[1-4]|h[12])$/,'').replace(/_alternate$/,'').replace(/^alternate_/,'');
+  const m = key.match(PERIOD_RE), per = m ? '_'+m[1] : '', pl = player || '';
+  const b = key.replace(PERIOD_RE,'').replace(/_alternate$/,'').replace(/^alternate_/,'');
   const P = s => `p:${pl}:${s}${per}`;
   if (['h2h','h2h_3_way','spreads'].includes(b)) return ['side'+per];
   if (b==='totals') return ['total'+per];
@@ -1586,7 +1749,12 @@ function pickGroups(key, player){
   if (b==='player_pass_rush_yds') return [P('pass_yds'), P('rush_yds')];
   if (b==='player_rush_reception_yds') return [P('rush_yds'), P('reception_yds')];
   if (b==='player_pass_rush_reception_yds') return [P('pass_yds'), P('rush_yds'), P('reception_yds')];
+  const NB = { player_points_rebounds_assists:['points','rebounds','assists'], player_double_double:['points','rebounds','assists'], player_triple_double:['points','rebounds','assists'],
+    player_points_rebounds:['points','rebounds'], player_points_assists:['points','assists'], player_rebounds_assists:['rebounds','assists'], player_blocks_steals:['blocks','steals'],
+    batter_hits_runs_rbis:['batter_hits','batter_runs_scored','batter_rbis'] };
+  if (NB[b]) return NB[b].map(x=>`p:${pl}:${x}`);
   if (b.startsWith('player_')) return [P(b.slice(7))];
+  if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
 }
 const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && pickGroups(a.market_key,a.player).some(g=>pickGroups(b.market_key,b.player).includes(g));
@@ -1596,7 +1764,7 @@ function syncSlip(){
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(marketTitle(o.market_key))+(m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
@@ -1627,7 +1795,7 @@ function openStart(mode){
   const welcome = mode==='welcome';
   $('#startTitle').textContent = welcome ? 'WELCOME TO BETSIM' : 'START OVER';
   $('#startText').innerHTML = welcome
-    ? 'Bet on real NFL odds with play money. How much do you want to start with?'
+    ? 'Bet on real NFL, NBA, college football and MLB odds with play money. How much do you want to start with?'
     : '<span class="warn">This deletes all your bets, including open ones, and resets your stats.</span> Choose your new starting bankroll.';
   $('#startGo').textContent = welcome ? 'Start betting' : 'Reset bets & stats';
   $('#startCancel').style.display = welcome ? 'none' : 'block';
@@ -1783,7 +1951,7 @@ function betType(x){
   if (b==='totals' || b==='team_totals') return 'Total';
   if (b.startsWith('h2h')) return 'Moneyline';
   if (/^player_(anytime_td|1st_td|last_td|tds_over)$/.test(b)) return 'TD scorers';
-  if (b.startsWith('player_')) return 'Player props';
+  if (isPlayerKey(b)) return 'Player props';
   return 'Other';
 }
 function insightData(){
@@ -1938,7 +2106,7 @@ function openLogin(mode){
        ${fld('lgPin2','Type the PIN again','type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}
        <button class="btn" id="lgNew">Create account</button>
        <p class="lgnote">No email needed. Your username and PIN are how you get back in on any phone.</p>`;
-  $('#loginBox').innerHTML = `<div class="lgwrap"><h1 class="cond lgbrand">BETSIM</h1><p class="lgtag">Real NFL odds. Play money.</p>
+  $('#loginBox').innerHTML = `<div class="lgwrap"><h1 class="cond lgbrand">BETSIM</h1><p class="lgtag">Real sportsbook odds. Play money.</p>
     ${m==='code' || m==='recover' ? '' : `<div class="seg"><button data-lmode="create" class="${m==='create'?'on':''}">Create account</button><button data-lmode="signin" class="${m==='signin'?'on':''}">Sign in</button></div>`}
     ${body}</div>`;
   $('#loginDlg').classList.add('open');
@@ -2049,10 +2217,13 @@ async function route(){
 }
 window.addEventListener('hashchange', route);
 
+document.addEventListener('click', e=>{ if (S.smenu && e.target.id==='smenu') closeSportMenu(true); });
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
+  if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
+  if (t.dataset.sport){ await setSport(t.dataset.sport); return; }
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
   else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); if (S.tab==='discover'){ await discLoad(); discSeen(); render(); } }
   else if (t.dataset.bet){ const k=t.dataset.bet; S.openBets.has(k) ? S.openBets.delete(k) : S.openBets.add(k); render(); }
@@ -2214,6 +2385,9 @@ document.addEventListener('click', async e=>{
   }
 });
 document.addEventListener('keydown', e=>{
+  if (S.smenu && e.key==='Escape'){ e.preventDefault(); closeSportMenu(true); return; }
+  if (S.smenu && (e.key==='ArrowDown' || e.key==='ArrowUp')){ e.preventDefault(); const bs = [...document.querySelectorAll('#smenu button')], i = bs.indexOf(document.activeElement);
+    bs[(i + (e.key==='ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus(); return; }
   if (e.key==='Enter' && e.target.closest?.('#loginBox')){ e.preventDefault(); $('#loginBox .btn')?.click(); }
 });
 document.addEventListener('input', e=>{
@@ -2690,7 +2864,7 @@ const PSHORT = { pass_yds:'Pass yds', pass_tds:'Pass TDs', pass_completions:'Com
 const PLONG = { td:'touchdowns', pass_yds:'passing yards', rush_yds:'rushing yards', reception_yds:'receiving yards', receptions:'receptions', pass_tds:'passing touchdowns', pass_completions:'completions', pass_attempts:'pass attempts', rush_attempts:'carries' };
 // which game-log stat a market is about; nothing for quarter and half markets (the log is whole games)
 function statOf(key){
-  const { base, period } = parseKey(key); if (period || !base.startsWith('player_')) return null;
+  const { base, period } = parseKey(key); if (period || !base.startsWith('player_') || (S.game && sportId(S.game)!=='nfl')) return null;
   const st = base.slice(7); return ['anytime_td','1st_td','last_td','tds_over'].includes(st) ? 'td' : st in GLSTAT ? st : null;
 }
 const PL_IC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
@@ -3733,7 +3907,7 @@ async function xLoadBox(){
   const need = new Set();
   const pool = [...(S.bets || []), ...(X.feed || [])].filter(x=>x.status==='pending').flatMap(x=>x.legs || [x]);
   for (const l of pool)
-    if (String(l.market_key || '').startsWith('player_') && started(l)){ const g = S.live?.[l.away+'|'+l.home]; if (g && g.state!=='pre' && g.id) need.add(l.away+'|'+l.home); }
+    if (String(l.market_key || '').startsWith('player_') && started(l)){ const g = S.live?.[l.away+'|'+l.home]; if (g && g.state!=='pre' && g.id && (g.sp || 'nfl')==='nfl') need.add(l.away+'|'+l.home); }
   X.box ??= {};
   await Promise.all([...need].map(async k=>{
     const g = S.live[k], c = X.box[k]; if (c && (c.final || Date.now() - c.at < 20000)) return;
@@ -4148,7 +4322,8 @@ setTimeout(dropSplash, 12000); // never leave the loading screen stuck over the 
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>{ if (store.get('betsim_theme')==='auto') applyTheme(); });
 await loadPlayer();
-await Promise.all([loadGames(), loadFutures(), loadBets(), loadScores()]);
+await Promise.all([loadGames(), loadFutures(), loadBets(), loadTeams(S.sport)]);
+await loadScores();
 // keep the loading screen up until the coin has landed and the ring has pulsed once
 await new Promise(res=>setTimeout(res, Math.max(0, 1750 - performance.now())));
 S.booted = true;
@@ -4164,6 +4339,7 @@ if (!lr.error && !S.login) xIntro(()=>openLogin('create'));
 else if (S.player && S.player.onboarded === false) openStart('welcome');
 initPush().catch(()=>{});
 xBoot().catch(()=>{});
+Promise.all(Object.keys(SPORTS).filter(id=>S.matches.some(m=>sportId(m)===id) || S.bets.some(x=>sportId(x)===id)).map(loadTeams)).then(n=>{ if (n.some(Boolean)) render(); });
 </script>
 </body>
 </html>
