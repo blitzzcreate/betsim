@@ -515,6 +515,8 @@
   .frow>.fteam{flex:1;min-width:0;min-height:46px;background:none;border:0;padding:0;text-align:left;color:inherit;font-size:20px;font-weight:700;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .frow>.fteam small{display:block;font:700 12px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-transform:none;color:var(--accent-ink);letter-spacing:0;margin-top:1px}
   .fall{display:block;width:100%;min-height:44px;margin:0 0 8px;background:none;border:0;color:var(--accent-ink);font-weight:700;font-size:14px}
+  .yfut{background:var(--card);border-radius:16px;padding:4px 14px;margin:0 0 10px}.yfh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px}.yfh b{font-size:17px;letter-spacing:.5px}.yfh small{font-size:12px;color:var(--muted)}
+  .yfr{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left}.yfr .t{flex:1;min-width:0}.yfr .t b,.yfr .t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.yfr .t b{font-weight:600}.yfr small{font-size:12px;color:var(--muted)}.yfr .p{text-align:right;flex:none}.yfr .p b{display:block;font:700 17px var(--num);white-space:nowrap}.yfr .p i{font-style:normal;color:var(--muted);margin:0 5px}.yfr .p small.sw-ok{color:var(--accent-ink)}.yfr .p small.sw-no{color:var(--danger)}
   .futc{padding:0 14px 10px 16px}.futc>div{display:flex;gap:8px}.futc>div>span{flex:1;background:var(--card2);border-radius:10px;padding:7px 10px}.futc>div small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.3px}.futc>div b{font:700 20px var(--num)}.futc>small{display:block;font-size:12px;color:var(--muted);margin-top:7px;line-height:1.4}.futc>small.sw-ok{color:var(--accent-ink)}.futc>small.sw-no{color:var(--danger)}
   /* extras: social, duels, game info, notes, onboarding, limits */
   .fav{width:34px;height:34px;border-radius:50%;background:var(--card2);color:var(--text);font-family:var(--num);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -947,6 +949,17 @@ function futLine(x){
             : now > got ? ['sw-no', 'This pick now pays more than when you bet.'] : ['', 'Same price as when you bet.'];
   return `<div class="futc"><div><span><small>YOU GOT</small><b>${fmtOdds(got)}</b></span><span><small>PRICE NOW</small><b>${now == null ? '—' : fmtOdds(now)}</b></span></div><small class="${say[0]}">${say[1]}</small></div>`;
 }
+// My Bets: every open futures bet in one card, the price you took next to the price now. Tap a row to jump to the bet.
+function yourFutures(){
+  if (!S.fut) return '';
+  const list = S.bets.filter(x=>x.status==='pending' && !x.legs && isFut(x) && x.outcome_id != null);
+  if (!list.length) return '';
+  const rows = list.map(x=>{ const o = S.byId.get(x.outcome_id), got = Number(x.odds), now = o?.active ? Number(o.price) : null;
+    const [cls, tag] = now == null ? ['sw-pre', 'Not priced now'] : now < got ? ['sw-ok', 'You got the better price'] : now > got ? ['sw-no', 'Pays more now'] : ['sw-pre', 'Same price'];
+    return `<button class="yfr" data-futjump="${esc(String(x.id))}"><span class="t"><b>${esc(fullSel({ market_key:x.market_key, label:x.sel_label, player:x.sel_player, point:x.sel_point }))}</b><small>${esc(x.home || 'Futures')} · ${money(Number(x.stake)).replace('.00','')} bet</small></span>`
+      + `<span class="p"><b>Got ${fmtOdds(got)}<i>·</i>now ${now == null ? '—' : fmtOdds(now)}</b><small class="${cls}">${tag}</small></span></button>`; }).join('');
+  return `<div class="yfut"><div class="yfh"><b class="cond">YOUR FUTURES</b><small>${list.length} open</small></div>${rows}</div>`;
+}
 async function loadBets(){
   const [b, p, cv] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots()]);
   if (b.error) return toast(b.error.message);
@@ -1229,7 +1242,7 @@ function renderBets(){
   const head = yRecapBanner() + `<div class="bsum">${stats}${seg}</div>` + startLine;
   if (!shown.length) return head + `<div class="empty">${f==='open'?`<b>No open bets</b>Everything you’ve placed has settled.${games}`:'<b>No settled bets yet</b>Bets settle on their own after each game.'}</div>` + reset;
   const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-  return head + (f==='settled' ? '' : xProjected()) + xTagChips() + shown.map(x=>{
+  return head + (f==='settled' ? '' : xProjected() + yourFutures()) + xTagChips() + shown.map(x=>{
     const stake = Number(x.stake), id = String(x.id), open = S.openBets.has(id);
     const cpl = Number(x.payout)-stake;
     const res = x.cashed ? [(cpl>=0?'+':'−')+money(Math.abs(cpl)), 'Cashed out'] : x.status==='won' ? ['+'+money(Number(x.payout)-stake), 'Won'] : x.status==='lost' ? ['−'+money(stake), 'Lost']
@@ -2049,6 +2062,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
+  else if (t.dataset.futjump){ const id = t.dataset.futjump; S.openBets.add(id); render(); requestAnimationFrame(()=>document.querySelector(`[data-bet="${CSS.escape(id)}"]`)?.closest('.bc')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })); }
   else if (t.dataset.gview){ if (S.gview===t.dataset.gview && !S.futOpen) return; S.gview=t.dataset.gview; S.futOpen=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.fgroup){ S.futGroup=t.dataset.fgroup; S.futOpen=null; S.futTeam=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.futteam){ S.futTeam = S.futTeam===t.dataset.futteam ? null : t.dataset.futteam; render(); }
