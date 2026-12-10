@@ -217,7 +217,7 @@
   .szr{display:grid;grid-template-columns:96px 1fr 62px;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.szr>span{display:flex;flex-direction:column;min-width:0}.szr small{font-size:12px;color:var(--muted)}.szr>b{text-align:right;white-space:nowrap}.szr .popbar{margin:0 0 3px}
   .coachbox{border:1px solid var(--warn);border-radius:14px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:4px}.coachbox small{font-size:12px;color:var(--muted);line-height:1.4}
   .cmeter{position:relative;height:8px;border-radius:4px;background:var(--card2);margin:8px 0 2px}.cmeter i{display:block;height:8px;border-radius:4px;background:var(--accent-ink);opacity:.5}.cmeter u{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--warn)}
-  .cchips{display:flex;flex-wrap:wrap;gap:6px}.cchips button{border:0;border-radius:999px;min-height:36px;padding:8px 14px;font-size:13px;font-weight:700;background:var(--card2);color:var(--text);white-space:nowrap}.cchips button.on{background:var(--accent);color:var(--onaccent)}.cchips button:disabled{opacity:.5}
+  .cchips{display:flex;flex-wrap:wrap;gap:6px}.cchips button{border:0;border-radius:999px;min-height:36px;padding:8px 14px;font-size:13px;font-weight:700;background:var(--card2);color:var(--text);white-space:nowrap}.cchips button.on{background:var(--accent);color:var(--onaccent)}.cchips button.on .muted{color:inherit;opacity:.65}.cchips button:disabled{opacity:.5}
   .recapb{display:flex;align-items:stretch;gap:4px;background:var(--card);border:1px solid var(--accent-ink);border-radius:16px;margin:0 0 10px}.recapb .go{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 12px}.recapb small{font-size:12px;color:var(--muted)}.recapb .x2{background:none;border:0;color:var(--muted);min-width:44px;font-size:15px}
   .story{display:flex;flex-direction:column;gap:10px;min-height:430px}.story .segs{display:flex;gap:4px}.story .segs i{flex:1;height:3px;border-radius:2px;background:var(--line)}.story .segs i.on{background:var(--text)}
   .story .hd{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.5px}.story .body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
@@ -2811,7 +2811,17 @@ addEventListener('scroll', ()=>{ const h=document.querySelector('header'), y=scr
 const X = { lb:null, lbPeriod:'week', lbMetric:'profit', lbScope:'all', pop:null, feed:null, fr:null, leagues:null, league:null, duels:null, duel:null,
   limits:null, info:{}, infoOpen:false, tags:new Set(), copied:null, edit:null, chal:null, lgMode:'join', intro:0, coach:-1, seen:0, close:null, myRx:null, rxOpen:null, lgTab:'standings', chat:null, chatJ:null };
 const DEF_TAGS = ['Gut feel','Research','Tailing','Hedge'];
-const KIND = { sunday:'Sunday showdown', week:'Full week', pickem:'Pick’em' };
+const KIND = { day:'One-day duel', sunday:'Sunday showdown', week:'Full week', pickem:'Pick’em' };
+// a duel's sport: one sport, or every sport on the board (null)
+const duelSport = d => d?.sport ? SPORTS[sportOfKey(d.sport)].label : 'All sports';
+// the games a duel of this kind and sport would cover, from the board (mirrors priv.duel_games and create_duel)
+function chalGames(kind, sp){
+  const now = Date.now(), up = S.matches.filter(m=>m.status==='open' && new Date(m.commence_time) > now && (sp==='all' || sportId(m)===sp));
+  if (kind==='day'){ const d = up.map(m=>etDay(m.commence_time)).sort()[0]; return d ? up.filter(m=>etDay(m.commence_time)===d) : []; }
+  if (kind==='sunday') return up.filter(m=>new Date(m.commence_time).toLocaleDateString('en-US',{ timeZone:'America/New_York', weekday:'short' })==='Sun' && new Date(m.commence_time)-now < 7*864e5);
+  const end = new Date(); end.setDate(end.getDate() + ((9 - end.getDay()) % 7 || 7)); end.setHours(0,0,0,0); // through Monday night
+  return up.filter(m=>new Date(m.commence_time) < end);
+}
 const rpc = async (fn, args={}) => { const { data, error } = await sb.rpc(fn, args); if (error){ toast(error.message); return undefined; } return data ?? null; };
 const fav = (n, me) => `<span class="fav ${me?'me':''}" aria-hidden="true">${esc(String(n||'?').slice(0,2).toUpperCase())}</span>`;
 const pm = (v, txt) => `<b class="xnum ${v>0?'pos':v<0?'neg':''}">${txt ?? sp(v)}</b>`;
@@ -2954,7 +2964,7 @@ const duelPct = (v, d) => pct1(Number(v)/(Number(d.budget) || 100)*100);
 function duelLine(d){
   const st = d.status==='pending' ? (d.incoming ? 'Challenged you' : 'Waiting for them') : d.status==='done' ? (d.won==='me' ? 'You won' : d.won==='tie' ? 'Tie' : 'They won')
     : d.kind==='pickem' ? `${d.me.score}–${d.them.score}` : `${duelPct(d.me.score, d)} vs ${duelPct(d.them.score, d)}`;
-  return `<div class="lrow">${fav(d.them.name)}<span class="t"><b>${esc(KIND[d.kind])} vs ${esc(d.them.name)}</b><small>${esc(st)}</small></span>${
+  return `<div class="lrow">${fav(d.them.name)}<span class="t"><b>${esc(KIND[d.kind])} vs ${esc(d.them.name)}</b><small>${esc(duelSport(d))} · ${esc(st)}</small></span>${
     d.status==='pending' && d.incoming ? `<button class="mini on" data-dacc="${d.id}">Accept</button><button class="mini" data-ddec="${d.id}" aria-label="Decline">✕</button>`
     : `<button class="mini" data-duel="${d.id}">Open</button>`}</div>`;
 }
@@ -2975,11 +2985,17 @@ function renderFriends(){
     <p class="disclaimer">Friends can see your bets, record and return. Your username is @${esc(S.login)}.</p>`;
 }
 function openChallenge(name){
-  X.chal = { name, kind: X.chal?.kind || 'sunday' };
-  const opt = (k, s) => `<button class="opt ${X.chal.kind===k?'on':''}" data-ckind="${k}"><span><b>${KIND[k]}</b><small>${s}</small></span><i></i></button>`;
+  X.chal = { name, kind: X.chal?.kind || 'day', sport: X.chal?.sport || 'all' };
+  const C = X.chal, sports = ['all', ...Object.keys(SPORTS).filter(id=>S.matches.some(m=>sportId(m)===id && m.status==='open' && !started(m)))];
+  if (!sports.includes(C.sport)) C.sport = 'all';
+  const g = k => chalGames(k, C.sport), cnt = k => { const n = g(k).length; return n ? ` · ${n} game${n===1?'':'s'}` : ''; };
+  const dayG = g('day'), dayWhen = dayG.length ? (etDay(dayG[0].commence_time)===etDay(Date.now()) ? 'today’s games' : 'games on '+dayKey(dayG[0].commence_time)) : 'one day’s games';
+  const opt = (k, txt) => { const none = !g(k).length;
+    return `<button class="opt ${C.kind===k?'on':''}" data-ckind="${k}" ${none?'disabled style="opacity:.5"':''}><span><b>${KIND[k]}</b><small>${none ? 'No games for this yet' : txt + cnt(k)}</small></span><i></i></button>`; };
   openDlg(`<h2 class="cond">CHALLENGE ${esc(name.toUpperCase())}</h2>
-    ${opt('sunday','You each get $100 of duel money for Sunday’s games')}${opt('week','Every game until Tuesday, $250 each')}${opt('pickem','Pick each game against the spread. No stakes.')}
-    <button class="btn" id="chalSend" style="margin-top:12px">Send challenge</button><button class="btn ghost" id="dlg2Close" style="margin-top:8px">Cancel</button>
+    <div class="cchips" role="group" aria-label="Sport" style="margin:4px 0 6px">${sports.map(id=>`<button class="${C.sport===id?'on':''}" data-csport="${id}">${id==='all' ? 'All sports' : esc(SPORTS[id].label)}</button>`).join('')}</div>
+    ${opt('day', `You each get $100 of duel money for ${dayWhen}`)}${opt('sunday','$100 each for Sunday’s games')}${opt('week','Every game until Tuesday, $250 each')}${opt('pickem','Pick each game against the spread. No stakes.')}
+    <button class="btn" id="chalSend" style="margin-top:12px" ${g(C.kind).length ? '' : 'disabled'}>Send challenge</button><button class="btn ghost" id="dlg2Close" style="margin-top:8px">Cancel</button>
     <p class="muted small" style="margin:10px 0 0;text-align:center">Duel money is separate from your bankroll. Spread, total and moneyline bets only, at the real odds.</p>`);
 }
 async function xLoadDuel(id){ X.duel = await rpc('get_duel', { p_player: pid, p_duel: id }) ?? null; }
@@ -3004,39 +3020,44 @@ function renderDuel(){
   if (!d) return back + wait;
   const pk = d.kind==='pickem', sc = x => pk ? String(x.score) : duelPct(x.score, d);
   const state = d.status==='pending' ? 'Not accepted yet' : d.status==='done' ? (d.won==='me' ? 'You won' : d.won==='tie' ? 'Ended in a tie' : `${d.them.name} won`) : `${d.games_left} game${d.games_left===1?'':'s'} left`;
-  let html = back + `<div class="card duel"><div class="lmh"><span class="muted small">${esc(KIND[d.kind]).toUpperCase()}</span><span class="small ${d.status==='active'?'livec':'muted'}">${esc(state)}</span></div>
+  let html = back + `<div class="card duel"><div class="lmh"><span class="muted small">${esc(KIND[d.kind]+' · '+duelSport(d)).toUpperCase()}</span><span class="small ${d.status==='active'?'livec':'muted'}">${esc(state)}</span></div>
     <div class="vs"><div>${fav(d.me.name,true)}<small>${esc(d.me.name)}</small><b class="cond ${pk||d.me.score>0?'pos':d.me.score<0?'neg':''}">${sc(d.me)}</b></div><span class="cond">VS</span>
       <div>${fav(d.them.name)}<small>${esc(d.them.name)}</small><b class="cond ${pk||d.them.score>0?'pos':d.them.score<0?'neg':''}">${sc(d.them)}</b></div></div>
     ${!pk && d.status==='active' ? `<div class="muted small" style="text-align:center">You have ${money(d.me.left)} of duel money left · they have ${money(d.them.left)}</div>` : ''}</div>`;
   if (d.status==='pending') return html + (d.incoming ? `<button class="btn" data-dacc="${d.id}">Accept challenge</button><button class="btn ghost" data-ddec="${d.id}" style="margin-top:8px">Decline</button>`
     : `<div class="empty">Waiting for ${esc(d.them.name)} to accept.</div><button class="btn ghost" data-ddec="${d.id}">Cancel challenge</button>`);
   html += xDuelLive(d);
+  // several sports: chips to show one at a time, and each game says its sport
+  const gsp = [...new Set(d.games.map(g=>sportOfKey(g.sport_key)))], multi = gsp.length > 1;
+  if (!gsp.includes(X.dsp)) X.dsp = 'all';
+  const shown = d.games.filter(g=>X.dsp==='all' || sportOfKey(g.sport_key)===X.dsp), spTag = g => multi ? esc(SPORTS[sportOfKey(g.sport_key)].label)+' · ' : '';
+  const dchips = multi ? `<div class="cchips" role="group" aria-label="Sport" style="margin:10px 0">${['all', ...gsp].map(id=>`<button class="${X.dsp===id?'on':''}" data-dsp="${id}">${id==='all' ? 'All' : esc(SPORTS[id].label)} <span class="muted">${(id==='all' ? d.games : d.games.filter(g=>sportOfKey(g.sport_key)===id)).length}</span></button>`).join('')}</div>` : '';
   const stat = s => s==='won' ? '<i class="ok">✓</i>' : s==='lost' ? '<i class="no">✕</i>' : s==='void' ? '<i>push</i>' : '';
   if (pk){
-    html += `<div class="card"><div class="lmh"><span>Against the spread</span><span class="muted small">${d.hidden ? d.hidden+' of their picks hidden until kickoff' : 'real lines'}</span></div>${d.games.map(g=>{
+    html += `<div class="card"><div class="lmh"><span>Against the spread</span><span class="muted small">${d.hidden ? d.hidden+' of their picks hidden until kickoff' : 'real lines'}</span></div>${dchips}${shown.map(g=>{
       const mine = d.picks.find(p=>p.mine && p.match_id===g.id), theirs = d.picks.find(p=>!p.mine && p.match_id===g.id), open = g.outs.length>0;
       const sp = t => g.outs.find(o=>o.market_key==='spreads' && o.label===t);
       const btn = t => { const o=sp(t), on = mine?.team===t; return open && o ? `<button class="mini ${on?'on':''}" data-dpick="${g.id}|${esc(t)}">${tAbbr(t)} ${signed(Number(on?mine.point:o.point))}</button>`
         : on ? `<span class="mini on">${tAbbr(t)} ${signed(Number(mine.point))} ${stat(mine.status)}</span>` : ''; };
-      return `<div class="lrow"><span class="t"><b>${esc(nick(g.away))} @ ${esc(nick(g.home))}</b><small>${open ? esc(dayKey(g.commence_time))+' · '+esc(timeStr(g.commence_time)) : g.home_score!=null ? `Final ${g.away_score}–${g.home_score}` : 'Started'}${
+      return `<div class="lrow"><span class="t"><b>${esc(nick(g.away))} @ ${esc(nick(g.home))}</b><small>${spTag(g)}${open ? esc(dayKey(g.commence_time))+' · '+esc(timeStr(g.commence_time)) : g.home_score!=null ? `Final ${g.away_score}–${g.home_score}` : 'Started'}${
         theirs ? ` · them: ${tAbbr(theirs.team)} ${signed(Number(theirs.point))} ${theirs.status==='won'?'✓':theirs.status==='lost'?'✕':''}` : ''}</small></span>${btn(g.away)}${btn(g.home)}</div>`; }).join('')}</div>
       <p class="disclaimer">You can change a pick until that game kicks off. Most correct picks wins; a push counts for nobody.</p>`;
     return html;
   }
   const col = mine => d.bets.filter(b=>b.mine===mine).map(b=>`<div><b>${esc(pickTxt(b))}</b><small>${money(b.stake).replace('.00','')} at ${fmtOdds(b.odds)} · ${b.status==='pending'?'open':b.status==='won'?'won '+sm(b.payout-b.stake):b.status==='void'?'refunded':'lost'}</small></div>`).join('') || '<small class="muted">No bets yet</small>';
   html += `<div class="card"><div class="lmh"><span>Bets</span><span class="muted small">${d.hidden ? d.hidden+' of theirs hidden until kickoff' : 'side by side'}</span></div><div class="cols"><div>${col(true)}</div><div>${col(false)}</div></div></div>`;
-  const open = d.games.filter(g=>g.outs.length);
-  if (d.status==='active' && open.length) html += `<div class="slot cond"><span>PLACE DUEL BETS</span><span>${money(d.me.left)} LEFT</span></div>` + open.map(g=>{
+  const open = shown.filter(g=>g.outs.length);
+  if (d.status==='active' && d.games.some(g=>g.outs.length)) html += `<div class="slot cond"><span>PLACE DUEL BETS</span><span>${money(d.me.left)} LEFT</span></div>` + dchips + open.map(g=>{
     const o = (k, l) => g.outs.find(x=>x.market_key===k && x.label===l), b = (x, top) => x ? `<button class="hb" data-dbet="${x.id}"><b>${esc(top)}</b><small>${fmtOdds(x.price)}</small></button>` : '<span class="hb na"></span>';
     const line = (t, ou) => { const s=o('spreads',t), tt=o('totals',ou), h=o('h2h',t);
       return `<div class="drow">${badge(t)}<span class="cond">${esc(nick(t))}</span>${b(s, s?signed(Number(s.point)):'')}${b(tt, tt?ou[0]+' '+num(tt.point):'')}${b(h, 'Win')}</div>`; };
-    return `<div class="card dgame"><div class="muted small">${esc(dayKey(g.commence_time))} · ${esc(timeStr(g.commence_time))}</div>${line(g.away,'Over')}${line(g.home,'Under')}</div>`; }).join('');
+    return `<div class="card dgame"><div class="muted small">${spTag(g)}${esc(dayKey(g.commence_time))} · ${esc(timeStr(g.commence_time))}</div>${line(g.away,'Over')}${line(g.home,'Under')}</div>`; }).join('');
   return html + '<p class="disclaimer">Duel bets use duel money, not your bankroll, and settle from the final score. Both players get the same duel money; the higher return wins.</p>';
 }
 function openDuelBet(id){
   const o = X.duel?.games.flatMap(g=>g.outs.map(x=>({ ...x, g }))).find(x=>x.id===id); if (!o) return;
   X.dbet = o; const left = Number(X.duel.me.left);
-  openDlg(`<h2 class="cond">DUEL BET</h2><div class="lrow" style="border:0"><span class="t"><b>${esc(pickTxt({ market_key:o.market_key, sel_label:o.label, sel_point:o.point }))}</b><small>${esc(marketTitle(o.market_key))} · ${esc(nick(o.g.away))} @ ${esc(nick(o.g.home))}</small></span>${pm(0, fmtOdds(o.price))}</div>
+  openDlg(`<h2 class="cond">DUEL BET</h2><div class="lrow" style="border:0"><span class="t"><b>${esc(pickTxt({ market_key:o.market_key, sel_label:o.label, sel_point:o.point }))}</b><small>${esc(marketTitle(o.market_key, sportOfKey(o.g.sport_key)))} · ${esc(nick(o.g.away))} @ ${esc(nick(o.g.home))}</small></span>${pm(0, fmtOdds(o.price))}</div>
     <input class="xin" id="dStake" type="number" inputmode="decimal" min="1" value="${Math.min(10, Math.floor(left))}" aria-label="Stake">
     <div class="quick">${[10,25,50].filter(v=>v<=left).map(v=>`<button data-dq="${v}">$${v}</button>`).join('')}<button data-dq="${Math.floor(left)}">All</button></div>
     <button class="btn" id="dbetGo">Place duel bet</button><button class="btn ghost" id="dlg2Close" style="margin-top:8px">Cancel</button>
@@ -4784,10 +4805,12 @@ async function xClick(t){
   else if (d.frrm){ if (confirm(`Remove ${d.frrm} from your friends?`)){ await rpc('friend_remove', { p_player: pid, p_name: d.frrm }); await xLoadFriends(); render(); } }
   else if (d.chal) openChallenge(d.chal);
   else if (d.ckind){ X.chal.kind = d.ckind; openChallenge(X.chal.name); }
-  else if (t.id==='chalSend'){ const id = await rpc('create_duel', { p_player: pid, p_name: X.chal.name, p_kind: X.chal.kind }); if (id){ closeDlg(); toast('Challenge sent'); await xLoadFriends(); render(); } }
+  else if (d.csport){ X.chal.sport = d.csport; openChallenge(X.chal.name); }
+  else if (t.id==='chalSend'){ const id = await rpc('create_duel', { p_player: pid, p_name: X.chal.name, p_kind: X.chal.kind, p_sport: X.chal.sport==='all' ? null : SPORTS[X.chal.sport].key }); if (id){ closeDlg(); toast('Challenge sent'); await xLoadFriends(); render(); } }
   else if (d.duel){ X.duel=null; S.tab='profile'; S.ppage='duel'; render(); window.scrollTo(0,0); await xLoadDuel(Number(d.duel)); render(); }
   else if (d.dacc || d.ddec){ const id = Number(d.dacc || d.ddec); if (await rpc('respond_duel', { p_player: pid, p_duel: id, p_accept: !!d.dacc }) !== undefined){ await xLoadFriends(); if (d.dacc){ S.ppage='duel'; await xLoadDuel(id); } else S.ppage='friends'; render(); } }
   else if (d.dbet) openDuelBet(Number(d.dbet));
+  else if (d.dsp){ X.dsp = d.dsp; render(); }
   else if (d.dq) $('#dStake').value = d.dq;
   else if (t.id==='dbetGo'){ const st = Number($('#dStake').value); if (!(st>0)) return toast('Enter a stake'), true; t.disabled = true;
     if (await rpc('place_duel_bet', { p_player: pid, p_duel: X.duel.id, p_outcome: X.dbet.id, p_stake: st }) !== undefined){ closeDlg(); sfx('placed'); toast('Duel bet placed'); await xLoadDuel(X.duel.id); render(); } else t.disabled = false; }
