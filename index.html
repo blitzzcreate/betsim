@@ -749,7 +749,9 @@ function tinfo(t){
 const slimTeam = t => ({ d:t.displayName, l:t.location, n:t.name, s:t.shortDisplayName, a:t.abbreviation, c:t.color, c2:t.alternateColor, i:t.id ? String(t.id) : undefined });
 function addTeams(list){
   const have = new Set(TI.raw.map(x=>x.d)); let added = 0;
-  for (const x of list) if (x?.d && !have.has(x.d)){ TI.raw.push(x); have.add(x.d); added++; }
+  for (const x of list){ if (!x?.d) continue;
+    if (!have.has(x.d)){ TI.raw.push(x); have.add(x.d); added++; }
+    else if (x.i){ const r = TI.raw.find(y=>y.d===x.d); if (r && !r.i){ r.i = x.i; added++; } } } // an ESPN id from a later source
   if (added) TI.memo.clear();
   return added;
 }
@@ -3232,24 +3234,41 @@ const seasonYear = (sp = plSport()) => { const d = new Date(S.game?.commence_tim
   return sp==='nba' ? (mo >= 9 ? y+1 : y) : sp==='mlb' ? y : (mo < 2 ? y-1 : y); };
 X.ros = {};
 function rosterOf(sp, tid){
-  const k = sp+':'+tid;
-  if (X.ros[k]===undefined){ X.ros[k] = 'loading';
+  const k = sp+':'+tid, cur = X.ros[k];
+  if (cur===undefined || cur?.failed && Date.now()-cur.failed > 60e3){ X.ros[k] = 'loading';
     espn(`${SPORTS[sp].espn}/teams/${tid}/roster?limit=300`).then(d=>{ const out = [];
       for (const a of d.athletes || []) for (const p of a.items || [a]) if (p?.id) out.push({ id:String(p.id), name:p.fullName || p.displayName, pos:p.position?.abbreviation });
-      X.ros[k] = out.length ? out : null; }).catch(()=>{ X.ros[k] = null; }).finally(()=>plDraw()); }
+      X.ros[k] = out.length ? out : { failed:Date.now() }; }).catch(()=>{ X.ros[k] = { failed:Date.now() }; }).finally(()=>plDraw()); }
   return X.ros[k];
 }
-// NFL: rosters come with the game info; other sports: each team's roster from ESPN. 'loading' while one is on its way.
+// ESPN team ids for a game's teams when the team list didn't load (ESPN's /teams answers browsers only some of the time):
+// that day's scoreboard lists both teams with their ids. 'loading', 'done' or 'failed' (tried again after a minute).
+X.sbTeams = {};
+function plTeams(m){
+  const sp = sportId(m), d = etDay(m.commence_time), k = sp+':'+d, cur = X.sbTeams[k];
+  if (cur && !(cur.st==='failed' && Date.now()-cur.at > 60e3)) return cur.st;
+  X.sbTeams[k] = { st:'loading' };
+  espn(`${SPORTS[sp].espn}/scoreboard?dates=${d}${SPORTS[sp].sbq}`).then(j=>{
+    const list = []; for (const e of j.events || []) for (const c of e.competitions?.[0]?.competitors || []) if (c.team) list.push(slimTeam(c.team));
+    addTeams(list); X.sbTeams[k] = { st:'done' };
+  }).catch(()=>{ X.sbTeams[k] = { st:'failed', at:Date.now() }; }).finally(()=>plDraw());
+  return 'loading';
+}
+// NFL: rosters come with the game info; other sports: each team's roster from ESPN.
+// 'loading' while a team or roster is on its way, 'noteams' when ESPN's ids for the teams couldn't be found.
 function plFind(name){
   if (!S.game) return null;
   const sp = sportId(S.game);
   if (sp==='nfl'){ const d = infoOf(S.game); if (!d) return null;
     for (const k of ['away','home']){ const r = (d[k].roster || []).find(x=>pnorm(x.name)===pnorm(name)); if (r) return { ...r, team:S.game[k] }; }
     return null; }
-  let wait = false;
-  for (const k of ['away','home']){ const tid = tinfo(S.game[k])?.i; if (!tid) continue; const r = rosterOf(sp, tid);
-    if (r==='loading'){ wait = true; continue; } const p = (r || []).find(x=>pnorm(x.name)===pnorm(name)); if (p) return { ...p, team:S.game[k] }; }
-  return wait ? 'loading' : null;
+  let wait = false, noTeam = false;
+  for (const k of ['away','home']){ const tid = tinfo(S.game[k])?.i;
+    if (!tid){ const st = plTeams(S.game); if (st==='loading') wait = true; else noTeam = true; continue; }
+    const r = rosterOf(sp, tid);
+    if (r==='loading'){ wait = true; continue; } if (!Array.isArray(r)){ noTeam = true; continue; }
+    const p = r.find(x=>pnorm(x.name)===pnorm(name)); if (p) return { ...p, team:S.game[k] }; }
+  return wait ? 'loading' : noTeam ? 'noteams' : null;
 }
 const plOuts = (name, stat) => S.outs.filter(o=>o.player && o.active!==false && pnorm(o.player)===pnorm(name) && statOf(o.market_key)===stat);
 function plOpen(name, key){
@@ -3274,7 +3293,7 @@ function plChart(rows, line, lineLab){
 }
 function plDraw(){
   const box = document.querySelector('#dlg2.open .plsheet'), P = X.pl; if (!box || !P) return;
-  const sp = plSport(), nfl = sp==='nfl', NM = PSH(sp), GL = GLS(sp), found = plFind(P.name), who = found==='loading' ? null : found;
+  const sp = plSport(), nfl = sp==='nfl', NM = PSH(sp), GL = GLS(sp), found = plFind(P.name), who = typeof found==='string' ? null : found;
   const info = nfl && S.game && infoOf(S.game), loadingInfo = found==='loading' || (nfl && S.game && (X.info[S.game.id]===undefined || X.info[S.game.id]==='loading'));
   const stats = [...new Set(S.outs.filter(o=>o.player && pnorm(o.player)===pnorm(P.name)).map(o=>statOf(o.market_key)).filter(Boolean))].sort((a,b)=>Object.keys(NM).indexOf(a)-Object.keys(NM).indexOf(b));
   if (!stats.includes(P.stat)) P.stat = stats[0] || P.stat;
@@ -3301,7 +3320,8 @@ function plDraw(){
   // the games
   let body;
   const log = who && X.logs?.[logKey(who.id)];
-  if (!who) body = loadingInfo ? wait : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
+  if (!who) body = loadingInfo ? wait : found==='noteams' ? '<div class="empty"><b>Couldn’t reach ESPN</b>The team rosters didn’t load. Close this and try again in a minute.</div>'
+    : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
   else if (log===undefined || log==='loading' || log.lite){ xLoadLog(who.id); body = wait; }
   else if (!log) body = '<div class="empty"><b>Couldn’t load recent games</b>ESPN didn’t answer. Close this and try again.</div>';
   else if (P.line==null) body = '<div class="empty"><b>No line right now</b>The books aren’t offering this prop at the moment.</div>';
