@@ -1357,11 +1357,9 @@ function gameCard(m){
     return `<div class="tr">${badge(team)}<span class="tn cond">${rkH(team)}${esc(nick(team))}</span><span class="hbs">
       ${homeBtn(sp, sp?signed(Number(sp.point)):null, sp?fullSel(sp):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(ml, null, nick(team)+' to win')}</span></div>`; };
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
-    <button class="gmore" data-game="${m.id}"><span>${esc(linesOnly(m) ? 'Winner, spread and total' : SPORTS[sportId(m)].more)}</span><span class="go">${linesOnly(m) ? 'Open game' : 'More lines'} ›</span></button></article>`;
+    <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
 }
 const hbCols = () => `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
-// college basketball: only games with a ranked team get halves, alt lines and player props
-const linesOnly = m => sportId(m)==='ncaab' && rkOn('ncaab') && !ranked(m);
 const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
 const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, any line', ncaaf:'Quarters, margins, any line', mlb:'Innings, players, any line', ncaab:'Game lines', nhl:'Game lines' };
 function liveCard(m, g){
@@ -1643,7 +1641,7 @@ function renderGame(){
   else if (S.gameLoading) html += '<div aria-hidden="true">' + [0,1,2].map(()=>'<div class="skmk"><span class="sk" style="width:110px"></span><div class="g"><span class="sk" style="height:46px;border-radius:12px"></span><span class="sk" style="height:46px;border-radius:12px"></span></div></div>').join('') + '</div>';
   else html += `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'No markets in this section yet.'}</div>`;
   if (S.gameLoading && parts.length) html += '<div class="loading small">Refreshing props…</div>';
-  return html + `<p class="disclaimer">Lines a game can’t be settled on are not offered. ${linesOnly(m) ? 'Halves, alt lines and player props are offered on games with a Top 25 team.' : ['nba','ncaab','nhl','mlb'].includes(sportId(m)) ? 'Bets on players who don’t play are refunded.' : 'Bets on players who don’t record a stat are refunded.'}${sportId(m)==='nhl' ? ' Moneyline, puck line and totals include overtime and the shootout.' : ''}</p>`;
+  return html + `<p class="disclaimer">Lines a game can’t be settled on are not offered. ${['nba','ncaab','nhl','mlb'].includes(sportId(m)) ? 'Bets on players who don’t play are refunded.' : 'Bets on players who don’t record a stat are refunded.'}${sportId(m)==='nhl' ? ' Moneyline, puck line and totals include overtime and the shootout.' : ''}</p>`;
 }
 
 function betTitle(x){

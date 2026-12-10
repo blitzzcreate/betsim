@@ -642,26 +642,11 @@ async function sync(sp: Sport) {
   return { ok: true, games: upserted, settled: settledCount, bets_graded: graded, pulled: pulled.length, refunded: voided };
 }
 
-// College basketball has a hundred games on a Saturday: only games with a team in the AP Top 25 get player props,
-// halves and alt lines. The rest keep their game lines. If ESPN's rankings can't be read, no game counts as ranked.
-let apTop25: any[] | null = null;
-async function rankedGame(m: any, sp: Sport) {
-  if (!apTop25) {
-    try {
-      const r = await espn(`${espnBase(sp)}/rankings`);
-      const L = r.ok ? (await r.json()).rankings ?? [] : [];
-      apTop25 = ((L.find((x: any) => x.type === "ap") ?? L[0])?.ranks ?? []).filter((x: any) => x.current > 0 && x.current <= 25).map((x: any) => x.team);
-    } catch (_) { apTop25 = []; }
-  }
-  return apTop25!.some((t: any) => sameTeam(t, m.home) || sameTeam(t, m.away));
-}
-
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
-  if (sp.id === "ncaab" && !(await rankedGame(m, sp))) return { skipped: "game lines only" };
 
   // Freshness: NFL every 6h, or every hour in the 6h before kickoff; other sports every 12h, or every 3h close to the start
   const toKick = new Date(m.commence_time).getTime() - Date.now();
