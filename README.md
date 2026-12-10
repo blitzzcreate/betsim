@@ -89,6 +89,20 @@ Simulation only — no real money.
 
 The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_bets` and the player functions.
 
+### Keeping the page fast
+- **Start-up:** the player, games, bets, team info and sign-in check load at the same time; the board shows as soon as they arrive
+  (no minimum splash) and live scores fill in a moment later.
+- **Minute refresh:** asks only for the board lines changed since the last look. The database stamps `outcomes.changed_at`
+  on every write, including when a line is pulled (`supabase/sql/outcomes_changed_at.sql`); a full reload every 10 minutes is the safety net.
+  The screen is redrawn only when something on it changed (or every 5 minutes, for the "updated" times). Nothing is fetched while the app is
+  in the background, and coming back to it refreshes at once.
+- **Futures** load only while they are on screen (the Futures tab, or My Bets with an open futures bet).
+- **Big game pages** fetch their 1,000-row pages three at a time.
+- **`sw.js`** keeps the page, `supabase.js`, the icons and the fonts on the phone, so the app opens without waiting for the site.
+  Each open also checks the site; a new version is stored and the app reloads into it the next time it is brought back.
+  Odds, bets and scores are never cached. The font stylesheet no longer holds up the first paint.
+- Messages check the inbox about once a minute when the Messages tab isn't open.
+
 ## Security / secrets
 
 The only key in this repo is the Supabase **publishable** key in `index.html`. It is designed to be public and only grants what Row Level Security allows:

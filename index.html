@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="BetSim">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <script>
   (function(){ var t; try{ t=localStorage.getItem('betsim_theme'); }catch(e){}
     if (!t) t = 'dark';
@@ -738,6 +739,19 @@ const ago = t => { const m=Math.round((Date.now()-new Date(t))/60000); return m<
 const isFut = x => x?.market_key==='outrights';
 // live bets: in-game prices from Kalshi (market_key 'live'); grp is "Section|Market"
 const isLive = x => x?.market_key==='live';
+// the columns the board, game page and futures read (not the sportsbook bookkeeping)
+const OUT_COLS = 'id,match_id,market_key,label,player,point,price,prev_price,price_changed_at,book,updated_at,active,changed_at';
+// every row of a query, 1000 at a time (the server's most per request), three requests at once. q() builds the ordered query.
+async function pages(q, max = 30){
+  const all = [];
+  for (let at = 0; at < max; at += 3){
+    const rs = await Promise.all([0,1,2].filter(i=>at+i < max).map(i=>q().range((at+i)*1000, (at+i)*1000+999)));
+    const error = rs.find(r=>r.error)?.error; if (error) return { data: all, error };
+    for (const r of rs) all.push(...r.data);
+    if (rs.some(r=>r.data.length < 1000)) break;
+  }
+  return { data: all };
+}
 const LIVE_COLS = 'id,match_id,market_key,label,player,point,price,bid,ext,side,grp,ord,active,updated_at,prev_price,price_changed_at,book';
 const liveName = o => 'Live · ' + (String(o?.grp || '').split('|')[1] || 'In-game');
 const vs = x => isFut(x) ? (x.away || 'Futures') : `${nick(x.away)} @ ${nick(x.home)}`;
@@ -1058,24 +1072,44 @@ function gameState(m){
   if (started(m)) return { state:'in', detail:'Live' };
   return { state:'pre' };
 }
-async function loadGames(){
+// quick (the minute refresh): only the lines changed since the last look, using changed_at, which the
+// database stamps on every write, a pulled line included. A full reload every 10 minutes is the safety net.
+async function loadGames(quick){
   const since = new Date(Date.now()-30*3600e3).toISOString();
-  const [m, s] = await Promise.all([
+  const [m, s, f] = await Promise.all([
     sb.from('matches').select('*').eq('source','odds_api').or(`status.eq.open,commence_time.gte.${since}`).order('commence_time').order('id'),
-    sb.from('sync_state').select('*').in('key', Object.values(SPORTS).map(x=>x.key))
+    sb.from('sync_state').select('*').in('key', Object.values(SPORTS).map(x=>x.key)),
+    sb.from('matches').select('id').eq('source','futures').eq('status','open').limit(1)
   ]);
   if (m.error) return toast(m.error.message);
+  if (!f.error) S.futAny = !!f.data.length;
   S.matches = m.data; S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
-  const ids = m.data.map(x=>x.id);
-  if (!ids.length) { S.lines = {}; return; }
+  const ids = m.data.map(x=>x.id), sig = ids.join();
+  if (!ids.length) { S.lines = {}; S.lineMap = new Map(); return; }
+  const chunks = Array.from({ length:Math.ceil(ids.length/120) }, (_, i)=>ids.slice(i*120, i*120+120));
+  const delta = quick && S.lineAt && S.lineSig===sig && Date.now()-S.lineFull < 10*60e3;
+  const cut = delta ? new Date(new Date(S.lineAt).getTime() - 120e3).toISOString() : null;
   // a busy college Saturday has more lines than one request returns: games are asked for 120 at a time
-  const parts = await Promise.all(Array.from({ length:Math.ceil(ids.length/120) }, (_, i)=>
-    sb.from('outcomes').select('*').in('match_id', ids.slice(i*120, i*120+120)).in('market_key', FEATURED).eq('active', true).limit(1000)));
+  const parts = await Promise.all(chunks.map(c=>{
+    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', FEATURED);
+    return (delta ? q.gte('changed_at', cut) : q.eq('active', true)).limit(1000);
+  }));
   const error = parts.find(r=>r.error)?.error, outs = parts.flatMap(r=>r.data || []);
   if (error) return toast(error.message);
-  index(outs);
+  if (delta && parts.some(r=>r.data.length >= 1000)) return loadGames(false);
+  const map = delta ? S.lineMap : new Map();
+  for (const o of outs){
+    const was = map.get(o.id);
+    if (!o.active){ if (was){ map.delete(o.id); S.lineVer = (S.lineVer || 0) + 1; } continue; }
+    if (!was || was.price!==o.price || was.point!==o.point) S.lineVer = (S.lineVer || 0) + 1;
+    map.set(o.id, o);
+    if (!S.lineAt || o.changed_at > S.lineAt) S.lineAt = o.changed_at;
+  }
+  if (!delta){ S.lineFull = Date.now(); S.lineSig = sig; S.lineVer = (S.lineVer || 0) + 1; }
+  S.lineMap = map;
+  index([...map.values()]);
   S.lines = {};
-  for (const o of outs) (S.lines[o.match_id] ??= []).push(o);
+  for (const o of map.values()) (S.lines[o.match_id] ??= []).push(o);
   // games the books pulled before they started (no line left) and games that won't be played stay off the board
   S.matches = S.matches.filter(x=>x.status!=='void' && (x.status!=='open' || started(x) || S.lines[x.id]));
   await loadLiveLines();
@@ -1092,16 +1126,11 @@ async function loadLiveLines(){
   }
   S.liveL = L;
 }
-// every live pick of one game (the server returns at most 1000 rows a request)
+// every live pick of one game
 async function loadLive(id){
-  const all = [];
-  for (let from = 0; from < 6000; from += 1000){
-    const { data, error } = await sb.from('outcomes').select(LIVE_COLS).eq('match_id', id).eq('market_key','live').eq('active', true).order('ord').order('id').range(from, from + 999);
-    if (error) break;
-    all.push(...data); if (data.length < 1000) break;
-  }
-  index(all);
-  return all;
+  const { data } = await pages(()=>sb.from('outcomes').select(LIVE_COLS).eq('match_id', id).eq('market_key','live').eq('active', true).order('ord').order('id'), 6);
+  index(data);
+  return data;
 }
 // the chance a side implies: halfway between what it costs and what it sells for on Kalshi
 const pYes = o => o?.price ? 1/Number(o.price) : 0;
@@ -1116,20 +1145,24 @@ function liveMain(list, grp, who){
 const liveTot = list => list.some(o=>o.grp==='Game|Total runs') ? 'Game|Total runs' : 'Game|Total points';
 const isLiveGame = m => !!m && m.status==='open' && started(m) && gameState(m).state!=='post';
 // Futures: championship winner markets (real prices from one sportsbook each). S.fut is a list of { m, outs }, soonest first.
+// Loaded only while they are on screen: the Futures tab, or My Bets with an open futures bet (see needFut).
 async function loadFutures(){
-  const m = await sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(80);
-  if (m.error || !m.data?.length){ S.fut = null; return; }
-  // the server returns at most 1000 rows a request
-  const outs = [];
-  for (let i = 0; i < 6; i++){ const r = await sb.from('outcomes').select('*').in('match_id', m.data.map(x=>x.id)).eq('market_key','outrights').eq('active', true).order('id').range(i*1000, i*1000+999);
-    outs.push(...(r.data || [])); if ((r.data || []).length < 1000) break; }
-  index(outs);
-  const by = new Map(); for (const o of outs) (by.get(o.match_id) || by.set(o.match_id, []).get(o.match_id)).push(o);
-  // NFL season markets stay listed while paused (no prices during games); a championship with no prices is dropped
-  const fut = m.data.map(x=>({ m: x, outs: (by.get(x.id) || []).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) })).filter(f=>f.outs.length || futNfl(f.m));
-  S.fut = fut.some(f=>f.outs.length) ? fut : null;
-  if (S.futOpen && !fut.some(f=>f.m.id===S.futOpen)) S.futOpen = null;
+  return S.futBusy ||= (async ()=>{
+    const m = await sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(80);
+    if (m.error) return;
+    if (!m.data?.length){ S.fut = null; return; }
+    const { data: outs } = await pages(()=>sb.from('outcomes').select(OUT_COLS).in('match_id', m.data.map(x=>x.id)).eq('market_key','outrights').eq('active', true).order('id'), 6);
+    index(outs);
+    const by = new Map(); for (const o of outs) (by.get(o.match_id) || by.set(o.match_id, []).get(o.match_id)).push(o);
+    // NFL season markets stay listed while paused (no prices during games); a championship with no prices is dropped
+    const fut = m.data.map(x=>({ m: x, outs: (by.get(x.id) || []).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) })).filter(f=>f.outs.length || futNfl(f.m));
+    S.fut = fut.some(f=>f.outs.length) ? fut : null;
+    if (S.futOpen && !fut.some(f=>f.m.id===S.futOpen)) S.futOpen = null;
+  })().finally(()=>{ S.futAt = Date.now(); S.futBusy = null; });
 }
+const needFut = () => S.tab==='games' ? !S.game && S.gview==='futures' : S.tab==='bets' && S.bets.some(x=>x.status==='pending' && !x.legs && isFut(x));
+// called by render: fetch futures the first time they are needed, or when the copy is over a minute old
+function wantFut(){ if (needFut() && !S.futBusy && (!S.futAt || Date.now()-S.futAt > 60e3)) loadFutures().then(()=>{ if (needFut()) render(); }); }
 const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 // NFL season markets carry "nflx:<type>:<name>" as their sport key
 const futNfl = m => String(m?.sport_key || '').startsWith('nflx:');
@@ -1185,6 +1218,7 @@ const futList = (F, closed, top) => { const held = futHeld(F, !top);
   // near-certain picks lead (they are the favourites); thin ones go last
   return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
 function renderFutures(){
+  if (!S.futAt) return '<div class="empty"><b>Loading futures…</b>Getting the latest prices.</div>';
   const L = S.fut?.filter(f=>S.sport==='nfl' || !futNfl(f.m));
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
   const F = S.futOpen ? futOf(S.futOpen) : null;
@@ -1249,16 +1283,10 @@ async function loadBets(){
   checkKickoffs(!S.kicked);
 }
 async function loadOutcomes(matchId){
-  const all = [];
-  for (let from = 0; ; from += 1000){
-    const { data, error } = await sb.from('outcomes').select('id,match_id,market_key,label,player,point,price,prev_price,price_changed_at,book,updated_at')
-      .eq('match_id', matchId).eq('active', true).order('id').range(from, from + 999);
-    if (error) { toast(error.message); break; }
-    all.push(...data);
-    if (data.length < 1000) break;
-  }
-  index(all);
-  return all;
+  const { data, error } = await pages(()=>sb.from('outcomes').select(OUT_COLS).eq('match_id', matchId).eq('active', true).order('id'));
+  if (error) toast(error.message);
+  index(data);
+  return data;
 }
 async function openGame(id){
   S.game = S.matches.find(m=>m.id===id) || (await sb.from('matches').select('*').eq('id',id).maybeSingle()).data;
@@ -1328,7 +1356,7 @@ function renderChips(){
   // Games and Futures side by side; the day filter sits under Games, in the list itself
   el.innerHTML = `<button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
     + (rkOn(S.sport) ? `<button class="chip ${S.gview==='top25'?'on':''}" data-gview="top25">Top 25</button>` : '')
-    + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
+    + (S.fut || (!S.futAt && S.futAny) || S.gview==='futures' ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
 const gameDays = () => ['All', ...new Set(S.matches.filter(m=>inSport(m) && gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
 const dayPills = () => { const days = gameDays(); return days.length > 2 ? `<div class="fgrp" role="group" aria-label="Day">${[...days.slice(1), 'All'].map(d=>`<button class="chip cond ${d===S.day?'on':''}" data-day="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''; };
@@ -2028,6 +2056,7 @@ async function setSport(id){
   if (await loadTeams(id)) render();
 }
 function render(){
+  wantFut();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
   if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(SP().menu)}. Change sport">${esc(SP().label)}${CHEV_DN}</button>`;
@@ -2566,7 +2595,13 @@ function celebrate(profit, n){
   const b = $('#balance'); b.classList.add('win'); setTimeout(()=>b.classList.remove('win'), 1600);
   navigator.vibrate?.([12, 60, 12]);
 }
-async function refreshAll(){ await Promise.all([loadPlayer(), loadGames(), loadFutures(), loadBets(), loadScores()]); discCheck(); }
+// quick: the minute refresh (changed lines only). Returns true when something the screens show changed.
+const snap = () => JSON.stringify([S.player, S.matches, S.syncs, S.lineVer, S.liveL, S.live, S.bets, [...(S.cash || [])], S.fut?.map(f=>f.outs.map(o=>o.id+':'+o.price).join()).join('|')]);
+async function refreshAll(quick){
+  const before = S.snap ?? snap();
+  await Promise.all([loadPlayer(), loadGames(quick), needFut() ? loadFutures() : null, loadBets(), loadScores()]); discCheck();
+  S.snap = snap(); return S.snap !== before;
+}
 
 // ---------- routing & events ----------
 async function route(){
@@ -2760,11 +2795,23 @@ document.addEventListener('input', e=>{
 });
 
 // Refresh lines, results and balance every minute while the page is open
-setInterval(async ()=>{
-  if (document.hidden || $('#slip').classList.contains('open') || S.dragging) return;
-  await refreshAll();
-  if (!S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render();
-}, 60000);
+// Only changed lines are fetched, and the screen is redrawn only when something changed (or every 5 minutes, for the "updated" times)
+async function minuteTick(){
+  if (!S.booted || document.hidden || $('#slip').classList.contains('open') || S.dragging || S.ticking) return;
+  S.ticking = true; S.lastTick = Date.now();
+  try {
+    const changed = await refreshAll(true);
+    if ((changed || ++S.idle >= 5) && !S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){ S.idle = 0; render(); }
+  } finally { S.ticking = false; }
+}
+S.idle = 0;
+setInterval(minuteTick, 60000);
+// 6. coming back to the app after a while refreshes at once instead of waiting for the next minute
+document.addEventListener('visibilitychange', ()=>{
+  if (document.hidden) return;
+  if (S.newVer && !$('#slip').classList.contains('open') && !document.querySelector('.dlg.open')) return location.reload();
+  if (S.booted && Date.now() - (S.lastTick || 0) > 45e3) minuteTick();
+});
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
 // a live game page refreshes its prices every 10 seconds (Kalshi's are copied every 30), the score and stats every 20
 setInterval(async ()=>{
@@ -3653,7 +3700,8 @@ function xCoach(){
 }
 function coachStep(k){ X.coach = k==='skip' ? COACH.length : X.coach+1; if (X.coach >= COACH.length) store.set('betsim_coach','1'); xCoach(); }
 function maybeCoach(){
-  if (store.get('betsim_coach') || X.coach >= 0) return;
+  if (store.get('betsim_coach')){ clearInterval(X.coachT); return; }
+  if (X.coach >= 0) return;
   if (S.bets.length){ store.set('betsim_coach','1'); return; }
   if (!S.login || S.player?.onboarded===false || S.tab!=='games' || S.game || S.gview!=='games' || document.querySelector('.dlg.open') || $('#xIntro') || $('#slip').classList.contains('open') || !document.querySelector('[data-gid]')) return;
   window.scrollTo(0,0); X.coach = 0; xCoach();
@@ -4724,7 +4772,7 @@ function renderDm(){
 async function dmPoll(){
   if (document.hidden || !S.login) return;
   if (S.tab==='messages' && X.dmWith){ if (await mLoadDm()){ const el = $('#dmIn'), v = el?.value, f = document.activeElement===el; render(); const n = $('#dmIn'); if (n && v!=null){ n.value = v; if (f) n.focus(); } } return; }
-  if ((X.dmTick = (X.dmTick || 0) + 1) % 4 === 0 || S.tab==='messages'){ if (await mLoadInbox() && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render(); }
+  if ((X.dmTick = (X.dmTick || 0) + 1) % 8 === 0 || S.tab==='messages'){ if (await mLoadInbox() && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render(); }
 }
 async function dmSend(body, bet){
   if (await rpc('send_dm', { p_player: pid, p_name: X.dmWith, p_body: body, p_bet: bet ?? null }) === undefined) return false;
@@ -4836,7 +4884,7 @@ async function xClick(t){
 }
 async function xBoot(){
   X.t0 = new Date(); X.bal0 = Number(S.player?.balance ?? 0);
-  setInterval(sessionTick, 60000); setInterval(maybeCoach, 1500);
+  setInterval(sessionTick, 60000); X.coachT = store.get('betsim_coach') ? null : setInterval(maybeCoach, 2000);
   setInterval(chatPoll, 15000); setInterval(dmPoll, 8000); mLoadInbox().then(render); setInterval(()=>{ if (!document.hidden && S.tab==='bets') xLoadClose(); }, 300000);
   await Promise.all([xLoadLimits(), xLoadFriends(), xLoadLeagues(), xLoadClose(), xLoadMyRx(), yLoadPrefs()]);
   if (S.tab==='bets') render();
@@ -4849,19 +4897,23 @@ const dropSplash = () => { const sp = $('#splash'); if (!sp || sp.classList.cont
 setTimeout(dropSplash, 12000); // never leave the loading screen stuck over the app
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>{ if (store.get('betsim_theme')==='auto') applyTheme(); });
-await loadPlayer();
-await Promise.all([loadGames(), loadFutures(), loadBets(), loadTeams(S.sport)]);
-await loadScores();
-// keep the loading screen up until the coin has landed and the ring has pulsed once
-await new Promise(res=>setTimeout(res, Math.max(0, 1750 - performance.now())));
-S.booted = true;
+// 5. keep the app shell and fonts on the phone (sw.js); a new version is picked up the next time the app is reopened
+if ('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.addEventListener('message', e=>{ if (e.data?.type==='update') S.newVer = true; });
+}
+const loginP = sb.rpc('get_login', { p_player: pid });
+await Promise.all([loadPlayer(), loadGames(), loadBets(), loadTeams(S.sport), loginP]);
+const scoresP = loadScores();
+S.booted = true; S.snap = snap(); S.lastTick = Date.now();
 dropSplash();
 fadeView();
 await route();
 xLoadBox().then(()=>{ if (S.tab==='bets') render(); });
 discCheck();
 $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
-const lr = await sb.rpc('get_login', { p_player: pid }); S.login = lr.error ? null : lr.data;
+const lr = await loginP; S.login = lr.error ? null : lr.data;
+scoresP.then(()=>{ S.snap = snap(); if (!S.game || isLiveGame(S.game)) render(); });
 { const u = new URLSearchParams(location.search).get('u'); if (u) openProfile(u); }
 if (!lr.error && !S.login) xIntro(()=>openLogin('create'));
 else if (S.player && S.player.onboarded === false) openStart('welcome');
