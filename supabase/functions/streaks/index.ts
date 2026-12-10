@@ -1,4 +1,4 @@
-// BetSim streaks: for every NFL, NBA and college football game in the next five days (set in streaks_todo) that has player props, looks up each
+// BetSim streaks: for every NFL, NBA, college football and MLB game in the next five days (set in streaks_todo) that has player props, looks up each
 // player's last 10 games this season on ESPN (free, no key) and saves the stat for each prop they have into prop_form.
 // The page pairs those games with the books' current line and price through get_prop_streaks(). Nothing here sets a price
 // or predicts anything: a streak is only a count of past games against today's line.
@@ -23,6 +23,7 @@ const PATH: Record<string, string> = {
   americanfootball_nfl: "football/nfl",
   americanfootball_ncaaf: "football/college-football",
   basketball_nba: "basketball/nba",
+  baseball_mlb: "baseball/mlb",
 };
 const pnorm = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
 
@@ -55,7 +56,20 @@ const NBA: Record<string, (g: G) => number | undefined> = {
   points_rebounds_assists: (g) => sum(g, "points", "totalRebounds", "assists"), field_goals: (g) => n1(g, FG), field_goals_attempted: (g) => n2(g, FG),
   threes_attempted: (g) => n2(g, TP),
 };
-const statsFor = (sk: string) => sk === "basketball_nba" ? NBA : FB;
+// Baseball keeps the whole market key ("batter_hits", "pitcher_strikeouts"): hits, walks and strikeouts mean different
+// things for a batter and a pitcher. A batter's game log has at-bats, a pitcher's has innings; the other kind gives no value.
+const bat = (f: (g: G) => number | undefined) => (g: G) => has(g, "atBats") ? f(g) : undefined;
+const pit = (f: (g: G) => number | undefined) => (g: G) => has(g, "innings") ? f(g) : undefined;
+const MLB: Record<string, (g: G) => number | undefined> = {
+  batter_hits: bat((g) => n1(g, "hits")), batter_home_runs: bat((g) => n1(g, "homeRuns")), batter_rbis: bat((g) => n1(g, "RBIs")),
+  batter_runs_scored: bat((g) => n1(g, "runs")), batter_walks: bat((g) => n1(g, "walks")), batter_strikeouts: bat((g) => n1(g, "strikeouts")),
+  batter_hits_runs_rbis: bat((g) => sum(g, "hits", "runs", "RBIs")),
+  pitcher_strikeouts: pit((g) => n1(g, "strikeouts")), pitcher_hits_allowed: pit((g) => n1(g, "hits")), pitcher_walks: pit((g) => n1(g, "walks")),
+  pitcher_earned_runs: pit((g) => n1(g, "earnedRuns")),
+  // "5.2" innings is 5 full innings and 2 outs
+  pitcher_outs: pit((g) => { const [a, b] = String(g.innings).split("."); return (parseInt(a) || 0) * 3 + (parseInt(b) || 0); }),
+};
+const statsFor = (sk: string) => sk === "basketball_nba" ? NBA : sk === "baseball_mlb" ? MLB : FB;
 
 const teamsCache = new Map<string, Promise<Map<string, string>>>();
 async function teamId(sk: string, name: string) {

@@ -1,4 +1,4 @@
-// BetSim game data service: NFL, NBA, college football and MLB. Each sport runs on its own schedule ({"sport":"nba"} etc.).
+// BetSim game data service: NFL, NBA, college football, college basketball, NHL and MLB. Each sport runs on its own schedule ({"sport":"nba"} etc.).
 //  - action "sync" (cron, every 30 min on game days, every 6h on other days): game lines (moneyline/spread/total) for all games,
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
@@ -25,6 +25,9 @@ const SPORTS: Record<string, Sport> = {
   ncaaf: { id: "ncaaf", key: "americanfootball_ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=300", sport: "American Football", league: "NCAAF", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
   nba: { id: "nba", key: "basketball_nba", espn: "basketball/nba", sbq: "", sport: "Basketball", league: "NBA", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
   mlb: { id: "mlb", key: "baseball_mlb", espn: "baseball/mlb", sbq: "", sport: "Baseball", league: "MLB", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  // "College Basketball" (not "Basketball") so a bet's sport tells the page which of the two it is
+  ncaab: { id: "ncaab", key: "basketball_ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", sport: "College Basketball", league: "NCAAB", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  nhl: { id: "nhl", key: "icehockey_nhl", espn: "hockey/nhl", sbq: "", sport: "Ice Hockey", league: "NHL", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
 };
 const pick = (id: unknown) => (typeof id === "string" && Object.hasOwn(SPORTS, id) ? SPORTS[id] : SPORTS.nfl);
 const sportOf = (key: string) => Object.values(SPORTS).find((s) => s.key === key) ?? SPORTS.nfl;
@@ -115,8 +118,9 @@ type Ctx = {
 };
 
 // ESPN and the Odds API name most teams the same way; college names sometimes differ ("Hawai'i Rainbow Warriors")
+// and the books shorten "State" in college basketball ("Kansas St Wildcats"; "St. John's" keeps its period)
 const sameTeam = (espnTeam: any, name: string) => {
-  const n = norm(name);
+  const n = norm(String(name ?? "").replace(/(\w) St(?= )/g, "$1 State"));
   if (norm(espnTeam?.displayName) === n) return true;
   const loc = norm(espnTeam?.location), nick = norm(espnTeam?.name);
   return !!loc && !!nick && n.startsWith(loc) && n.endsWith(nick);
@@ -127,6 +131,7 @@ async function espnEventId(m: any, sp: Sport): Promise<string | null> {
   const t = new Date(m.commence_time);
   const days = [new Date(t.getTime() - 86400000), t, new Date(t.getTime() + 86400000)]
     .map((d) => d.toISOString().slice(0, 10).replaceAll("-", ""));
+  const loose: string[] = [];
   for (const d of [...new Set(days)]) {
     const r = await espn(`${espnBase(sp)}/scoreboard?dates=${d}${sp.sbq}`);
     if (!r.ok) continue;
@@ -137,7 +142,14 @@ async function espnEventId(m: any, sp: Sport): Promise<string | null> {
         await db.from("matches").update({ espn_id: e.id }).eq("id", m.id);
         return e.id;
       }
+      // college: the books spell some schools their own way ("SE Louisiana Lions"). One team that matches, in a game
+      // starting within three hours of ours, is the same game: a team doesn't play twice in an evening.
+      if (sp.sbq && Math.abs(new Date(e.date).getTime() - t.getTime()) < 3 * 3600e3 && teams.some((x: any) => sameTeam(x, m.home) || sameTeam(x, m.away))) loose.push(e.id);
     }
+  }
+  if (loose.length === 1) {
+    await db.from("matches").update({ espn_id: loose[0] }).eq("id", m.id);
+    return loose[0];
   }
   return null;
 }
@@ -215,10 +227,14 @@ export function contextFrom(s: any): Partial<Ctx> {
 }
 
 // ---------- Grading ----------
-// Periods: quarters and halves (football, basketball), and the first N innings (baseball)
-const PERIOD_RE = /_(q[1-4]|h[12]|1st_\d_innings)$/;
-function periodIdx(period: string, n: number): number[] | null {
+// Periods: quarters and halves (football, basketball), the first N innings (baseball), and hockey's three periods.
+// A college basketball game is two halves, so its 1st half is the first period ESPN lists.
+const PERIOD_RE = /_(q[1-4]|h[12]|p[1-3]|1st_\d_innings)$/;
+function periodIdx(period: string, n: number, sportId = "nfl"): number[] | null {
   const all = Array.from({ length: n }, (_, i) => i);
+  if (sportId === "nhl") return ({ p1: [0], p2: [1], p3: [2] } as Record<string, number[]>)[period] ?? null;
+  if (/^p[1-3]$/.test(period)) return null;
+  if (sportId === "ncaab") return ({ h1: [0], h2: all.slice(1) } as Record<string, number[]>)[period] ?? null; // 2nd half includes overtime
   const inn = period.match(/^1st_(\d)_innings$/);
   if (inn) { const k = Number(inn[1]); return n >= k ? all.slice(0, k) : null; } // a game called early has no result for these
   return ({ q1: [0], q2: [1], q3: [2], q4: [3], h1: [0, 1], h2: all.slice(2) } as Record<string, number[]>)[period] ?? null; // 2nd half includes overtime
@@ -226,7 +242,7 @@ function periodIdx(period: string, n: number): number[] | null {
 function periodScore(ctx: Ctx, period: string | null): { home: number; away: number } | null {
   if (!period) return ctx.final;
   if (!ctx.periods) return null;
-  const idx = periodIdx(period, Math.min(ctx.periods.home.length, ctx.periods.away.length) || ctx.periods.home.length);
+  const idx = periodIdx(period, Math.min(ctx.periods.home.length, ctx.periods.away.length) || ctx.periods.home.length, ctx.sport.id);
   if (!idx) return null;
   const sum = (arr: number[]) => idx.reduce((a, i) => a + (arr[i] ?? 0), 0);
   return { home: sum(ctx.periods.home), away: sum(ctx.periods.away) };
@@ -288,11 +304,21 @@ const MLB_STAT: Record<string, (p: PS) => number> = {
   pitcher_outs: (p) => { const v = p["pitching.fullInnings.partInnings"] ?? 0; return Math.floor(v) * 3 + Math.round((v % 1) * 10); },
 };
 
+// NHL: skaters are listed as forwards or defenses, goalies apart. Goals and assists leave out the shootout.
+const sk = (k: string) => (p: PS) => p[`forwards.${k}`] ?? p[`defenses.${k}`] ?? p[`skaters.${k}`] ?? 0;
+const NHL_STAT: Record<string, (p: PS) => number> = {
+  goals: sk("goals"), goal_scorer_anytime: sk("goals"), assists: sk("assists"), points: (p) => sk("goals")(p) + sk("assists")(p),
+  shots_on_goal: sk("shotsTotal"), blocked_shots: sk("blockedShots"), total_saves: (p) => p["goalies.saves"] ?? 0,
+};
+
 const FB_GAME = new Set(["h2h", "h2h_3_way", "spreads", "totals", "team_totals", "correct_score", "btts", "odd_even",
   "first_team_to_score", "last_team_to_score", "halftime_fulltime", "overtime", "total_tds", "longest_td_yds", "total_td_yds"]);
 // Basketball and baseball: only lines settled from the score (regulation-only 3-way lines are left out)
 const NBA_GAME = new Set(["h2h", "spreads", "totals", "team_totals", "odd_even", "overtime"]);
 const MLB_GAME = new Set(["h2h", "spreads", "totals", "team_totals", "odd_even"]);
+// NHL: the moneyline, puck line and totals count overtime and the shootout (the winner gets one goal for it);
+// the 3-way line is offered for single periods only
+const NHL_GAME = new Set(["h2h", "spreads", "totals", "team_totals", "odd_even"]);
 const TD_MARKETS = new Set(["anytime_td", "1st_td", "last_td", "tds_over"]);
 const PERIOD_NUM: Record<string, number[]> = { q1: [1], q2: [2], q3: [3], q4: [4], h1: [1, 2], h2: [3, 4, 5, 6] };
 const isPlayerKey = (k: string) => /^(player|batter|pitcher)_/.test(k);
@@ -307,8 +333,14 @@ function parseKey(k: string) {
 export function supported(k: string, sp: Sport = SPORTS.nfl) {
   const { base, period } = parseKey(k);
   const innings = !!period && period.includes("innings");
-  if (sp.id === "nba") {
-    if (innings) return false;
+  if (sp.id === "nhl") {
+    if (period && !/^p[1-3]$/.test(period)) return false;
+    if (!isPlayerKey(base)) return NHL_GAME.has(base) ? !(period && base === "odd_even") : base === "h2h_3_way" && !!period;
+    return !period && base.slice(7) in NHL_STAT;
+  }
+  if (period && /^p[1-3]$/.test(period)) return false;
+  if (sp.id === "nba" || sp.id === "ncaab") {
+    if (innings || (sp.id === "ncaab" && period && !/^h[12]$/.test(period))) return false;
     if (!isPlayerKey(base)) return NBA_GAME.has(base) && !(period && base === "overtime");
     if (period) return false;
     const stat = base.slice(7);
@@ -368,7 +400,7 @@ export function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
       }
       case "overtime": {
         if (!ctx.periods) return wait();
-        return yesNo(ctx.periods.home.length > 4);
+        return yesNo(ctx.periods.home.length > (ctx.sport.id === "ncaab" ? 2 : 4));
       }
       case "halftime_fulltime": {
         const ht = periodScore(ctx, "h1");
@@ -407,8 +439,10 @@ export function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
     const p = ctx.stats.get(who)!;
     if (stat === "double_double") return yesNo(tens(p) >= 2);
     if (stat === "triple_double") return yesNo(tens(p) >= 3);
-    const fn = ctx.sport.id === "mlb" ? MLB_STAT[key] : NBA_STAT[stat];
+    const fn = ctx.sport.id === "mlb" ? MLB_STAT[key] : ctx.sport.id === "nhl" ? NHL_STAT[stat] : NBA_STAT[stat];
     if (!fn) return "void";
+    // a goalie who dressed but never came in did not play: refunded
+    if (ctx.sport.id === "nhl" && stat === "total_saves" && !(p["goalies.timeOnIce"] > 0) && !(p["goalies.shotsAgainst"] > 0)) return "void";
     const v = fn(p);
     return point == null ? yesNo(v >= 1) : ou(o.label, v, point);
   }
@@ -608,11 +642,26 @@ async function sync(sp: Sport) {
   return { ok: true, games: upserted, settled: settledCount, bets_graded: graded, pulled: pulled.length, refunded: voided };
 }
 
+// College basketball has a hundred games on a Saturday: only games with a team in the AP Top 25 get player props,
+// halves and alt lines. The rest keep their game lines. If ESPN's rankings can't be read, no game counts as ranked.
+let apTop25: any[] | null = null;
+async function rankedGame(m: any, sp: Sport) {
+  if (!apTop25) {
+    try {
+      const r = await espn(`${espnBase(sp)}/rankings`);
+      const L = r.ok ? (await r.json()).rankings ?? [] : [];
+      apTop25 = ((L.find((x: any) => x.type === "ap") ?? L[0])?.ranks ?? []).filter((x: any) => x.current > 0 && x.current <= 25).map((x: any) => x.team);
+    } catch (_) { apTop25 = []; }
+  }
+  return apTop25!.some((t: any) => sameTeam(t, m.home) || sameTeam(t, m.away));
+}
+
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
+  if (sp.id === "ncaab" && !(await rankedGame(m, sp))) return { skipped: "game lines only" };
 
   // Freshness: NFL every 6h, or every hour in the 6h before kickoff; other sports every 12h, or every 3h close to the start
   const toKick = new Date(m.commence_time).getTime() - Date.now();

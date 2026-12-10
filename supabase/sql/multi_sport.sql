@@ -64,6 +64,7 @@ AS $function$
 
 -- Same-game parlay rules for every sport (mirrors pickGroups() in index.html): innings periods; basketball combos and
 -- double/triple doubles share points, rebounds and assists; batter and pitcher props are player picks.
+-- pick_groups: the current version is in new_sports.sql
 CREATE OR REPLACE FUNCTION public.pick_groups(p_key text, p_player text)
  RETURNS text[] LANGUAGE plpgsql IMMUTABLE SET search_path TO 'public'
 AS $function$

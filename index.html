@@ -704,11 +704,16 @@ const SPORTS = {
   nfl:   { key:'americanfootball_nfl',  label:'NFL', menu:'NFL',              src:'NFL',              espn:'football/nfl',              sbq:'',                    start:'kickoff',     more:'TDs, yards, alt lines' },
   nba:   { key:'basketball_nba',        label:'NBA', menu:'NBA',              src:'NBA',              espn:'basketball/nba',            sbq:'',                    start:'tip-off',     more:'Points, rebounds, quarters' },
   ncaaf: { key:'americanfootball_ncaaf',label:'CFB', menu:'College football', src:'college football', espn:'football/college-football', sbq:'&groups=80&limit=300', start:'kickoff',     more:'Props, alt lines, halves' },
+  ncaab: { key:'basketball_ncaab',      label:'CBB', menu:'College basketball', src:'college basketball', espn:'basketball/mens-college-basketball', sbq:'&groups=50&limit=400', start:'tip-off', more:'Halves, alt lines, player points' },
+  nhl:   { key:'icehockey_nhl',         label:'NHL', menu:'NHL',              src:'NHL',              espn:'hockey/nhl',                sbq:'',                    start:'puck drop',   more:'Goal scorers, shots, periods', spread:'PUCK LINE' },
   mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
 };
 const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || 'nfl';
-// a match's sport id (nfl, nba, ncaaf, mlb); bets carry the sport's name instead of its key
-const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='Baseball' ? 'mlb' : 'nfl';
+// a match's sport id (nfl, nba, ncaaf, ncaab, nhl, mlb); bets carry the sport's name instead of its key
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : 'nfl';
+// college basketball shares the NBA's markets, names and box score
+const hoops = sp => sp==='nba' || sp==='ncaab';
+const college = sp => sp==='ncaaf' || sp==='ncaab';
 const store = { get:k=>{try{return localStorage.getItem(k)}catch{return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}} };
 let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
@@ -739,12 +744,15 @@ const vs = x => isFut(x) ? (x.away || 'Futures') : `${nick(x.away)} @ ${nick(x.h
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
 // Teams outside the NFL: colours, short names and abbreviations from ESPN, matched to the sportsbook's team name
 const TI = { raw:[], memo:new Map(), loaded:new Set() };
-function tinfo(t){
-  if (!t || TEAM[t]) return null;
-  if (TI.memo.has(t)) return TI.memo.get(t);
+// sportsbooks shorten "State" in college names ("Kansas St Wildcats"); "St. John's" keeps its period
+const stFull = t => String(t || '').replace(/(\w) St(?= )/g, '$1 State');
+function tinfo(t0){
+  if (!t0 || TEAM[t0]) return null;
+  if (TI.memo.has(t0)) return TI.memo.get(t0);
+  const t = stFull(t0);
   let r = TI.raw.find(x=>x.d===t);
-  if (!r){ const c = TI.raw.filter(x=>x.n && t.endsWith(' '+x.n)); r = c.find(x=>x.l && t.startsWith(x.l+' ')) || (new Set(c.map(x=>x.d)).size===1 ? c[0] : null); }
-  if (r) TI.memo.set(t, r);
+  if (!r){ const c = TI.raw.filter(x=>x.n && t.endsWith(' '+x.n)); r = c.find(x=>x.l && t.startsWith(x.l+' ')) || (!PRO[t0] && new Set(c.map(x=>x.d)).size===1 ? c[0] : null); } // a pro team is never matched on its nickname alone (New York Rangers, Texas Rangers)
+  if (r) TI.memo.set(t0, r);
   return r || null;
 }
 const slimTeam = t => ({ d:t.displayName, l:t.location, n:t.name, s:t.shortDisplayName, a:t.abbreviation, c:t.color, c2:t.alternateColor, i:t.id ? String(t.id) : undefined });
@@ -757,44 +765,55 @@ function addTeams(list){
   return added;
 }
 const espn = async p => (await fetch('https://site.api.espn.com/apis/site/v2/sports/'+p)).json();
-// once per sport: the league's team list (NBA, MLB), or this week's and the bowl scoreboards (college). Kept for a week (college: 12 hours).
+// once per sport: the teams on ESPN's scoreboard (college football: this week's and the bowls'). Checked every 12 hours;
+// teams seen before are kept, so the list fills in as the season goes. Colours, short names and abbreviations of the
+// pro leagues are also built in (TCOL, PRO), so a team that hasn't shown up yet still looks right.
+// the days (US Eastern) this sport has games on the board, at most five, today when there are none
+const boardDays = id => { const d = [...new Set(S.matches.filter(m=>sportId(m)===id && m.status==='open').map(m=>etDay(m.commence_time)))].sort().slice(0, 5); return d.length ? d : [etDay(Date.now())]; };
 async function loadTeams(id){
-  if (id==='nfl' || TI.loaded.has(id)) return 0;
-  TI.loaded.add(id);
+  // asked again when the board's days change (a call made before the games loaded only knows today)
+  const days = id==='ncaaf' ? '' : boardDays(id).join(), lk = id+':'+days;
+  if (id==='nfl' || TI.loaded.has(lk)) return 0;
+  TI.loaded.add(lk);
   const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
-  if (c?.t?.length && Date.now()-c.at < (id==='ncaaf' ? 12 : 7*24)*3600e3) return addTeams(c.t);
-  const sp = SPORTS[id], paths = id==='ncaaf' ? [`${sp.espn}/scoreboard?groups=80&limit=300`, `${sp.espn}/scoreboard?seasontype=3&week=1&groups=80&limit=300`] : [`${sp.espn}/teams`];
-  const out = [];
+  if (c?.t?.length && c.days===days && Date.now()-c.at < 12*3600e3) return addTeams(c.t);
+  const sp = SPORTS[id], paths = id==='ncaaf' ? [`${sp.espn}/scoreboard?groups=80&limit=300`, `${sp.espn}/scoreboard?seasontype=3&week=1&groups=80&limit=300`] : days.split(',').map(d=>`${sp.espn}/scoreboard?dates=${d}${sp.sbq}`);
+  const out = [...(c?.t || [])];
   await Promise.all(paths.map(async p=>{ try { const d = await espn(p);
     for (const x of d.sports?.[0]?.leagues?.[0]?.teams || []) out.push(slimTeam(x.team));
     for (const e of d.events || []) for (const k of e.competitions?.[0]?.competitors || []) out.push(slimTeam(k.team));
   } catch {} }));
-  if (!out.length){ TI.loaded.delete(id); return 0; }
-  const uniq = [...new Map(out.map(x=>[x.d, x])).values()];
-  store.set(ck, JSON.stringify({ at:Date.now(), t:uniq }));
+  if (!out.length){ TI.loaded.delete(lk); return 0; }
+  const uniq = [...new Map(out.map(x=>[x.d, x])).values()].slice(-700);
+  store.set(ck, JSON.stringify({ at:Date.now(), days, t:uniq }));
   return addTeams(uniq);
 }
-// College rankings from ESPN: the playoff committee's once they start, the AP poll before that. Kept for 3 hours.
-const RK = { map:new Map(), name:'', loading:null };
-const rkKey = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/^appalachian state /,'app state ');
-const rankOf = t => RK.map.size ? RK.map.get(rkKey(t)) || RK.map.get(rkKey(tinfo(t)?.d)) || 0 : 0;
-const rkT = t => { const r = rankOf(t); return r ? r+' ' : ''; };
-const rkH = t => { const r = rankOf(t); return r ? `<i class="rk" aria-label="Ranked ${r}">${r}</i>` : ''; };
-const ranked = m => sportId(m)==='ncaaf' && !!(rankOf(m.home) || rankOf(m.away));
-function loadRanks(){
-  const use = c => { RK.map = new Map(c.r); RK.name = c.n; return c.r.length; };
-  if (RK.loading) return RK.loading;
-  let c = null; try { c = JSON.parse(store.get('betsim_ranks') || 'null'); } catch {}
-  if (c?.r && Date.now()-c.at < 3*3600e3) return RK.loading = Promise.resolve(use(c));
-  return RK.loading = espn('football/college-football/rankings').then(d=>{
-    const L = d.rankings || [], k = L.find(x=>x.type==='cfp' && x.ranks?.length) || L.find(x=>x.type==='ap' && x.ranks?.length);
+// College rankings from ESPN, per sport (the same school can be ranked in both). Football: the playoff committee's once
+// they start, the AP poll before that. Basketball: the AP poll. Kept for 3 hours.
+const RK = {};
+const rkOf = sp => RK[sp] ||= { map:new Map(), name:'', loading:null };
+const rkOn = sp => college(sp) && rkOf(sp).map.size > 0;
+const rkKey = t => stFull(t).toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/^appalachian state /,'app state ');
+const rankOf = (t, sp = ctxSport()) => { if (!rkOn(sp)) return 0; const M = RK[sp].map; return M.get(rkKey(t)) || M.get(rkKey(tinfo(t)?.d)) || 0; };
+const rkT = (t, sp) => { const r = rankOf(t, sp); return r ? r+' ' : ''; };
+const rkH = (t, sp) => { const r = rankOf(t, sp); return r ? `<i class="rk" aria-label="Ranked ${r}">${r}</i>` : ''; };
+const ranked = m => { const sp = sportId(m); return !!(rankOf(m.home, sp) || rankOf(m.away, sp)); };
+function loadRanks(sp){
+  if (!college(sp)) return Promise.resolve(0);
+  const R = rkOf(sp), ck = sp==='ncaaf' ? 'betsim_ranks' : 'betsim_ranks_'+sp;
+  const use = c => { R.map = new Map(c.r); R.name = c.n; return c.r.length; };
+  if (R.loading) return R.loading;
+  let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
+  if (c?.r && Date.now()-c.at < 3*3600e3) return R.loading = Promise.resolve(use(c));
+  return R.loading = espn(SPORTS[sp].espn+'/rankings').then(d=>{
+    const L = d.rankings || [], k = (sp==='ncaaf' && L.find(x=>x.type==='cfp' && x.ranks?.length)) || L.find(x=>x.type==='ap' && x.ranks?.length);
     if (!k) return 0;
     const out = { at:Date.now(), n:`${k.shortName || k.name}${k.occurrence?.displayValue ? ', '+k.occurrence.displayValue.toLowerCase() : ''}`,
       r:k.ranks.filter(x=>x.current>0 && x.current<=25 && x.team).map(x=>[rkKey(x.team.location+' '+x.team.name), x.current]) };
-    store.set('betsim_ranks', JSON.stringify(out)); return use(out);
-  }).catch(()=>{ setTimeout(()=>{ RK.loading = null; }, 60e3); return c?.r ? use(c) : 0; });
+    store.set(ck, JSON.stringify(out)); return use(out);
+  }).catch(()=>{ setTimeout(()=>{ R.loading = null; }, 60e3); return c?.r ? use(c) : 0; });
 }
-const nick = t => tinfo(t)?.s || String(t||'').split(' ').slice(-1)[0];
+const nick = t => tinfo(t)?.s || PRO[t]?.[1] || String(t||'').split(' ').slice(-1)[0];
 const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimore Ravens':'#241773','Buffalo Bills':'#00338D',
   'Carolina Panthers':'#0085CA','Chicago Bears':'#0B162A','Cincinnati Bengals':'#FB4F14','Cleveland Browns':'#311D00',
   'Dallas Cowboys':'#003594','Denver Broncos':'#FB4F14','Detroit Lions':'#0076B6','Green Bay Packers':'#203731',
@@ -806,11 +825,15 @@ const TEAM = {'Arizona Cardinals':'#97233F','Atlanta Falcons':'#A71930','Baltimo
 // NBA, MLB and college (FBS + FCS) colors, taken from ESPN's team lists (browsers can't read those lists: they have no CORS header).
 const TCOL = {'Atlanta Hawks':'#C8102E','Boston Celtics':'#008348','Brooklyn Nets':'#000000','Charlotte Hornets':'#008CA8','Chicago Bulls':'#CE1141','Cleveland Cavaliers':'#860038','Dallas Mavericks':'#0064B1','Denver Nuggets':'#0E2240','Detroit Pistons':'#1D428A','Golden State Warriors':'#FDB927','Houston Rockets':'#CE0E2D','Indiana Pacers':'#0C2340','LA Clippers':'#12173F','Los Angeles Clippers':'#12173F','Los Angeles Lakers':'#552583','Memphis Grizzlies':'#5D76A9','Miami Heat':'#98002E','Milwaukee Bucks':'#00471B','Minnesota Timberwolves':'#266092','New Orleans Pelicans':'#0A2240','New York Knicks':'#1D428A','Oklahoma City Thunder':'#007AC1','Orlando Magic':'#0150B5','Philadelphia 76ers':'#1D428A','Phoenix Suns':'#29127A','Portland Trail Blazers':'#E03A3E','Sacramento Kings':'#5A2D81','San Antonio Spurs':'#000000','Toronto Raptors':'#D91244','Utah Jazz':'#4E008E','Washington Wizards':'#E31837',
   'Arizona Diamondbacks':'#AA182C','Athletics':'#003831','Oakland Athletics':'#003831','Atlanta Braves':'#0C2340','Baltimore Orioles':'#DF4601','Boston Red Sox':'#0D2B56','Chicago Cubs':'#0E3386','Chicago White Sox':'#000000','Cincinnati Reds':'#C6011F','Cleveland Guardians':'#002B5C','Colorado Rockies':'#33006F','Detroit Tigers':'#0A2240','Houston Astros':'#002D62','Kansas City Royals':'#004687','Los Angeles Angels':'#BA0021','Los Angeles Dodgers':'#005A9C','Miami Marlins':'#00A3E0','Milwaukee Brewers':'#13294B','Minnesota Twins':'#031F40','New York Mets':'#002D72','New York Yankees':'#132448','Philadelphia Phillies':'#E81828','Pittsburgh Pirates':'#000000','San Diego Padres':'#2F241D','San Francisco Giants':'#000000','Seattle Mariners':'#005C5C','St. Louis Cardinals':'#BE0A14','Tampa Bay Rays':'#092C5C','Texas Rangers':'#003278','Toronto Blue Jays':'#134A8E','Washington Nationals':'#AB0003',
-  'Abilene Christian Wildcats':'#592D82','Air Force Falcons':'#003594','Akron Zips':'#041E42','Alabama A&M Bulldogs':'#790000','Alabama Crimson Tide':'#9E1B32','Alabama State Hornets':'#E9A900','Alcorn State Braves':'#4B0058','App State Mountaineers':'#000000','Appalachian State Mountaineers':'#000000','Arizona State Sun Devils':'#FFC627','Arizona Wildcats':'#CC0033','Arkansas Razorbacks':'#A32136','Arkansas State Red Wolves':'#CC092F','Arkansas-Pine Bluff Golden Lions':'#E0AA0F','Army Black Knights':'#000000','Auburn Tigers':'#002B5C','Austin Peay Governors':'#8E0B0B','BYU Cougars':'#0047BA','Ball State Cardinals':'#BA0C2F','Baylor Bears':'#154734','Bethune-Cookman Wildcats':'#7B1831','Boise State Broncos':'#0033A0','Boston College Eagles':'#8C2232','Bowling Green Falcons':'#FD5000','Brown Bears':'#411E09','Bryant Bulldogs':'#000000','Bucknell Bison':'#000060','Buffalo Bulls':'#005BBB','Butler Bulldogs':'#0D1361','Cal Poly Mustangs':'#1E4D2B','California Golden Bears':'#041E42','Campbell Fighting Camels':'#000000','Central Arkansas Bears':'#A7A9AC','Central Connecticut Blue Devils':'#1B49A2','Central Michigan Chippewas':'#4C0027','Charleston Southern Buccaneers':'#2E3192','Charlotte 49ers':'#005035','Chattanooga Mocs':'#00386B','Cincinnati Bearcats':'#000000','Clemson Tigers':'#F56600','Coastal Carolina Chanticleers':'#006F71','Colgate Raiders':'#821019','Colorado Buffaloes':'#CFB87C','Colorado State Rams':'#004C23','Columbia Lions':'#7BA4DB','Cornell Big Red':'#B31B1B','Dartmouth Big Green':'#005730','Davidson Wildcats':'#000000','Dayton Flyers':'#004B8D','Delaware Blue Hens':'#00539F','Delaware State Hornets':'#009CDB','Drake Bulldogs':'#005596','Duke Blue Devils':'#00539B','Duquesne Dukes':'#002D62','East Carolina Pirates':'#582C83','East Tennessee State Buccaneers':'#002D61','East Texas A&M Lions':'#000000','Eastern Illinois Panthers':'#000000','Eastern Kentucky Colonels':'#660819','Eastern Michigan Eagles':'#006938','Eastern Washington Eagles':'#A10022','Elon Phoenix':'#020303','Florida A&M Rattlers':'#F89728','Florida Atlantic Owls':'#003366','Florida Gators':'#0021A5','Florida International Panthers':'#091F3F','Florida State Seminoles':'#782F40','Fordham Rams':'#830032','Fresno State Bulldogs':'#B1102B','Furman Paladins':'#582C83','Gardner-Webb Runnin\' Bulldogs':'#C12535','Georgetown Hoyas':'#110E42','Georgia Bulldogs':'#BA0C2F','Georgia Southern Eagles':'#041E42','Georgia State Panthers':'#0039A6','Georgia Tech Yellow Jackets':'#B3A369','Grambling Tigers':'#EE8601','Hampton Pirates':'#0067AC','Harvard Crimson':'#990000','Hawai\'i Rainbow Warriors':'#005737','Holy Cross Crusaders':'#582C83','Houston Christian Huskies':'#00539C','Houston Cougars':'#C8102E','Howard Bison':'#003A63','Idaho State Bengals':'#EF8C00','Idaho Vandals':'#000000','Illinois Fighting Illini':'#FF5F05','Illinois State Redbirds':'#CE1126','Incarnate Word Cardinals':'#000000','Indiana Hoosiers':'#970310','Indiana State Sycamores':'#00669A','Iowa Hawkeyes':'#231F20','Iowa State Cyclones':'#AE192D','Jackson State Tigers':'#123297','Jacksonville State Gamecocks':'#CC0000','James Madison Dukes':'#450084','Kansas Jayhawks':'#0051BA','Kansas State Wildcats':'#330A57','Kennesaw State Owls':'#FDBB30','Kent State Golden Flashes':'#002664','Kentucky Wildcats':'#0033A0','LSU Tigers':'#461D76','Lafayette Leopards':'#790000','Lamar Cardinals':'#000000','Lehigh Mountain Hawks':'#6C2B2A','Liberty Flames':'#0A254E','Lindenwood Lions':'#000000','Louisiana Ragin Cajuns':'#CE181E','Louisiana Ragin\' Cajuns':'#CE181E','Louisiana Tech Bulldogs':'#003087','Louisville Cardinals':'#C9001F','Maine Black Bears':'#127DBE','Marist Red Foxes':'#E53730','Marshall Thundering Herd':'#00B140','Maryland Terrapins':'#CE1126','Massachusetts Minutemen':'#881C1C','McNeese Cowboys':'#00529C','Memphis Tigers':'#004991','Mercer Bears':'#FF7F29','Mercyhurst Lakers':'#000000','Merrimack Warriors':'#000000','Miami (OH) RedHawks':'#C41230','Miami Hurricanes':'#F47423','Michigan State Spartans':'#173F35','Michigan Wolverines':'#00274C','Middle Tennessee Blue Raiders':'#036EB7','Minnesota Golden Gophers':'#5E0A2F','Mississippi State Bulldogs':'#5D1725','Mississippi Valley State Delta Devils':'#005328','Missouri State Bears':'#5E0009','Missouri Tigers':'#F1B82D','Monmouth Hawks':'#051844','Montana Grizzlies':'#751D4A','Montana State Bobcats':'#00205C','Morehead State Eagles':'#094FA3','Morgan State Bears':'#014786','Murray State Racers':'#002148','NC State Wolfpack':'#CC0000','Navy Midshipmen':'#00225B','Nebraska Cornhuskers':'#E31937','Nevada Wolf Pack':'#041E42','New Hampshire Wildcats':'#004990','New Haven Chargers':'#041E42','New Mexico Lobos':'#BA0C2F','New Mexico State Aggies':'#7E141B','Nicholls Colonels':'#C41230','Norfolk State Spartans':'#0C8968','North Alabama Lions':'#000000','North Carolina A&T Aggies':'#0505AA','North Carolina Central Eagles':'#880023','North Carolina Tar Heels':'#7BAFD4','North Dakota Fighting Hawks':'#00A26B','North Dakota State Bison':'#01402A','North Texas Mean Green':'#068F33','Northern Arizona Lumberjacks':'#003976','Northern Colorado Bears':'#13558D','Northern Illinois Huskies':'#C8102E','Northern Iowa Panthers':'#473282','Northwestern State Demons':'#492F91','Northwestern Wildcats':'#492F92','Notre Dame Fighting Irish':'#062340','Ohio Bobcats':'#154734','Ohio State Buckeyes':'#BA0C2F','Oklahoma Sooners':'#990000','Oklahoma State Cowboys':'#FE5C00','Old Dominion Monarchs':'#003768','Ole Miss Rebels':'#13294B','Oregon Ducks':'#00934B','Oregon State Beavers':'#DC4405','Penn State Nittany Lions':'#061440','Pennsylvania Quakers':'#082A74','Pittsburgh Panthers':'#003594','Portland State Vikings':'#00311E','Prairie View A&M Panthers':'#582C83','Presbyterian Blue Hose':'#194896','Princeton Tigers':'#000000','Purdue Boilermakers':'#CEB888','Rhode Island Rams':'#091F3F','Rice Owls':'#00205B','Richmond Spiders':'#9E0712','Robert Morris Colonials':'#00214D','Rutgers Scarlet Knights':'#CE0E2D','SE Louisiana Lions':'#215732','SMU Mustangs':'#A80000','Sacramento State Hornets':'#00573C','Sacred Heart Pioneers':'#A40012','Sam Houston Bearkats':'#F56423','Samford Bulldogs':'#005485','San Diego State Aztecs':'#A6192E','San Diego Toreros':'#2F99D4','San José State Spartans':'#0038A8','South Alabama Jaguars':'#00205B','South Carolina Gamecocks':'#73000A','South Carolina State Bulldogs':'#7D1315','South Dakota Coyotes':'#CD1241','South Dakota State Jackrabbits':'#0033A0','South Florida Bulls':'#006747','Southeast Missouri State Redhawks':'#C8102E','Southern Illinois Salukis':'#85283D','Southern Jaguars':'#004B97','Southern Miss Golden Eagles':'#FFC72C','Southern Utah Thunderbirds':'#C72026','St. Thomas Tommies':'#000000','Stanford Cardinal':'#8C1515','Stephen F. Austin Lumberjacks':'#393996','Stetson Hatters':'#0A5640','Stonehill Skyhawks':'#000000','Stony Brook Seawolves':'#990000','Syracuse Orange':'#000E54','TCU Horned Frogs':'#4D1979','Tarleton State Texans':'#000000','Temple Owls':'#A41E35','Tennessee State Tigers':'#171796','Tennessee Tech Golden Eagles':'#5A4099','Tennessee Volunteers':'#FF8200','Texas A&M Aggies':'#500000','Texas Longhorns':'#AF5C37','Texas Southern Tigers':'#860038','Texas State Bobcats':'#501214','Texas Tech Red Raiders':'#DA291C','The Citadel Bulldogs':'#7BADD3','Toledo Rockets':'#0B2240','Towson Tigers':'#FFC229','Troy Trojans':'#862633','Tulane Green Wave':'#006747','Tulsa Golden Hurricane':'#003595','UAB Blazers':'#1A5632','UAlbany Great Danes':'#3D2777','UC Davis Aggies':'#002855','UCF Knights':'#000000','UCLA Bruins':'#2774AE','UConn Huskies':'#0C2340','UL Monroe Warhawks':'#840029','UNLV Rebels':'#CF0A2C','USC Trojans':'#9D2235','UT Martin Skyhawks':'#FF6700','UTEP Miners':'#FF8200','UTSA Roadrunners':'#0C2340','Utah State Aggies':'#0F2439','Utah Tech Trailblazers':'#000000','Utah Utes':'#BE0000','VMI Keydets':'#AE122A','Valparaiso Beacons':'#794500','Vanderbilt Commodores':'#000000','Villanova Wildcats':'#00205B','Virginia Cavaliers':'#232D4B','Virginia Tech Hokies':'#6A2C3E','Wagner Seahawks':'#00483A','Wake Forest Demon Deacons':'#CEB888','Washington Huskies':'#33006F','Washington State Cougars':'#A60F2D','Weber State Wildcats':'#18005A','West Georgia Wolves':'#0033A1','West Virginia Mountaineers':'#EAAA00','Western Carolina Catamounts':'#492F91','Western Illinois Leathernecks':'#4E1E8A','Western Kentucky Hilltoppers':'#E13A3E','Western Michigan Broncos':'#532E1F','William & Mary Tribe':'#115740','Wisconsin Badgers':'#A00000','Wofford Terriers':'#533B23','Wyoming Cowboys':'#492F24','Yale Bulldogs':'#004A81','Youngstown State Penguins':'#E51936'};
+  'Abilene Christian Wildcats':'#592D82','Air Force Falcons':'#003594','Akron Zips':'#041E42','Alabama A&M Bulldogs':'#790000','Alabama Crimson Tide':'#9E1B32','Alabama State Hornets':'#E9A900','Alcorn State Braves':'#4B0058','App State Mountaineers':'#000000','Appalachian State Mountaineers':'#000000','Arizona State Sun Devils':'#FFC627','Arizona Wildcats':'#CC0033','Arkansas Razorbacks':'#A32136','Arkansas State Red Wolves':'#CC092F','Arkansas-Pine Bluff Golden Lions':'#E0AA0F','Army Black Knights':'#000000','Auburn Tigers':'#002B5C','Austin Peay Governors':'#8E0B0B','BYU Cougars':'#0047BA','Ball State Cardinals':'#BA0C2F','Baylor Bears':'#154734','Bethune-Cookman Wildcats':'#7B1831','Boise State Broncos':'#0033A0','Boston College Eagles':'#8C2232','Bowling Green Falcons':'#FD5000','Brown Bears':'#411E09','Bryant Bulldogs':'#000000','Bucknell Bison':'#000060','Buffalo Bulls':'#005BBB','Butler Bulldogs':'#0D1361','Cal Poly Mustangs':'#1E4D2B','California Golden Bears':'#041E42','Campbell Fighting Camels':'#000000','Central Arkansas Bears':'#A7A9AC','Central Connecticut Blue Devils':'#1B49A2','Central Michigan Chippewas':'#4C0027','Charleston Southern Buccaneers':'#2E3192','Charlotte 49ers':'#005035','Chattanooga Mocs':'#00386B','Cincinnati Bearcats':'#000000','Clemson Tigers':'#F56600','Coastal Carolina Chanticleers':'#006F71','Colgate Raiders':'#821019','Colorado Buffaloes':'#CFB87C','Colorado State Rams':'#004C23','Columbia Lions':'#7BA4DB','Cornell Big Red':'#B31B1B','Dartmouth Big Green':'#005730','Davidson Wildcats':'#000000','Dayton Flyers':'#004B8D','Delaware Blue Hens':'#00539F','Delaware State Hornets':'#009CDB','Drake Bulldogs':'#005596','Duke Blue Devils':'#00539B','Duquesne Dukes':'#002D62','East Carolina Pirates':'#582C83','East Tennessee State Buccaneers':'#002D61','East Texas A&M Lions':'#000000','Eastern Illinois Panthers':'#000000','Eastern Kentucky Colonels':'#660819','Eastern Michigan Eagles':'#006938','Eastern Washington Eagles':'#A10022','Elon Phoenix':'#020303','Florida A&M Rattlers':'#F89728','Florida Atlantic Owls':'#003366','Florida Gators':'#0021A5','Florida International Panthers':'#091F3F','Florida State Seminoles':'#782F40','Fordham Rams':'#830032','Fresno State Bulldogs':'#B1102B','Furman Paladins':'#582C83','Gardner-Webb Runnin\' Bulldogs':'#C12535','Georgetown Hoyas':'#110E42','Georgia Bulldogs':'#BA0C2F','Georgia Southern Eagles':'#041E42','Georgia State Panthers':'#0039A6','Georgia Tech Yellow Jackets':'#B3A369','Grambling Tigers':'#EE8601','Hampton Pirates':'#0067AC','Harvard Crimson':'#990000','Hawai\'i Rainbow Warriors':'#005737','Holy Cross Crusaders':'#582C83','Houston Christian Huskies':'#00539C','Houston Cougars':'#C8102E','Howard Bison':'#003A63','Idaho State Bengals':'#EF8C00','Idaho Vandals':'#000000','Illinois Fighting Illini':'#FF5F05','Illinois State Redbirds':'#CE1126','Incarnate Word Cardinals':'#000000','Indiana Hoosiers':'#970310','Indiana State Sycamores':'#00669A','Iowa Hawkeyes':'#231F20','Iowa State Cyclones':'#AE192D','Jackson State Tigers':'#123297','Jacksonville State Gamecocks':'#CC0000','James Madison Dukes':'#450084','Kansas Jayhawks':'#0051BA','Kansas State Wildcats':'#330A57','Kennesaw State Owls':'#FDBB30','Kent State Golden Flashes':'#002664','Kentucky Wildcats':'#0033A0','LSU Tigers':'#461D76','Lafayette Leopards':'#790000','Lamar Cardinals':'#000000','Lehigh Mountain Hawks':'#6C2B2A','Liberty Flames':'#0A254E','Lindenwood Lions':'#000000','Louisiana Ragin Cajuns':'#CE181E','Louisiana Ragin\' Cajuns':'#CE181E','Louisiana Tech Bulldogs':'#003087','Louisville Cardinals':'#C9001F','Maine Black Bears':'#127DBE','Marist Red Foxes':'#E53730','Marshall Thundering Herd':'#00B140','Maryland Terrapins':'#CE1126','Massachusetts Minutemen':'#881C1C','McNeese Cowboys':'#00529C','Memphis Tigers':'#004991','Mercer Bears':'#FF7F29','Mercyhurst Lakers':'#000000','Merrimack Warriors':'#000000','Miami (OH) RedHawks':'#C41230','Miami Hurricanes':'#F47423','Michigan State Spartans':'#173F35','Michigan Wolverines':'#00274C','Middle Tennessee Blue Raiders':'#036EB7','Minnesota Golden Gophers':'#5E0A2F','Mississippi State Bulldogs':'#5D1725','Mississippi Valley State Delta Devils':'#005328','Missouri State Bears':'#5E0009','Missouri Tigers':'#F1B82D','Monmouth Hawks':'#051844','Montana Grizzlies':'#751D4A','Montana State Bobcats':'#00205C','Morehead State Eagles':'#094FA3','Morgan State Bears':'#014786','Murray State Racers':'#002148','NC State Wolfpack':'#CC0000','Navy Midshipmen':'#00225B','Nebraska Cornhuskers':'#E31937','Nevada Wolf Pack':'#041E42','New Hampshire Wildcats':'#004990','New Haven Chargers':'#041E42','New Mexico Lobos':'#BA0C2F','New Mexico State Aggies':'#7E141B','Nicholls Colonels':'#C41230','Norfolk State Spartans':'#0C8968','North Alabama Lions':'#000000','North Carolina A&T Aggies':'#0505AA','North Carolina Central Eagles':'#880023','North Carolina Tar Heels':'#7BAFD4','North Dakota Fighting Hawks':'#00A26B','North Dakota State Bison':'#01402A','North Texas Mean Green':'#068F33','Northern Arizona Lumberjacks':'#003976','Northern Colorado Bears':'#13558D','Northern Illinois Huskies':'#C8102E','Northern Iowa Panthers':'#473282','Northwestern State Demons':'#492F91','Northwestern Wildcats':'#492F92','Notre Dame Fighting Irish':'#062340','Ohio Bobcats':'#154734','Ohio State Buckeyes':'#BA0C2F','Oklahoma Sooners':'#990000','Oklahoma State Cowboys':'#FE5C00','Old Dominion Monarchs':'#003768','Ole Miss Rebels':'#13294B','Oregon Ducks':'#00934B','Oregon State Beavers':'#DC4405','Penn State Nittany Lions':'#061440','Pennsylvania Quakers':'#082A74','Pittsburgh Panthers':'#003594','Portland State Vikings':'#00311E','Prairie View A&M Panthers':'#582C83','Presbyterian Blue Hose':'#194896','Princeton Tigers':'#000000','Purdue Boilermakers':'#CEB888','Rhode Island Rams':'#091F3F','Rice Owls':'#00205B','Richmond Spiders':'#9E0712','Robert Morris Colonials':'#00214D','Rutgers Scarlet Knights':'#CE0E2D','SE Louisiana Lions':'#215732','SMU Mustangs':'#A80000','Sacramento State Hornets':'#00573C','Sacred Heart Pioneers':'#A40012','Sam Houston Bearkats':'#F56423','Samford Bulldogs':'#005485','San Diego State Aztecs':'#A6192E','San Diego Toreros':'#2F99D4','San José State Spartans':'#0038A8','South Alabama Jaguars':'#00205B','South Carolina Gamecocks':'#73000A','South Carolina State Bulldogs':'#7D1315','South Dakota Coyotes':'#CD1241','South Dakota State Jackrabbits':'#0033A0','South Florida Bulls':'#006747','Southeast Missouri State Redhawks':'#C8102E','Southern Illinois Salukis':'#85283D','Southern Jaguars':'#004B97','Southern Miss Golden Eagles':'#FFC72C','Southern Utah Thunderbirds':'#C72026','St. Thomas Tommies':'#000000','Stanford Cardinal':'#8C1515','Stephen F. Austin Lumberjacks':'#393996','Stetson Hatters':'#0A5640','Stonehill Skyhawks':'#000000','Stony Brook Seawolves':'#990000','Syracuse Orange':'#000E54','TCU Horned Frogs':'#4D1979','Tarleton State Texans':'#000000','Temple Owls':'#A41E35','Tennessee State Tigers':'#171796','Tennessee Tech Golden Eagles':'#5A4099','Tennessee Volunteers':'#FF8200','Texas A&M Aggies':'#500000','Texas Longhorns':'#AF5C37','Texas Southern Tigers':'#860038','Texas State Bobcats':'#501214','Texas Tech Red Raiders':'#DA291C','The Citadel Bulldogs':'#7BADD3','Toledo Rockets':'#0B2240','Towson Tigers':'#FFC229','Troy Trojans':'#862633','Tulane Green Wave':'#006747','Tulsa Golden Hurricane':'#003595','UAB Blazers':'#1A5632','UAlbany Great Danes':'#3D2777','UC Davis Aggies':'#002855','UCF Knights':'#000000','UCLA Bruins':'#2774AE','UConn Huskies':'#0C2340','UL Monroe Warhawks':'#840029','UNLV Rebels':'#CF0A2C','USC Trojans':'#9D2235','UT Martin Skyhawks':'#FF6700','UTEP Miners':'#FF8200','UTSA Roadrunners':'#0C2340','Utah State Aggies':'#0F2439','Utah Tech Trailblazers':'#000000','Utah Utes':'#BE0000','VMI Keydets':'#AE122A','Valparaiso Beacons':'#794500','Vanderbilt Commodores':'#000000','Villanova Wildcats':'#00205B','Virginia Cavaliers':'#232D4B','Virginia Tech Hokies':'#6A2C3E','Wagner Seahawks':'#00483A','Wake Forest Demon Deacons':'#CEB888','Washington Huskies':'#33006F','Washington State Cougars':'#A60F2D','Weber State Wildcats':'#18005A','West Georgia Wolves':'#0033A1','West Virginia Mountaineers':'#EAAA00','Western Carolina Catamounts':'#492F91','Western Illinois Leathernecks':'#4E1E8A','Western Kentucky Hilltoppers':'#E13A3E','Western Michigan Broncos':'#532E1F','William & Mary Tribe':'#115740','Wisconsin Badgers':'#A00000','Wofford Terriers':'#533B23','Wyoming Cowboys':'#492F24','Yale Bulldogs':'#004A81','Youngstown State Penguins':'#E51936',
+  // NHL, and the Division I basketball schools without a football team above
+  'Anaheim Ducks':'#FC4C02','Boston Bruins':'#231F20','Buffalo Sabres':'#00468B','Calgary Flames':'#DD1A32','Carolina Hurricanes':'#E30426','Chicago Blackhawks':'#E31937','Colorado Avalanche':'#860038','Columbus Blue Jackets':'#002D62','Dallas Stars':'#20864C','Detroit Red Wings':'#E30526','Edmonton Oilers':'#00205B','Florida Panthers':'#E51937','Los Angeles Kings':'#121212','Minnesota Wild':'#124734','Montreal Canadiens':'#C41230','Montréal Canadiens':'#C41230','Nashville Predators':'#FDBA31','New Jersey Devils':'#E30B2B','New York Islanders':'#00529B','New York Rangers':'#0056AE','Ottawa Senators':'#DD1A32','Philadelphia Flyers':'#FE5823','Pittsburgh Penguins':'#000000','San Jose Sharks':'#00788A','Seattle Kraken':'#000D33','St. Louis Blues':'#0070B9','St Louis Blues':'#0070B9','Tampa Bay Lightning':'#003E7E','Toronto Maple Leafs':'#003E7E','Utah Mammoth':'#000000','Utah Hockey Club':'#000000','Vancouver Canucks':'#003E7E','Vegas Golden Knights':'#344043','Washington Capitals':'#D71830','Winnipeg Jets':'#002D62','American University Eagles':'#C41130','Bellarmine Knights':'#000000','Belmont Bruins':'#182142','Binghamton Bearcats':'#00614A','Boston University Terriers':'#CC0000','Bradley Braves':'#B70002','Cal State Bakersfield Roadrunners':'#003BAB','Cal State Fullerton Titans':'#003767','Cal State Northridge Matadors':'#B50000','California Baptist Lancers':'#000080','Canisius Golden Griffins':'#004A81','Charleston Cougars':'#7A2531','Chicago State Cougars':'#006700','Cleveland State Vikings':'#006633','Coppin State Eagles':'#2E3192','Creighton Bluejays':'#005CA9','DePaul Blue Demons':'#2D649C','Denver Pioneers':'#98002E','Detroit Mercy Titans':'#165B9E','Drexel Dragons':'#020260','Evansville Purple Aces':'#663399','Fairfield Stags':'#000000','Fairleigh Dickinson Knights':'#72293C','Florida Gulf Coast Eagles':'#00885A','George Mason Patriots':'#016600','George Washington Revolutionaries':'#002843','Gonzaga Bulldogs':'#041E42','Grand Canyon Lopes':'#522398','Green Bay Phoenix':'#006633','High Point Panthers':'#330072','Hofstra Pride':'#003594','IU Indianapolis Jaguars':'#A81F30','Iona Gaels':'#6F2C3E','Jacksonville Dolphins':'#00523E','Kansas City Roos':'#004B87','LSU New Orleans Privateers':'#461D7C','La Salle Explorers':'#003356','Lipscomb Bisons':'#20366C','Little Rock Trojans':'#AD0000','Long Beach State Beach':'#000000','Long Island University Sharks':'#50C9F7','Longwood Lancers':'#003273','Loyola Chicago Ramblers':'#9D1244','Loyola Maryland Greyhounds':'#76A7A0','Loyola Marymount Lions':'#880029','Manhattan Jaspers':'#4F8537','Marquette Golden Eagles':'#003366','Maryland Eastern Shore Hawks':'#5C2301','Milwaukee Panthers':'#000000','Mount St. Mary\'s Mountaineers':'#005596','NJIT Highlanders':'#EE3024','Niagara Purple Eagles':'#69207E','North Florida Ospreys':'#004B8D','Northeastern Huskies':'#CC0001','Northern Kentucky Norse':'#FFC82E','Oakland Golden Grizzlies':'#04091C','Omaha Mavericks':'#E3193E','Oral Roberts Golden Eagles':'#002462','Pacific Tigers':'#F47820','Pepperdine Waves':'#003A72','Portland Pilots':'#330072','Providence Friars':'#000000','Purdue Fort Wayne Mastodons':'#CFB991','Queens University Royals':'#192C66','Quinnipiac Bobcats':'#041B43','Radford Highlanders':'#BC1515','Rider Broncs':'#A80532','SIU Edwardsville Cougars':'#EB1C23','Saint Joseph\'s Hawks':'#9E1B32','Saint Louis Billikens':'#00539C','Saint Mary\'s Gaels':'#D80024','Saint Peter\'s Peacocks':'#004CC2','San Francisco Dons':'#005A36','Santa Clara Broncos':'#690B0B','Seattle U Redhawks':'#BF2E1A','Seton Hall Pirates':'#0857B1','Siena Saints':'#037961','South Carolina Upstate Spartans':'#008545','St. Bonaventure Bonnies':'#70261D','St. John\'s Red Storm':'#D10000','Texas A&M-Corpus Christi Islanders':'#0067C5','UC Irvine Anteaters':'#002B5C','UC Riverside Highlanders':'#14234F','UC San Diego Tritons':'#000000','UC Santa Barbara Gauchos':'#1E1840','UIC Flames':'#001E62','UMBC Retrievers':'#000000','UMass Lowell River Hawks':'#00529C','UNC Asheville Bulldogs':'#003DA5','UNC Greensboro Spartans':'#003559','UNC Wilmington Seahawks':'#00665E','UT Arlington Mavericks':'#004B7C','UT Rio Grande Valley Vaqueros':'#DC6000','Utah Valley Wolverines':'#004812','VCU Rams':'#FFAF00','Vermont Catamounts':'#154734','West Florida Argonauts':'#087DC2','Wichita State Shockers':'#FFCD00','Winthrop Eagles':'#9E0B0E','Wright State Raiders':'#CBA052','Xavier Musketeers':'#21304E'};
+// Pro teams outside the NFL: abbreviation and short name, for when ESPN's scoreboard hasn't shown the team yet
+const PRO = {'Atlanta Hawks':['ATL','Hawks'],'Boston Celtics':['BOS','Celtics'],'Brooklyn Nets':['BKN','Nets'],'Charlotte Hornets':['CHA','Hornets'],'Chicago Bulls':['CHI','Bulls'],'Cleveland Cavaliers':['CLE','Cavaliers'],'Dallas Mavericks':['DAL','Mavericks'],'Denver Nuggets':['DEN','Nuggets'],'Detroit Pistons':['DET','Pistons'],'Golden State Warriors':['GS','Warriors'],'Houston Rockets':['HOU','Rockets'],'Indiana Pacers':['IND','Pacers'],'LA Clippers':['LAC','Clippers'],'Los Angeles Clippers':['LAC','Clippers'],'Los Angeles Lakers':['LAL','Lakers'],'Memphis Grizzlies':['MEM','Grizzlies'],'Miami Heat':['MIA','Heat'],'Milwaukee Bucks':['MIL','Bucks'],'Minnesota Timberwolves':['MIN','Timberwolves'],'New Orleans Pelicans':['NO','Pelicans'],'New York Knicks':['NY','Knicks'],'Oklahoma City Thunder':['OKC','Thunder'],'Orlando Magic':['ORL','Magic'],'Philadelphia 76ers':['PHI','76ers'],'Phoenix Suns':['PHX','Suns'],'Portland Trail Blazers':['POR','Trail Blazers'],'Sacramento Kings':['SAC','Kings'],'San Antonio Spurs':['SA','Spurs'],'Toronto Raptors':['TOR','Raptors'],'Utah Jazz':['UTAH','Jazz'],'Washington Wizards':['WSH','Wizards'],'Arizona Diamondbacks':['ARI','Diamondbacks'],'Athletics':['ATH','Athletics'],'Oakland Athletics':['ATH','Athletics'],'Atlanta Braves':['ATL','Braves'],'Baltimore Orioles':['BAL','Orioles'],'Boston Red Sox':['BOS','Red Sox'],'Chicago Cubs':['CHC','Cubs'],'Chicago White Sox':['CHW','White Sox'],'Cincinnati Reds':['CIN','Reds'],'Cleveland Guardians':['CLE','Guardians'],'Colorado Rockies':['COL','Rockies'],'Detroit Tigers':['DET','Tigers'],'Houston Astros':['HOU','Astros'],'Kansas City Royals':['KC','Royals'],'Los Angeles Angels':['LAA','Angels'],'Los Angeles Dodgers':['LAD','Dodgers'],'Miami Marlins':['MIA','Marlins'],'Milwaukee Brewers':['MIL','Brewers'],'Minnesota Twins':['MIN','Twins'],'New York Mets':['NYM','Mets'],'New York Yankees':['NYY','Yankees'],'Philadelphia Phillies':['PHI','Phillies'],'Pittsburgh Pirates':['PIT','Pirates'],'San Diego Padres':['SD','Padres'],'San Francisco Giants':['SF','Giants'],'Seattle Mariners':['SEA','Mariners'],'St. Louis Cardinals':['STL','Cardinals'],'Tampa Bay Rays':['TB','Rays'],'Texas Rangers':['TEX','Rangers'],'Toronto Blue Jays':['TOR','Blue Jays'],'Washington Nationals':['WSH','Nationals'],'Anaheim Ducks':['ANA','Ducks'],'Boston Bruins':['BOS','Bruins'],'Buffalo Sabres':['BUF','Sabres'],'Calgary Flames':['CGY','Flames'],'Carolina Hurricanes':['CAR','Hurricanes'],'Chicago Blackhawks':['CHI','Blackhawks'],'Colorado Avalanche':['COL','Avalanche'],'Columbus Blue Jackets':['CBJ','Blue Jackets'],'Dallas Stars':['DAL','Stars'],'Detroit Red Wings':['DET','Red Wings'],'Edmonton Oilers':['EDM','Oilers'],'Florida Panthers':['FLA','Panthers'],'Los Angeles Kings':['LA','Kings'],'Minnesota Wild':['MIN','Wild'],'Montreal Canadiens':['MTL','Canadiens'],'Montréal Canadiens':['MTL','Canadiens'],'Nashville Predators':['NSH','Predators'],'New Jersey Devils':['NJ','Devils'],'New York Islanders':['NYI','Islanders'],'New York Rangers':['NYR','Rangers'],'Ottawa Senators':['OTT','Senators'],'Philadelphia Flyers':['PHI','Flyers'],'Pittsburgh Penguins':['PIT','Penguins'],'San Jose Sharks':['SJ','Sharks'],'Seattle Kraken':['SEA','Kraken'],'St. Louis Blues':['STL','Blues'],'St Louis Blues':['STL','Blues'],'Tampa Bay Lightning':['TB','Lightning'],'Toronto Maple Leafs':['TOR','Maple Leafs'],'Utah Mammoth':['UTAH','Mammoth'],'Vancouver Canucks':['VAN','Canucks'],'Vegas Golden Knights':['VGK','Golden Knights'],'Washington Capitals':['WSH','Capitals'],'Winnipeg Jets':['WPG','Jets']};
 const hexOk = h => /^[0-9a-f]{6}$/i.test(h || '') && !/^(f{6}|f[0-9a-f]f[0-9a-f]f[0-9a-f])$/i.test(h);
-const teamColor = t => { if (TEAM[t]) return TEAM[t]; if (TCOL[t]) return TCOL[t]; const i = tinfo(t); return i ? '#' + (hexOk(i.c) ? i.c : hexOk(i.c2) ? i.c2 : '3F4654') : '#3F4654'; };
+const teamColor = t => { if (TEAM[t]) return TEAM[t]; if (TCOL[t] || TCOL[stFull(t)]) return TCOL[t] || TCOL[stFull(t)]; const i = tinfo(t); return i ? '#' + (hexOk(i.c) ? i.c : hexOk(i.c2) ? i.c2 : '3F4654') : '#3F4654'; };
 const inkOn = hex => { const n=parseInt(hex.slice(1),16), r=n>>16&255, g=n>>8&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 165 ? '#111' : '#fff'; };
-const abbr = t => { const i = tinfo(t); if (i) return i.l && i.l!==i.s ? i.l : i.n || ''; const w=String(t||'').split(' '); return w.length>1 ? w.slice(0,-1).join(' ') : ''; };
+const abbr = t => { const i = tinfo(t); if (i) return i.l && i.l!==i.s ? i.l : i.n || ''; if (PRO[t] && t.endsWith(' '+PRO[t][1])) return t.slice(0, -PRO[t][1].length-1); const w=String(t||'').split(' '); return w.length>1 ? w.slice(0,-1).join(' ') : ''; };
 const kickPill = m => {
   const g = gameState(m);
   if (g.state==='post') return `<span class="pill">${esc(g.detail.toUpperCase())} · ${g.as}–${g.hs}</span>`;
@@ -835,9 +858,9 @@ function applyTheme(){
 }
 
 // ---------- market naming & grouping ----------
-const PERIOD_RE = /_(q[1-4]|h[12]|1st_\d_innings)$/;
-const PERIODS = {q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half','1st_1_innings':'1st Inning','1st_3_innings':'First 3 Innings','1st_5_innings':'First 5 Innings','1st_7_innings':'First 7 Innings'};
-const PORDER = {'':0,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6,'1st_5_innings':1,'1st_7_innings':2,'1st_3_innings':3,'1st_1_innings':4};
+const PERIOD_RE = /_(q[1-4]|h[12]|p[1-3]|1st_\d_innings)$/;
+const PERIODS = {p1:'1st Period',p2:'2nd Period',p3:'3rd Period',q1:'1st Quarter',q2:'2nd Quarter',q3:'3rd Quarter',q4:'4th Quarter',h1:'1st Half',h2:'2nd Half','1st_1_innings':'1st Inning','1st_3_innings':'First 3 Innings','1st_5_innings':'First 5 Innings','1st_7_innings':'First 7 Innings'};
+const PORDER = {'':0,p1:1,p2:2,p3:3,h1:1,h2:2,q1:3,q2:4,q3:5,q4:6,'1st_5_innings':1,'1st_7_innings':2,'1st_3_innings':3,'1st_1_innings':4};
 const isPlayerKey = k => /^(player|batter|pitcher)_/.test(String(k || ''));
 const NAMES = { outrights:'Futures', live:'Live bet',
   h2h:'Moneyline', h2h_3_way:'3-Way Moneyline', spreads:'Spread', totals:'Total Points', team_totals:'Team Total Points',
@@ -867,7 +890,11 @@ const NAMES_SP = {
     batter_hits_runs_rbis:'Hits + Runs + RBIs', batter_singles:'Singles', batter_doubles:'Doubles', batter_triples:'Triples', batter_stolen_bases:'Stolen Bases',
     pitcher_strikeouts:'Pitcher Strikeouts', pitcher_hits_allowed:'Hits Allowed', pitcher_walks:'Walks Allowed', pitcher_earned_runs:'Earned Runs', pitcher_outs:'Pitching Outs',
     pitcher_record_a_win:'Pitcher to Win' },
+  nhl: { spreads:'Puck Line', totals:'Total Goals', team_totals:'Team Total Goals', odd_even:'Total Goals Odd/Even',
+    player_goal_scorer_anytime:'Anytime Goal Scorer', player_goals:'Goals', player_assists:'Assists', player_points:'Points (Goals + Assists)',
+    player_shots_on_goal:'Shots on Goal', player_blocked_shots:'Blocked Shots', player_total_saves:'Goalie Saves' },
 };
+NAMES_SP.ncaab = NAMES_SP.nba;
 function parseKey(k){
   const pm = k.match(PERIOD_RE); const period = pm ? pm[1] : '';
   let base = pm ? k.replace(PERIOD_RE,'') : k;
@@ -883,11 +910,22 @@ function marketTitle(k, sp = ctxSport()){
 const CATS_FB = ['Popular','Streaks','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
 const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Info'),
   nba:['Popular','Streaks','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
-  mlb:['Popular','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'] };
+  ncaab:['Popular','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Game Props'],
+  nhl:['Popular','Game Lines','Alt Lines','Goal Scorers','Shots','Points','Assists','Goalies','Team Totals','Periods','Game Props'],
+  mlb:['Popular','Streaks','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'] };
 const CATS = [...new Set(Object.values(CATS_SP).flat())];
 function category(k, sp = ctxSport()){
   const { base, period, alt } = parseKey(k);
-  if (sp==='nba' && base.startsWith('player_')){
+  if (sp==='nhl' && base.startsWith('player_')){
+    const s = base.slice(7);
+    if (/^goal/.test(s)) return 'Goal Scorers';
+    if (/shots/.test(s)) return 'Shots';
+    if (s==='points') return 'Points';
+    if (s==='assists') return 'Assists';
+    if (/saves/.test(s)) return 'Goalies';
+    return 'Game Props';
+  }
+  if (hoops(sp) && base.startsWith('player_')){
     const s = base.slice(7);
     if (/^(first_basket|first_team_basket|double_double|triple_double|method_of_first_basket)$/.test(s)) return 'Specials';
     if (/^(points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals)$/.test(s)) return 'Combos';
@@ -914,7 +952,7 @@ function category(k, sp = ctxSport()){
     return 'Game Props';
   }
   if (base === 'team_totals') return 'Team Totals';
-  if (period) return /^q/.test(period) ? 'Quarters' : 'Halves';
+  if (period) return /^q/.test(period) ? 'Quarters' : /^p/.test(period) ? 'Periods' : 'Halves';
   if (/^(h2h|spreads|totals|h2h_3_way)$/.test(base)) return alt ? 'Alt Lines' : 'Game Lines';
   return 'Game Props';
 }
@@ -922,7 +960,8 @@ const POPULAR_SP = {
   nfl:['h2h','spreads','totals','player_anytime_td','player_1st_td','player_pass_yds','player_rush_yds','player_reception_yds','player_receptions'],
   nba:['h2h','spreads','totals','player_points','player_rebounds','player_assists','player_threes','player_points_rebounds_assists','player_first_basket','player_double_double'],
   mlb:['h2h','spreads','totals','h2h_1st_5_innings','totals_1st_5_innings','batter_home_runs','batter_hits','batter_total_bases','pitcher_strikeouts','batter_rbis'] };
-POPULAR_SP.ncaaf = POPULAR_SP.nfl;
+POPULAR_SP.ncaaf = POPULAR_SP.nfl; POPULAR_SP.ncaab = POPULAR_SP.nba;
+POPULAR_SP.nhl = ['h2h','spreads','totals','player_goal_scorer_anytime','player_shots_on_goal','player_points','player_assists','player_total_saves'];
 const popular = (sp = ctxSport()) => POPULAR_SP[sp] || POPULAR_SP.nfl;
 function marketSort(a,b){
   const pa=parseKey(a), pb=parseKey(b), POPULAR = popular();
@@ -985,8 +1024,9 @@ async function loadPlayer(name){
 function bookName(t, id){
   const names = [...new Set(S.matches.filter(m=>sportId(m)===id).flatMap(m=>[m.home, m.away]))];
   if (names.includes(t.displayName)) return t.displayName;
+  const full = names.find(n=>stFull(n)===t.displayName); if (full) return full;
   const c = names.filter(n=>t.name && n.endsWith(' '+t.name));
-  return c.find(n=>t.location && n.startsWith(t.location+' ')) || (c.length===1 ? c[0] : t.displayName);
+  return c.find(n=>t.location && stFull(n).startsWith(t.location+' ')) || (c.length===1 ? c[0] : t.displayName);
 }
 const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/New_York' }).replace(/-/g,'');
 // Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
@@ -1028,7 +1068,10 @@ async function loadGames(){
   S.matches = m.data; S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
   const ids = m.data.map(x=>x.id);
   if (!ids.length) { S.lines = {}; return; }
-  const { data: outs, error } = await sb.from('outcomes').select('*').in('match_id', ids).in('market_key', FEATURED).eq('active', true);
+  // a busy college Saturday has more lines than one request returns: games are asked for 120 at a time
+  const parts = await Promise.all(Array.from({ length:Math.ceil(ids.length/120) }, (_, i)=>
+    sb.from('outcomes').select('*').in('match_id', ids.slice(i*120, i*120+120)).in('market_key', FEATURED).eq('active', true).limit(1000)));
+  const error = parts.find(r=>r.error)?.error, outs = parts.flatMap(r=>r.data || []);
   if (error) return toast(error.message);
   index(outs);
   S.lines = {};
@@ -1284,7 +1327,7 @@ function renderChips(){
   el.style.display = S.tab==='games' ? 'flex' : 'none';
   // Games and Futures side by side; the day filter sits under Games, in the list itself
   el.innerHTML = `<button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
-    + (S.sport==='ncaaf' && RK.map.size ? `<button class="chip ${S.gview==='top25'?'on':''}" data-gview="top25">Top 25</button>` : '')
+    + (rkOn(S.sport) ? `<button class="chip ${S.gview==='top25'?'on':''}" data-gview="top25">Top 25</button>` : '')
     + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
 const gameDays = () => ['All', ...new Set(S.matches.filter(m=>inSport(m) && gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
@@ -1296,7 +1339,7 @@ const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Raven
   'Los Angeles Rams':'LAR','Miami Dolphins':'MIA','Minnesota Vikings':'MIN','New England Patriots':'NE','New Orleans Saints':'NO','New York Giants':'NYG',
   'New York Jets':'NYJ','Philadelphia Eagles':'PHI','Pittsburgh Steelers':'PIT','San Francisco 49ers':'SF','Seattle Seahawks':'SEA','Tampa Bay Buccaneers':'TB',
   'Tennessee Titans':'TEN','Washington Commanders':'WAS'};
-const tAbbr = t => ABBR[t] || tinfo(t)?.a || nick(t).slice(0,3).toUpperCase();
+const tAbbr = t => ABBR[t] || tinfo(t)?.a || PRO[t]?.[0] || nick(t).slice(0,3).toUpperCase();
 const badge = t => { const c=teamColor(t); return `<i class="bdg" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(tAbbr(t))}</i>`; };
 function untilStr(t){
   const mins = Math.round((new Date(t)-Date.now())/60000);
@@ -1314,11 +1357,13 @@ function gameCard(m){
     return `<div class="tr">${badge(team)}<span class="tn cond">${rkH(team)}${esc(nick(team))}</span><span class="hbs">
       ${homeBtn(sp, sp?signed(Number(sp.point)):null, sp?fullSel(sp):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(ml, null, nick(team)+' to win')}</span></div>`; };
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
-    <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
+    <button class="gmore" data-game="${m.id}"><span>${esc(linesOnly(m) ? 'Winner, spread and total' : SPORTS[sportId(m)].more)}</span><span class="go">${linesOnly(m) ? 'Open game' : 'More lines'} ›</span></button></article>`;
 }
-const HB_COLS = '<span class="hbcols"><span>SPREAD</span><span>TOTAL</span><span>WINNER</span></span>';
+const hbCols = () => `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
+// college basketball: only games with a ranked team get halves, alt lines and player props
+const linesOnly = m => sportId(m)==='ncaab' && rkOn('ncaab') && !ranked(m);
 const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
-const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, any line', ncaaf:'Quarters, margins, any line', mlb:'Innings, players, any line' };
+const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, any line', ncaaf:'Quarters, margins, any line', mlb:'Innings, players, any line', ncaab:'Game lines', nhl:'Game lines' };
 function liveCard(m, g){
   const L = S.liveL?.[m.id] || []; if (!L.length) return liveCardOff(m, g);
   const n = myBetsOn(m), sc = v => Number.isFinite(v) ? v : '';
@@ -1367,22 +1412,22 @@ function otherSports(){
 }
 function renderGames(){
   const inDay = m => S.day==='All' || dayKey(m.commence_time)===S.day;
-  const top = S.gview==='top25' && S.sport==='ncaaf';
+  const top = S.gview==='top25' && rkOn(S.sport), RKN = top ? RK[S.sport].name : '';
   const all = S.matches.filter(m=>inSport(m) && inDay(m) && (!top || ranked(m))).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
   const sy = S.syncs[SP().key];
-  const src = top ? `<div class="src">${esc(RK.name)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from US sportsbooks</div>`
+  const src = top ? `<div class="src">${esc(RKN)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from US sportsbooks</div>`
     : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
-  if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RK.name.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
+  if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
   let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
-  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? HB_COLS : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
+  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
   for (const { m, g } of up){
     const d = dayKey(m.commence_time);
     if (S.day==='All' && d!==lastDay){ html += `<div class="day cond">${esc(d)}</div>`; lastDay=d; lastSlot=''; }
-    if (m.commence_time!==lastSlot){ html += `<div class="slot cond"><span>${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</span>${HB_COLS}</div>`; lastSlot=m.commence_time; }
+    if (m.commence_time!==lastSlot){ html += `<div class="slot cond"><span>${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</span>${hbCols()}</div>`; lastSlot=m.commence_time; }
     html += gameRow(m, g);
   }
   if (fin.length) html += `<div class="day cond">FINAL</div>` + fin.slice().reverse().map(x=>gameRow(x.m,x.g)).join('');
@@ -1455,6 +1500,7 @@ const LSTAT = {
   nba: { Points:[['points'],'pts'], Rebounds:[['rebounds'],'reb'], Assists:[['assists'],'ast'], Threes:[['threePointFieldGoalsMade'],'threes'] },
   nfl: { Touchdowns:[['rushing.rushingTouchdowns','receiving.receivingTouchdowns'],'TD'], 'Passing yards':[['passing.passingYards'],'pass yds'], 'Rushing yards':[['rushing.rushingYards'],'rush yds'],
          'Receiving yards':[['receiving.receivingYards'],'rec yds'], Receptions:[['receiving.receptions'],'catches'] },
+  get ncaab(){ return this.nba; },
   mlb: { Hits:[['batting.hits'],'hits'], 'Home runs':[['batting.homeRuns'],'HR'], RBIs:[['batting.RBIs'],'RBI'], Strikeouts:[['pitching.strikeouts'],'K'] },
 };
 async function liveBox(m){
@@ -1597,7 +1643,7 @@ function renderGame(){
   else if (S.gameLoading) html += '<div aria-hidden="true">' + [0,1,2].map(()=>'<div class="skmk"><span class="sk" style="width:110px"></span><div class="g"><span class="sk" style="height:46px;border-radius:12px"></span><span class="sk" style="height:46px;border-radius:12px"></span></div></div>').join('') + '</div>';
   else html += `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'No markets in this section yet.'}</div>`;
   if (S.gameLoading && parts.length) html += '<div class="loading small">Refreshing props…</div>';
-  return html + `<p class="disclaimer">Lines a game can’t be settled on are not offered. ${sportId(m)==='nba' || sportId(m)==='mlb' ? 'Bets on players who don’t play are refunded.' : 'Bets on players who don’t record a stat are refunded.'}</p>`;
+  return html + `<p class="disclaimer">Lines a game can’t be settled on are not offered. ${linesOnly(m) ? 'Halves, alt lines and player props are offered on games with a Top 25 team.' : ['nba','ncaab','nhl','mlb'].includes(sportId(m)) ? 'Bets on players who don’t play are refunded.' : 'Bets on players who don’t record a stat are refunded.'}${sportId(m)==='nhl' ? ' Moneyline, puck line and totals include overtime and the shootout.' : ''}</p>`;
 }
 
 function betTitle(x){
@@ -1980,7 +2026,7 @@ async function setSport(id){
   S.sport = id; store.set('betsim_sport', id); S.game = null; S.tab = 'games'; S.gview = 'games'; S.day = 'All'; S.cat = 'Popular'; S.futOpen = null;
   if (!same) fadeView();
   render(); window.scrollTo(0,0); $('#sportBtn')?.focus();
-  if (id==='ncaaf') loadRanks().then(n=>{ if (n && S.sport==='ncaaf') render(); });
+  if (college(id)) loadRanks(id).then(n=>{ if (n && S.sport===id) render(); });
   if (await loadTeams(id)) render();
 }
 function render(){
@@ -2043,6 +2089,7 @@ function pickGroups(key, player){
     player_points_rebounds:['points','rebounds'], player_points_assists:['points','assists'], player_rebounds_assists:['rebounds','assists'], player_blocks_steals:['blocks','steals'],
     batter_hits_runs_rbis:['batter_hits','batter_runs_scored','batter_rbis'] };
   if (NB[b]) return NB[b].map(x=>`p:${pl}:${x}`);
+  if (b==='player_goals' || b==='player_goal_scorer_anytime') return [`p:${pl}:goals`];
   if (b.startsWith('player_')) return [P(b.slice(7))];
   if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
@@ -2056,7 +2103,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label)}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
@@ -3204,15 +3251,19 @@ const MLB_SHORT = { batter_hits:'Hits', batter_home_runs:'Home runs', batter_rbi
   batter_singles:'Singles', batter_doubles:'Doubles', batter_triples:'Triples', batter_total_bases:'Total bases', batter_hits_runs_rbis:'Hits + runs + RBIs',
   pitcher_strikeouts:'Strikeouts', pitcher_hits_allowed:'Hits allowed', pitcher_walks:'Walks allowed', pitcher_earned_runs:'Earned runs', pitcher_outs:'Outs recorded' };
 const plSport = () => S.game ? sportId(S.game) : 'nfl';
-const GLS = (sp = plSport()) => sp==='nba' ? GL_NBA : sp==='mlb' ? GL_MLB : GLSTAT;
-const PSH = (sp = plSport()) => sp==='nba' ? STK_NBA : sp==='mlb' ? MLB_SHORT : PSHORT;
+// hockey: a skater's game log has goals, a goalie's has saves
+const GL_NHL = { goals:g=>g.goals, assists:g=>g.assists, points:g=>g.points, shots_on_goal:g=>g.shotsTotal, total_saves:g=>g.saves };
+const NHL_SHORT = { goals:'Goals', assists:'Assists', points:'Points', shots_on_goal:'Shots on goal', total_saves:'Saves' };
+const GLS = (sp = plSport()) => hoops(sp) ? GL_NBA : sp==='nhl' ? GL_NHL : sp==='mlb' ? GL_MLB : GLSTAT;
+const PSH = (sp = plSport()) => hoops(sp) ? STK_NBA : sp==='nhl' ? NHL_SHORT : sp==='mlb' ? MLB_SHORT : PSHORT;
 const PLONG = { td:'touchdowns', pass_yds:'passing yards', rush_yds:'rushing yards', reception_yds:'receiving yards', receptions:'receptions', pass_tds:'passing touchdowns', pass_completions:'completions', pass_attempts:'pass attempts', rush_attempts:'carries' };
 // which game-log stat a market is about; nothing for quarter and half markets (the log is whole games)
 function statOf(key){
   const { base, period } = parseKey(key), sp = plSport(); if (period) return null;
   if (sp==='mlb') return base in GL_MLB ? base : null;
   if (!base.startsWith('player_')) return null;
-  const st = base.slice(7); if (sp==='nba') return st in GL_NBA ? st : null;
+  const st = base.slice(7); if (hoops(sp)) return st in GL_NBA ? st : null;
+  if (sp==='nhl') return st in GL_NHL ? st : null;
   return ['anytime_td','1st_td','last_td','tds_over'].includes(st) ? 'td' : st in GLSTAT ? st : null;
 }
 const PL_IC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
@@ -3227,7 +3278,7 @@ function glRow(names, stats){
   names.forEach((n,i)=>{ const v = stats?.[i]; g[n] = gnum(v); const two = String(v ?? '').match(/^\d+-(\d+)$/); if (two) g[n+'#2'] = +two[1]; });
   return g;
 }
-const ESPN_LG = { nfl:['football','nfl'], ncaaf:['football','college-football'], nba:['basketball','nba'], mlb:['baseball','mlb'] };
+const ESPN_LG = { nfl:['football','nfl'], ncaaf:['football','college-football'], nba:['basketball','nba'], ncaab:['basketball','mens-college-basketball'], nhl:['hockey','nhl'], mlb:['baseball','mlb'] };
 const logKey = aid => plSport()+':'+aid;
 async function xLoadLog(aid, lite){
   const sp = plSport(), [sport, lg] = ESPN_LG[sp] || ESPN_LG.nfl, key = sp+':'+aid;
@@ -3259,9 +3310,9 @@ async function xLoadLog(aid, lite){
 }
 // the NFL season a date belongs to (January and February games are part of the season that began the year before)
 // the season a date belongs to: football seasons are named for the year they start (January games belong to the year before),
-// NBA seasons for the year they end (October on), baseball for the calendar year
+// NBA, NHL and college basketball seasons for the year they end (October on), baseball for the calendar year
 const seasonYear = (sp = plSport()) => { const d = new Date(S.game?.commence_time || Date.now()), y = d.getUTCFullYear(), mo = d.getUTCMonth();
-  return sp==='nba' ? (mo >= 9 ? y+1 : y) : sp==='mlb' ? y : (mo < 2 ? y-1 : y); };
+  return hoops(sp) || sp==='nhl' ? (mo >= 9 ? y+1 : y) : sp==='mlb' ? y : (mo < 2 ? y-1 : y); };
 X.ros = {};
 function rosterOf(sp, tid){
   const k = sp+':'+tid, cur = X.ros[k];
@@ -3382,10 +3433,10 @@ const STK_NBA = { points:'Points', rebounds:'Rebounds', assists:'Assists', three
   points_rebounds:'Pts + reb', points_assists:'Pts + ast', rebounds_assists:'Reb + ast', points_rebounds_assists:'Pts + reb + ast', field_goals:'Field goals', field_goals_attempted:'FG attempts', threes_attempted:'3-pt attempts' };
 const STK_NBA_U = { points:'pts', rebounds:'reb', assists:'ast', threes:'threes' };
 const stkName = (st, sp) => PSH(sp)[st] || st.replace(/_/g,' ');
-const stkUnit = (st, sp) => sp==='nba' ? STK_NBA_U[st] || stkName(st, sp).toLowerCase() : stkName(st, sp).toLowerCase();
-const stkCat = (r, sp) => category('player_'+(r.stat==='td' ? 'anytime_td' : r.stat), sp);
+const stkUnit = (st, sp) => hoops(sp) ? STK_NBA_U[st] || stkName(st, sp).toLowerCase() : stkName(st, sp).toLowerCase();
+const stkCat = (r, sp) => category(isPlayerKey(r.stat) ? r.stat : 'player_'+(r.stat==='td' ? 'anytime_td' : r.stat), sp); // baseball stats keep "batter_"/"pitcher_"
 // the stat a prop pick is about (whole-game player props only)
-const stkStat = k => { const { base, period } = parseKey(k); if (period || !base.startsWith('player_')) return null; const st = base.slice(7); return st==='anytime_td' ? 'td' : st; };
+const stkStat = k => { const { base, period } = parseKey(k); if (period || !isPlayerKey(base)) return null; if (!base.startsWith('player_')) return base; const st = base.slice(7); return st==='anytime_td' ? 'td' : st; };
 // streak rows for these games, at most every two minutes per game
 async function formLoad(ids){
   ids = [...new Set(ids)].filter(id=>!X.formBusy.has(id) && !(X.form[id] && Date.now()-X.form[id].at < 120e3)).slice(0, 60);
@@ -3454,7 +3505,7 @@ function stkTop(m){
 }
 // Games list: the strongest hot streaks across the games shown, in a row of cards
 function stkRail(up){
-  if (!['nfl','nba','ncaaf'].includes(S.sport) || !up.length) return '';
+  if (!['nfl','nba','ncaaf','mlb'].includes(S.sport) || !up.length) return '';
   const ids = up.map(x=>x.m.id);
   if (ids.some(id=>!X.form[id] || Date.now()-X.form[id].at > 300e3)) formLoad(ids).then(ch=>{ if (ch && S.tab==='games' && !S.game) render(); });
   const all = up.flatMap(({ m })=>(X.form[m.id]?.rows || []).filter(isHot).map(r=>({ ...r, m, s:stkOf(r) }))).sort(stkRank);
@@ -4795,7 +4846,7 @@ if (!lr.error && !S.login) xIntro(()=>openLogin('create'));
 else if (S.player && S.player.onboarded === false) openStart('welcome');
 initPush().catch(()=>{});
 xBoot().catch(()=>{});
-if (S.matches.some(m=>sportId(m)==='ncaaf')) loadRanks().then(n=>{ if (n) { render(); syncSlip(); } });
+for (const id of ['ncaaf','ncaab']) if (S.matches.some(m=>sportId(m)===id)) loadRanks(id).then(n=>{ if (n) { render(); syncSlip(); } });
 Promise.all(Object.keys(SPORTS).filter(id=>S.matches.some(m=>sportId(m)===id) || S.bets.some(x=>sportId(x)===id)).map(loadTeams)).then(n=>{ if (n.some(Boolean)) render(); });
 </script>
 </body>

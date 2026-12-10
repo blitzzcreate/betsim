@@ -5,7 +5,7 @@
 create table if not exists public.prop_form (
   match_id bigint not null references public.matches(id) on delete cascade,
   player text not null,
-  stat text not null,             -- market key without "player_" (anytime_td -> td); '' marks a player ESPN doesn't list
+  stat text not null,             -- market key without "player_" (anytime_td -> td; baseball keeps "batter_"/"pitcher_"); '' marks a player ESPN doesn't list
   vals jsonb not null default '[]'::jsonb,
   labels jsonb not null default '[]'::jsonb, -- opponent per game, "@BOS" or "TOR"
   updated_at timestamptz not null default now(),
@@ -23,7 +23,7 @@ language sql stable security definer set search_path = public as $$
     select x.*, case regexp_replace(x.market_key, '^player_', '') when 'anytime_td' then 'td' else regexp_replace(x.market_key, '^player_', '') end as st
     from outcomes x
     where x.match_id = any(p_matches[1:60]) and x.player is not null and x.active is not false
-      and x.market_key like 'player\_%' and x.market_key !~ '(^alternate_|_alternate$)' and x.market_key !~ '_(q[1-4]|h[12]|1st_\d_innings)$'
+      and x.market_key ~ '^(player|batter|pitcher)_' and x.market_key !~ '(^alternate_|_alternate$)' and x.market_key !~ '_(q[1-4]|h[12]|p[1-3]|1st_\d_innings)$'
   ), ov as (
     select o.*, coalesce(o.point, 0.5) as ln,
       row_number() over (partition by o.match_id, o.player, o.st order by abs(o.price - 2), o.point) as rn
@@ -48,7 +48,7 @@ language sql stable security definer set search_path = public as $$
   from matches m join outcomes o on o.match_id = m.id
   where m.status = 'open' and m.sport_key = any(p_sports) and m.commence_time > now() and m.commence_time < now() + interval '5 days'
     and o.player is not null and o.active is not false and o.player not in ('No Touchdown', 'No Scorer') and o.player !~ ' (Defense|D/ST)$'
-    and o.market_key like 'player\_%' and o.market_key !~ '(^alternate_|_alternate$)' and o.market_key !~ '_(q[1-4]|h[12]|1st_\d_innings)$'
+    and o.market_key ~ '^(player|batter|pitcher)_' and o.market_key !~ '(^alternate_|_alternate$)' and o.market_key !~ '_(q[1-4]|h[12]|p[1-3]|1st_\d_innings)$'
     and not exists (select 1 from prop_form f where f.match_id = m.id and f.player = o.player and f.updated_at > now() - interval '6 hours')
   group by 1, 2, 3, 4, 5;
 $$;
