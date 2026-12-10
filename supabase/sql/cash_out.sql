@@ -64,7 +64,8 @@ begin
     if cp.outcome_id is not null and cp.at >= oat then
       oat := cp.at; oprice := cp.price; odetail := cp.detail; oreason := case when cp.price is null then coalesce(cp.reason, 'no_line') end;
     end if;
-    isfresh := oat > now() - make_interval(secs => (case when live then 60 else 600 end) + p_grace);
+    -- NFL season futures are refreshed by their own free sync every 10 minutes, so there is nothing to ask for on demand
+    isfresh := oat > now() - make_interval(secs => (case when live then 60 when fut and r.sport_key like 'nflx:%' then 1500 else 600 end) + p_grace);
     -- a price from before kickoff says nothing about a game in progress
     usable := oat > case when live then greatest(r.commence_time, now() - interval '40 minutes') when fut then now() - interval '26 hours' else now() - interval '12 hours' end;
     if not isfresh then
