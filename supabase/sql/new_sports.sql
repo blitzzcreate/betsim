@@ -93,3 +93,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.streaks_todo(text[]) from public, anon, authenticated;
 grant execute on function public.streaks_todo(text[]) to service_role;
+
+-- Daily credit caps lifted (2026-12-10): every per-game and cash out cap is set far above anything a day can use.
+-- The caps still exist in app_config, so one can be brought back by lowering its number. quota_reserve (the last
+-- 1,500 credits of the month are never spent) is unchanged.
+update public.app_config set value = 1000000
+where key like 'props_budget_%' or key in ('props_daily_credit_budget', 'props_gameday_credit_budget', 'cashout_daily_credit_budget');
