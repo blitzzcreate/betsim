@@ -1029,13 +1029,15 @@ function renderChips(){
     el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
     return;
   }
-  const days = ['All', ...new Set(S.matches.filter(m=>gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
-  if (!days.includes(S.day)) S.day='All';
+  if (!gameDays().includes(S.day)) S.day='All';
   el.classList.remove('cats');
   el.style.display = S.tab==='games' ? 'flex' : 'none';
-  el.innerHTML = (days.length>2 ? days : ['All']).map(d=>`<button class="chip ${S.gview==='games' && d===S.day?'on':''}" data-day="${esc(d)}">${d==='All'?'All games':esc(d)}</button>`).join('')
+  // Games and Futures side by side; the day filter sits under Games, in the list itself
+  el.innerHTML = `<button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
     + (S.fut ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
+const gameDays = () => ['All', ...new Set(S.matches.filter(m=>gameState(m).state==='pre').map(m=>dayKey(m.commence_time)))];
+const dayPills = () => { const days = gameDays(); return days.length > 2 ? `<div class="fgrp" role="group" aria-label="Day">${[...days.slice(1), 'All'].map(d=>`<button class="chip cond ${d===S.day?'on':''}" data-day="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''; };
 
 const ABBR = {'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI',
   'Cincinnati Bengals':'CIN','Cleveland Browns':'CLE','Dallas Cowboys':'DAL','Denver Broncos':'DEN','Detroit Lions':'DET','Green Bay Packers':'GB',
@@ -1099,8 +1101,8 @@ function renderGames(){
   const all = S.matches.filter(inDay).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
   const src = S.sync?.last_ok_at ? `<div class="src">Real NFL odds from US sportsbooks · lines updated ${ago(S.sync.last_ok_at)}</div>` : '';
-  if (!all.length) return src + '<div class="empty"><b>No games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.</div>';
-  let html = xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '');
+  if (!all.length) return dayPills() + src + '<div class="empty"><b>No games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.</div>';
+  let html = dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '');
   if (live.length) html += `<div class="slot cond"><span class="live">● LIVE</span> · BETTING CLOSED</div>` + live.map(x=>gameRow(x.m,x.g)).join('');
   let lastDay = '', lastSlot = '';
   for (const { m, g } of up){
@@ -2047,7 +2049,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; S.gview='games'; render(); }
-  else if (t.dataset.gview){ S.gview=t.dataset.gview; S.futOpen=null; render(); }
+  else if (t.dataset.gview){ if (S.gview===t.dataset.gview && !S.futOpen) return; S.gview=t.dataset.gview; S.futOpen=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.fgroup){ S.futGroup=t.dataset.fgroup; S.futOpen=null; S.futTeam=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.futteam){ S.futTeam = S.futTeam===t.dataset.futteam ? null : t.dataset.futteam; render(); }
   else if (t.dataset.fut){ S.futOpen=Number(t.dataset.fut); fadeView(); render(); window.scrollTo(0,0); }
