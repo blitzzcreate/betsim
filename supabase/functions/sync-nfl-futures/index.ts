@@ -1,26 +1,24 @@
 // BetSim NFL season futures: divisions, conferences, #1 seed, playoffs, win totals, awards and stat leaders.
 // Run by cron every 10 minutes. None of these feeds needs a key or costs API credits.
-// Prices are only ever ones a market is quoting right now:
-//  - ESPN's futures feed (DraftKings prices): awards, division and conference winners, to make the playoffs, passing and
-//    receiving yards leaders.
-//  - Kalshi (a prediction market): win totals and #1 seed. The price is what a share costs to buy right now: a Yes share at
-//    40 cents pays 1 dollar, so the odds are 1 / 0.40 = 2.50. The Under on a win total is the No share.
-//  - Polymarket (a prediction market): the other stat leaders, priced the same way.
-// Results come from Kalshi's and Polymarket's own settled markets, never from a guess. A pick is graded only when the
-// matching market there is final. A DraftKings price is withheld when the matching prediction market has closed or has
-// moved well past it (the feed is behind), and everything is paused while NFL games are being played.
+// Every price is one a prediction market is quoting right now, and it is what a winning share costs to buy there:
+// a Yes share at 40 cents pays 1 dollar, so the odds are 1 / 0.40 = 2.50. The Under on a win total is the No share.
+//  - Kalshi: everything it lists, which is every market here except the stat leaders. Kalshi lists every team still
+//    alive in a market, so the full field is shown.
+//  - Polymarket: the stat leaders (Kalshi has none).
+// A pick is only priced when someone is selling it for less than a dollar and buyers and sellers are within 10 cents.
+// A pick that is still alive but has no such price (a near-certain winner no one will sell, or a market too thin to trust)
+// is listed as not bettable, with the chance its buyers are paying for, never with a made-up price.
+// Results come from the same market's official settlement. Prices pause while NFL games are being played.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ESPN_SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
-const ESPN_CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl";
 const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
 const MIN_INTERVAL_MS = 4 * 60 * 1000;
 const PAUSE_AFTER_KICKOFF_MS = 5 * 3600 * 1000; // a game and its aftermath
-const BEHIND = 0.10; // a sportsbook price this far below the prediction market's bid is out of date
 const MAX_SPREAD = 0.10; // a prediction market is only quoted when buyers and sellers are this close: a lone far-off offer is not a price
 
-// ESPN team id, ESPN abbreviation, name. Kalshi uses the same abbreviations except the three in KALSHI_ABBR.
+// ESPN team id, abbreviation, name. Kalshi uses the same abbreviations except the three in KALSHI_ABBR.
 const TEAMS: [string, string, string][] = [["22", "ARI", "Arizona Cardinals"], ["1", "ATL", "Atlanta Falcons"], ["33", "BAL", "Baltimore Ravens"], ["2", "BUF", "Buffalo Bills"],
   ["29", "CAR", "Carolina Panthers"], ["3", "CHI", "Chicago Bears"], ["4", "CIN", "Cincinnati Bengals"], ["5", "CLE", "Cleveland Browns"], ["6", "DAL", "Dallas Cowboys"],
   ["7", "DEN", "Denver Broncos"], ["8", "DET", "Detroit Lions"], ["9", "GB", "Green Bay Packers"], ["34", "HOU", "Houston Texans"], ["11", "IND", "Indianapolis Colts"],
@@ -28,10 +26,9 @@ const TEAMS: [string, string, string][] = [["22", "ARI", "Arizona Cardinals"], [
   ["15", "MIA", "Miami Dolphins"], ["16", "MIN", "Minnesota Vikings"], ["17", "NE", "New England Patriots"], ["18", "NO", "New Orleans Saints"], ["19", "NYG", "New York Giants"],
   ["20", "NYJ", "New York Jets"], ["21", "PHI", "Philadelphia Eagles"], ["23", "PIT", "Pittsburgh Steelers"], ["25", "SF", "San Francisco 49ers"], ["26", "SEA", "Seattle Seahawks"],
   ["27", "TB", "Tampa Bay Buccaneers"], ["10", "TEN", "Tennessee Titans"], ["28", "WSH", "Washington Commanders"]];
-const TEAM_BY_ID = new Map(TEAMS.map((t) => [t[0], t])), TEAM_BY_ABBR = new Map(TEAMS.map((t) => [t[1], t])), TEAM_BY_NAME = new Map(TEAMS.map((t) => [t[2], t]));
+const TEAM_BY_ABBR = new Map(TEAMS.map((t) => [t[1], t])), TEAM_BY_NAME = new Map(TEAMS.map((t) => [t[2], t]));
 const KALSHI_ABBR: Record<string, string> = { WAS: "WSH", JAC: "JAX", LA: "LAR" };
 const fromKalshi = (a: string) => KALSHI_ABBR[a] ?? a;
-const toKalshi = (a: string) => Object.entries(KALSHI_ABBR).find(([, v]) => v === a)?.[0] ?? a;
 
 // Polymarket's stat-leader events carry a timestamp in the address, so they are listed per season. Update each summer.
 const POLY_SEASON = 2026;
@@ -48,44 +45,34 @@ const POLY_SLUG: Record<string, string> = {
 };
 
 // kind: "one" = one winner among many, "yes" = a yes-only pick per team, "ou" = over/under lines per team.
-// price: where the price comes from. espn: the feed's market name. oracle: the market whose official result grades the picks.
+// oracle: the market that is priced and whose official result grades the picks.
 // closes: "regular" = decided by the end of the regular season, "season" = later (conference titles, awards).
 export type Spec = {
-  slug: string; title: string; kind: "one" | "yes" | "ou"; who: "team" | "person"; price: "espn" | "kalshi" | "poly"; espn?: RegExp;
+  slug: string; title: string; kind: "one" | "yes" | "ou"; who: "team" | "person";
   oracle: { src: "kalshi"; series: string; event?: (yy: number) => string } | { src: "poly"; slug: string }; closes: "regular" | "season";
 };
 export function specs(): Spec[] {
   const k = (series: string, event?: (yy: number) => string) => ({ src: "kalshi" as const, series, event: event ?? ((yy: number) => `${series}-${yy + 1}`) });
   const out: Spec[] = [];
   for (const c of ["AFC", "NFC"]) {
-    out.push({ slug: `conf:${c.toLowerCase()}`, title: `${c} champion`, kind: "one", who: "team", price: "espn", espn: new RegExp(`^${c} Champion$`, "i"), oracle: k(`KXNFL${c}CHAMP`), closes: "season" });
-    out.push({ slug: `seed:${c.toLowerCase()}`, title: `${c} #1 seed`, kind: "one", who: "team", price: "kalshi", oracle: k("KXNFL1SEED", (yy) => `KXNFL1SEED-${c}${yy}`), closes: "regular" });
+    out.push({ slug: `conf:${c.toLowerCase()}`, title: `${c} champion`, kind: "one", who: "team", oracle: k(`KXNFL${c}CHAMP`), closes: "season" });
+    out.push({ slug: `seed:${c.toLowerCase()}`, title: `${c} #1 seed`, kind: "one", who: "team", oracle: k("KXNFL1SEED", (yy) => `KXNFL1SEED-${c}${yy}`), closes: "regular" });
     for (const d of ["East", "North", "South", "West"])
-      out.push({ slug: `div:${c.toLowerCase()}-${d.toLowerCase()}`, title: `${c} ${d} winner`, kind: "one", who: "team", price: "espn", espn: new RegExp(`^${c} ${d} Division Winner$`, "i"), oracle: k(`KXNFL${c}${d.toUpperCase()}`), closes: "regular" });
+      out.push({ slug: `div:${c.toLowerCase()}-${d.toLowerCase()}`, title: `${c} ${d} winner`, kind: "one", who: "team", oracle: k(`KXNFL${c}${d.toUpperCase()}`), closes: "regular" });
   }
-  out.push({ slug: "playoffs", title: "To make the playoffs", kind: "yes", who: "team", price: "espn", espn: /To Make the Playoffs$/i, oracle: k("KXNFLPLAYOFF"), closes: "regular" });
-  out.push({ slug: "wins", title: "Regular season wins", kind: "ou", who: "team", price: "kalshi", oracle: k("KXNFLWINS"), closes: "regular" });
-  const awards: [string, string, RegExp, string][] = [["mvp", "MVP", /^Regular Season MVP$/i, "KXNFLMVP"], ["opoy", "Offensive Player of the Year", /^Offensive Player of the Year$/i, "KXNFLOPOTY"],
-    ["dpoy", "Defensive Player of the Year", /^Defensive Player of the Year$/i, "KXNFLDPOTY"], ["oroy", "Offensive Rookie of the Year", /^Offensive Rookie of the Year$/i, "KXNFLOROTY"],
-    ["droy", "Defensive Rookie of the Year", /^Defensive Rookie of the Year$/i, "KXNFLDROTY"], ["cpoy", "Comeback Player of the Year", /^Comeback Player of the Year$/i, "KXNFLCPOTY"],
-    ["coty", "Coach of the Year", /^Coach of the Year$/i, "KXNFLCOTY"]];
-  for (const [slug, title, espn, series] of awards) out.push({ slug: `award:${slug}`, title, kind: "one", who: "person", price: "espn", espn, oracle: k(series), closes: "season" });
-  const leaders: [string, string, RegExp | null][] = [["pass-yds", "Most passing yards", /^Most Regular Season Passing Yards$/i], ["rec-yds", "Most receiving yards", /^Most Regular Season Receiving Yards$/i],
-    ["rush-yds", "Most rushing yards", null], ["receptions", "Most receptions", null], ["pass-tds", "Most passing touchdowns", null], ["rush-tds", "Most rushing touchdowns", null],
-    ["rec-tds", "Most receiving touchdowns", null], ["sacks", "Most sacks", null], ["ints", "Most interceptions", null]];
-  for (const [slug, title, espn] of leaders)
-    out.push({ slug: `leader:${slug}`, title, kind: "one", who: "person", price: espn ? "espn" : "poly", espn: espn ?? undefined, oracle: { src: "poly", slug: POLY_SLUG[slug] }, closes: "regular" });
+  out.push({ slug: "playoffs", title: "To make the playoffs", kind: "yes", who: "team", oracle: k("KXNFLPLAYOFF"), closes: "regular" });
+  out.push({ slug: "wins", title: "Regular season wins", kind: "ou", who: "team", oracle: k("KXNFLWINS"), closes: "regular" });
+  const awards: [string, string, string][] = [["mvp", "MVP", "KXNFLMVP"], ["opoy", "Offensive Player of the Year", "KXNFLOPOTY"], ["dpoy", "Defensive Player of the Year", "KXNFLDPOTY"],
+    ["oroy", "Offensive Rookie of the Year", "KXNFLOROTY"], ["droy", "Defensive Rookie of the Year", "KXNFLDROTY"], ["cpoy", "Comeback Player of the Year", "KXNFLCPOTY"], ["coty", "Coach of the Year", "KXNFLCOTY"]];
+  for (const [slug, title, series] of awards) out.push({ slug: `award:${slug}`, title, kind: "one", who: "person", oracle: k(series), closes: "season" });
+  const leaders: [string, string][] = [["pass-yds", "Most passing yards"], ["rec-yds", "Most receiving yards"], ["rush-yds", "Most rushing yards"], ["receptions", "Most receptions"],
+    ["pass-tds", "Most passing touchdowns"], ["rush-tds", "Most rushing touchdowns"], ["rec-tds", "Most receiving touchdowns"], ["sacks", "Most sacks"], ["ints", "Most interceptions"]];
+  for (const [slug, title] of leaders) out.push({ slug: `leader:${slug}`, title, kind: "one", who: "person", oracle: { src: "poly", slug: POLY_SLUG[slug] }, closes: "regular" });
   return out;
 }
 
 // ---------- prices ----------
 const r4 = (x: number) => Math.floor(x * 10000 + 1e-6) / 10000; // never round a payout up
-// American odds to decimal: +150 pays 1.5 times the stake on top of it, -200 pays half.
-export function american(v: unknown): number | null {
-  const n = Number(String(v ?? "").replace("+", ""));
-  if (!Number.isFinite(n) || Math.abs(n) < 100) return null;
-  return r4(n > 0 ? 1 + n / 100 : 1 + 100 / -n);
-}
 // What a share costs to buy (0 to 1 dollar) as decimal odds. Null when nobody is selling.
 export function sharePrice(ask: unknown): number | null {
   const a = Number(ask);
@@ -96,7 +83,7 @@ export function sharePrice(ask: unknown): number | null {
 
 // ---------- names ----------
 // People are matched across feeds by name: accents, punctuation and suffixes (Jr., III) are ignored.
-export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 type Out = { id?: number; label: string; player: string | null; point: number | null; result?: string | null };
 // The key that ties one of our picks to a market at the oracle. Teams go by abbreviation, people by name,
 // a win-total line by team and the number of wins it asks for ("CHI:11" is Over/Under 10.5).
@@ -187,39 +174,31 @@ export function grade(spec: Pick<Spec, "kind" | "who">, outs: Out[], oracle: Ora
 
 // ---------- pricing ----------
 export type Row = { label: string; player: string | null; point: number | null; price: number; book: string };
-// DraftKings prices from ESPN's feed. names: athlete id to name. Withheld when the oracle disagrees (see top of file).
-export function espnRows(spec: Spec, market: any, names: Map<string, string>, oracle: Oracle): Row[] {
-  const rows: Row[] = [], f = (market?.futures ?? []).find((x: any) => (x.books ?? []).length);
-  if (!f) return rows;
-  const book = String(f.provider?.name ?? "DraftKings");
-  for (const b of f.books ?? []) {
-    const price = american(b.value); if (!price || price <= 1) continue;
-    const tid = /\/teams\/(\d+)/.exec(b.team?.$ref ?? "")?.[1], aid = /\/athletes\/(\d+)/.exec(b.athlete?.$ref ?? "")?.[1];
-    const name = spec.who === "team" ? TEAM_BY_ID.get(tid ?? "")?.[2] : names.get(aid ?? "");
-    if (!name) continue;
-    const o: Out = spec.kind === "yes" ? { label: "Yes", player: name, point: null } : { label: name, player: null, point: null };
-    const e = oracle.get(keyOf(spec, o) ?? "");
-    if (e && (e.state !== "open" || (e.bid != null && e.bid - 1 / price > BEHIND))) continue;
-    rows.push({ ...o, price, book });
-  }
-  return rows;
-}
-// Prediction-market prices: only shares someone is offering right now, in a market where buyers and sellers nearly agree.
-export function marketRows(spec: Spec, oracle: Oracle, book: string): Row[] {
-  const rows: Row[] = [];
+// A pick that is still alive but can't be priced. chance: what buyers are paying for it (0 to 1), when anyone is.
+// why: "sure" = no one will sell it for less than a dollar, "thin" = buyers and sellers too far apart to trust.
+export type Held = { label: string; chance: number | null; why: "sure" | "thin" };
+// Only shares someone is offering right now, in a market where buyers and sellers nearly agree.
+export function marketRows(spec: Spec, oracle: Oracle, book: string): { rows: Row[]; held: Held[] } {
+  const rows: Row[] = [], held: Held[] = [];
   for (const [key, e] of oracle) {
-    if (e.state !== "open" || e.ask == null || e.ask - (e.bid ?? 0) > MAX_SPREAD + 1e-9) continue;
+    if (e.state !== "open") continue;
+    const tight = e.ask != null && e.ask - (e.bid ?? 0) <= MAX_SPREAD + 1e-9;
     if (spec.kind === "ou") {
+      if (!tight) continue;
       const [abbr, n] = key.split(":"), team = TEAM_BY_ABBR.get(abbr)?.[2]; if (!team) continue;
       const over = e.askSize > 0 ? sharePrice(e.ask) : null, under = e.bid != null && e.bidSize > 0 ? sharePrice(Math.round((1 - e.bid) * 10000) / 10000) : null;
       if (over) rows.push({ label: "Over", player: team, point: Number(n) - 0.5, price: over, book });
       if (under) rows.push({ label: "Under", player: team, point: Number(n) - 0.5, price: under, book });
-    } else {
-      const price = e.askSize > 0 ? sharePrice(e.ask) : null, label = spec.who === "team" ? TEAM_BY_ABBR.get(key)?.[2] : e.name;
-      if (price && label) rows.push({ label, player: null, point: null, price, book });
+      continue;
     }
+    const name = spec.who === "team" ? TEAM_BY_ABBR.get(key)?.[2] : e.name; if (!name) continue;
+    const price = tight && e.askSize > 0 ? sharePrice(e.ask) : null;
+    if (price) { rows.push(spec.kind === "yes" ? { label: "Yes", player: name, point: null, price, book } : { label: name, player: null, point: null, price, book }); continue; }
+    const sure = e.bid != null && e.bid >= 0.9 && (e.ask == null || e.ask >= 1);
+    held.push({ label: name, chance: sure || tight ? e.bid : null, why: sure ? "sure" : "thin" });
   }
-  return rows;
+  held.sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || a.label.localeCompare(b.label));
+  return { rows, held };
 }
 // Paused while any game is in progress or kicked off within the last few hours.
 export function gamesOn(events: any[], now = Date.now()) {
@@ -254,19 +233,6 @@ async function pages(q: (from: number, to: number) => PromiseLike<{ data: any[] 
 }
 const chunks = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-async function athleteNames(markets: any[]) {
-  const ids = new Set<string>();
-  for (const m of markets) for (const f of m.futures ?? []) for (const b of f.books ?? []) { const id = /\/athletes\/(\d+)/.exec(b.athlete?.$ref ?? "")?.[1]; if (id) ids.add(id); }
-  const known = await pages((a, b) => db.from("espn_names").select("id,name").order("id").range(a, b));
-  const names = new Map<string, string>(known.map((r: any) => [r.id, r.name]));
-  const missing = [...ids].filter((id) => !names.has(id)).slice(0, 120); // the rest are picked up next run
-  const got = await inBatches(missing, 10, async (id) => { const a: any = await settled(get(`${ESPN_CORE}/athletes/${id}`)); const name = a?.displayName ?? a?.fullName ?? null; return name ? { id, name: String(name) } : null; });
-  const fresh = got.filter((x): x is { id: string; name: string } => !!x);
-  if (fresh.length) await db.from("espn_names").upsert(fresh);
-  for (const f of fresh) names.set(f.id, f.name);
-  return names;
-}
-
 async function run() {
   const ts = new Date().toISOString();
   const { data: st } = await db.from("sync_state").select("*").eq("key", "nflx").maybeSingle();
@@ -282,13 +248,11 @@ async function run() {
 
   const series = [...new Set(all.map((s) => (s.oracle.src === "kalshi" ? s.oracle.series : "")).filter(Boolean))];
   const slugs = [...new Set(all.map((s) => (s.oracle.src === "poly" ? s.oracle.slug : "")).filter(Boolean))];
-  const [espn, kal, pol] = await Promise.all([
-    settled(get(`${ESPN_CORE}/seasons/${year}/futures?limit=200`)),
+  const [kal, pol] = await Promise.all([
     inBatches(series, 2, async (s) => [s, (await settled(get(`${KALSHI}/events?series_ticker=${s}&with_nested_markets=true&limit=200`)))?.events ?? null] as const),
     inBatches(slugs, 3, async (s) => [s, (await settled(get(`${POLY}/events?slug=${s}`)))?.[0] ?? null] as const),
   ]);
-  const kalBy = new Map(kal), polBy = new Map(pol), markets: any[] = espn?.items ?? [];
-  const names = await athleteNames(markets);
+  const kalBy = new Map(kal), polBy = new Map(pol);
 
   const ext = (s: Spec) => `nflx:${year}:${s.slug}`;
   const { data: have } = await db.from("matches").select("id,external_id,status").in("external_id", all.map(ext));
@@ -327,17 +291,18 @@ async function run() {
       // 2) prices
       const closes = spec.closes === "regular" ? regularEnd : seasonEnd;
       if (paused || !closes || new Date(closes).getTime() <= Date.now()) {
-        if (m) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true);
+        if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); }
         out[spec.slug] = paused ? "paused: games on" : "closed"; continue;
       }
-      const src = spec.price === "espn" ? markets.find((x: any) => spec.espn!.test(String(x.displayName ?? x.name ?? "")) || spec.espn!.test(String(x.name ?? ""))) : null;
-      const rows = (spec.price === "espn" ? espnRows(spec, src, names, oracle) : marketRows(spec, oracle, spec.price === "kalshi" ? "Kalshi" : "Polymarket"))
+      const priced = marketRows(spec, oracle, spec.oracle.src === "kalshi" ? "Kalshi" : "Polymarket");
+      const rows = priced.rows
         .map((r) => ({ ...r, market_key: "outrights", sel_key: `outrights|${r.label}|${r.player ?? ""}|${r.point ?? ""}`, active: true, updated_at: ts }))
         .filter((r) => !gone.has(r.sel_key));
-      if (!rows.length) { if (m) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); out[spec.slug] = 0; continue; }
+      if (!rows.length && !priced.held.length) { if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); } out[spec.slug] = 0; continue; }
       const up = await db.from("matches").upsert({
         source: "futures", external_id: ext(spec), sport_key: `nflx:${spec.slug}`, sport: "American Football", league: "NFL",
-        home: spec.title, away: "NFL futures", commence_time: closes, odds_home: 1.01, odds_away: 1.01, odds_draw: null, bookmaker: rows[0].book, odds_updated_at: ts,
+        home: spec.title, away: "NFL futures", commence_time: closes, odds_home: 1.01, odds_away: 1.01, odds_draw: null, bookmaker: spec.oracle.src === "kalshi" ? "Kalshi" : "Polymarket", odds_updated_at: ts,
+        futures_held: priced.held,
       }, { onConflict: "external_id" }).select("id,status").single();
       if (up.error) throw new Error(`match upsert: ${up.error.message}`);
       m = up.data; if (m.status !== "open") continue;
@@ -348,7 +313,7 @@ async function run() {
     } catch (e) { errors.push(`${spec.slug}: ${msg(e)}`); out[spec.slug] = { error: msg(e) }; }
   }
   await db.from("sync_state").upsert({ key: "nflx", last_ok_at: ts, last_error: errors.length ? errors.join(" | ").slice(0, 900) : null, games_upserted: quoted });
-  return { ok: true, year, paused, quoted, graded, espn: !!espn, markets: out };
+  return { ok: true, year, paused, quoted, graded, markets: out };
 }
 
 Deno.serve(async (req) => {

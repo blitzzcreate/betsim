@@ -1,8 +1,8 @@
 -- BetSim NFL season futures (sync-nfl-futures edge function): divisions, conferences, #1 seed, playoffs, win totals, awards, stat leaders.
--- Names of the players and coaches in ESPN's futures feed, looked up once each. Only the server reads or writes it.
-create table if not exists public.espn_names (id text primary key, name text not null, at timestamptz not null default now());
-alter table public.espn_names enable row level security;
-revoke all on public.espn_names from anon, authenticated;
+-- Picks still alive with no usable price right now (a near-certain winner no one will sell, or a market too thin to trust).
+-- Shown greyed out with the chance buyers are paying, never with a made-up price.
+alter table public.matches add column if not exists futures_held jsonb;
+drop table if exists public.espn_names; -- earlier version: ESPN's player names, no longer used
 
 -- Refresh every 10 minutes: same call as the championship futures sync, pointed at the other function.
 select cron.unschedule('sync-nfl-futures-10m') where exists (select 1 from cron.job where jobname = 'sync-nfl-futures-10m');

@@ -510,6 +510,7 @@
   .fgrp{display:flex;gap:8px;overflow-x:auto;margin:2px -4px 4px;padding:2px 4px 8px;scrollbar-width:none}.fgrp::-webkit-scrollbar{display:none}.fgrp .chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:15px;background:var(--card)}.fgrp .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
   .fsrc{margin:-2px 4px 6px;font-size:12px;color:var(--muted)}
   .fpause{background:var(--card);border-radius:16px;padding:14px 16px;margin:0 0 6px;color:var(--muted);font-size:14px}
+  .frow.held{opacity:.62}.frow.held>span.cond small{white-space:normal}.frow.held .fna{display:flex;flex:none;background:var(--card2);border-radius:12px;align-items:center;justify-content:center;width:96px;min-height:46px;color:var(--muted);font-weight:700}
   .frow.two .fou{display:flex;gap:6px;flex:none}.frow.two .odd{width:84px}.frow.two.sub{margin-left:44px}
   .frow>.fteam{flex:1;min-width:0;min-height:46px;background:none;border:0;padding:0;text-align:left;color:inherit;font-size:20px;font-weight:700;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .frow>.fteam small{display:block;font:700 12px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-transform:none;color:var(--accent-ink);letter-spacing:0;margin-top:1px}
@@ -875,6 +876,7 @@ const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'];
 const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2])) : 0;
 const futMarket = m => ['Kalshi','Polymarket'].includes(m.bookmaker);
 const futSrc = m => futMarket(m) ? `Live prices from ${esc(m.bookmaker)}, a prediction market` : `Real odds from ${esc(m.bookmaker || 'a US sportsbook')}`;
+const futCount = f => f.outs.length + futHeld(f, true).length;
 // the chance a price implies: 1 / decimal odds (it includes the sportsbook's margin)
 const futChance = p => { const c = 100/Number(p); return c < 1 ? 'Under 1%' : Math.round(c)+'%'; };
 const futBy = m => 'BY ' + new Date(m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase();
@@ -895,8 +897,16 @@ function futWins(F, closed){
     return `<div class="frow two">${badge(team)}${rest.length ? `<button class="cond fteam" data-futteam="${esc(team)}" aria-expanded="${open}" aria-label="${esc(team)}: ${open ? 'fewer' : 'more'} lines">${name}</button>` : `<span class="cond">${name}</span>`}${line(T, main)}</div>`
       + (open ? rest.map(pt=>`<div class="frow two sub"><span class="cond"><small>${num(pt)} wins</small></span>${line(T, pt)}</div>`).join('') : ''); }).join('');
 }
-const futList = (F, closed, top) => !F.outs.length ? '<p class="fpause">No prices right now. Betting pauses while NFL games are being played, and a market is only shown while it is being quoted.</p>'
-  : futKind(F.m)==='ou' ? futWins(F, closed) : (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('');
+// Picks still alive that have no price someone is offering. Shown, never priced.
+const futHeld = (F, all) => (F.m.futures_held || []).filter(h=>all || h.why==='sure');
+const futHeldRow = (h, person) => `<div class="frow held">${futBadge(h.label, person)}<span class="cond">${esc(h.label)}<small>${h.why==='sure'
+    ? `About ${Math.floor(Number(h.chance)*100)}% · no one is selling it` : 'Too little trading for a fair price'}</small></span><span class="fna" aria-label="Not available">—</span></div>`;
+const futList = (F, closed, top) => { const held = futHeld(F, !top);
+  if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. Betting pauses while NFL games are being played, and a pick is only shown while it is being quoted.</p>';
+  if (futKind(F.m)==='ou') return futWins(F, closed);
+  const row = h=>futHeldRow(h, futPerson(F.m));
+  // near-certain picks lead (they are the favourites); thin ones go last
+  return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
 function renderFutures(){
   const L = S.fut;
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
@@ -905,7 +915,7 @@ function renderFutures(){
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
   const note = `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
     + (G==='champ' ? 'Futures settle when the champion is decided: that team’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked.'
-      : 'Each market names its source. DraftKings prices come through ESPN. Kalshi and Polymarket are prediction markets: the price is what a winning share costs there right now, and a market is only shown when buyers and sellers are close. Picks are graded from the official result on Kalshi or Polymarket, some before the season ends. Betting pauses while NFL games are being played.')
+      : 'Prices come from Kalshi, and the stat leaders from Polymarket. Both are prediction markets: the price is what a winning share costs there right now, and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. Betting pauses while NFL games are being played.')
     + ' Play money only.</p>';
   const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
   const chips = groups.length > 1 ? `<div class="fgrp">${groups.map(g=>`<button class="chip ${g[0]===G?'on':''}" data-fgroup="${g[0]}">${g[1]}</button>`).join('')}</div>` : '';
@@ -916,8 +926,8 @@ function renderFutures(){
   if (list.length===1) return chips + `<div class="src">${futSrc(list[0].m)} · updated ${ago(list[0].m.odds_updated_at)}</div>` + head(list[0]) + futList(list[0], started(list[0].m)) + note;
   const newest = list.map(f=>f.m.odds_updated_at).sort().pop();
   return chips + `<div class="src">Real market prices · updated ${ago(newest)}</div>`
-    + list.map(f=>{ const closed = started(f.m), n = f.outs.length, top = n > 4 ? f.outs.slice(0, 3) : f.outs;
-      return head(f) + (G==='champ' ? '' : `<div class="fsrc">${esc(f.m.bookmaker || '')}</div>`) + futList(f, closed, top) + (n > top.length ? `<button class="fall" data-fut="${f.m.id}">All ${n} ›</button>` : ''); }).join('') + note;
+    + list.map(f=>{ const closed = started(f.m), n = futCount(f), shown = Math.max(0, 3 - futHeld(f).length), top = n > 4 ? f.outs.slice(0, shown) : f.outs;
+      return head(f) + (G==='champ' ? '' : `<div class="fsrc">${esc(f.m.bookmaker || '')}</div>`) + futList(f, closed, n > 4 ? top : null) + (n > 4 ? `<button class="fall" data-fut="${f.m.id}">All ${n} ›</button>` : ''); }).join('') + note;
 }
 // An open futures bet: the price you took next to the sportsbook's price now
 function futLine(x){
