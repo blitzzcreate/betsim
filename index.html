@@ -455,13 +455,17 @@
   .trow .bdg{width:28px;height:28px;border-radius:50%}
   /* collapsing header */
   /* the header sits over the page and a spacer of its full height holds its place, so shrinking it while scrolling never moves the content */
-  header{position:fixed;top:0;left:0;right:0;z-index:12;transition:padding .2s var(--ease)}
+  /* The header sits over the page and a spacer of its full height holds its place. Collapsing it never changes its layout:
+     it slides up, the title and balance scale down from their baselines and the labels fade, all on the GPU, so nothing
+     reflows mid-scroll and nothing below it moves. */
+  header{position:fixed;top:0;left:0;right:0;z-index:12;transition:transform .22s var(--ease),box-shadow .22s;will-change:transform}
   #hsp{height:calc(env(safe-area-inset-top) + 64px)}
-  header h1{transition:font-size .2s var(--ease)}.eyebrow{height:17px;overflow:hidden;transition:height .2s var(--ease),opacity .15s}
-  .bal b{transition:font-size .2s var(--ease)}
-  header.slim{padding-top:calc(env(safe-area-inset-top) + 8px);box-shadow:0 1px 0 var(--line)}
-  header.slim h1{font-size:24px}header.slim .eyebrow{height:0;opacity:0}header.slim .bal small{display:none}header.slim .bal b{font-size:20px}
-  header.slim .pbar{margin-top:8px}
+  header h1{transform-origin:0 100%;transition:transform .22s var(--ease)}
+  .eyebrow{height:17px;overflow:hidden;transition:opacity .15s}
+  .bal small{transition:opacity .15s}
+  .bal b{display:block;transform-origin:100% 100%;transition:transform .22s var(--ease)}
+  header.slim{transform:translateY(-43px);box-shadow:0 1px 0 var(--line)}
+  header.slim h1{transform:scale(.6)}header.slim .eyebrow,header.slim .bal small{opacity:0}header.slim .bal b{transform:scale(.77)}
   .bsum{top:calc(env(safe-area-inset-top) + 43px)}
   .bal b.win{color:var(--good)}
   /* tab bar: icons, pill behind the active tab, open-bets badge */

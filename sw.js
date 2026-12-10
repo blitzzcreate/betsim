@@ -1,6 +1,6 @@
 // BetSim service worker: keeps the app shell and fonts on the phone, and shows reminders sent by the server (kickoff, bet settled, new lines).
 // Odds, bets and scores (Supabase, ESPN) are never cached here: they always come from the network.
-const CACHE = 'betsim-shell-v1';
+const CACHE = 'betsim-shell-v2';
 // the first visit happens before this worker is running, so the shell is stored as soon as it installs
 const SHELL = ['./', 'supabase.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => {
@@ -16,13 +16,15 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 })()));
 
 const keep = res => res && (res.ok || res.type === 'opaque');
-// the page: served from the phone at once, then checked against the site (a cheap "not modified" when nothing changed).
-// When the site has a new version it is stored for next time and the open app is told, so it reloads the next time it is reopened.
+// the page: the latest from the site, so a new version shows up straight away (usually a quick "not modified" check).
+// If the site is slow (2.5 s) or unreachable, the copy on the phone is shown instead; if a newer page arrives after that,
+// it is stored and the open app is told, so it reloads into it the next time it is brought back.
 async function shell(e){
   const c = await caches.open(CACHE), key = self.registration.scope, hit = await c.match(key), old = hit?.clone();
+  let late = false;
   const net = fetch(key, { cache: 'no-cache' }).then(async res => {
     if (!res.ok) return res;
-    if (hit){
+    if (late && old){
       const [a, b] = await Promise.all([old.text(), res.clone().text()]);
       if (a !== b){
         await c.put(key, res.clone());
@@ -31,8 +33,12 @@ async function shell(e){
     } else await c.put(key, res.clone());
     return res;
   });
-  if (hit){ e.waitUntil(net.catch(() => {})); return hit; }
-  return net.catch(() => fetch(e.request));
+  if (!hit) return net.catch(() => fetch(e.request));
+  const slow = new Promise(res => setTimeout(() => { late = true; res(null); }, 2500));
+  const first = await Promise.race([net.catch(() => null), slow]);
+  if (first && first.ok) return first;
+  late = true; e.waitUntil(net.catch(() => {}));
+  return hit;
 }
 // scripts, icons and the font stylesheet: the stored copy at once, refreshed in the background
 async function swr(e, req){

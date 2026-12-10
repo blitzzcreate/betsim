@@ -98,8 +98,8 @@ The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_
   in the background, and coming back to it refreshes at once.
 - **Futures** load only while they are on screen (the Futures tab, or My Bets with an open futures bet).
 - **Big game pages** fetch their 1,000-row pages three at a time.
-- **`sw.js`** keeps the page, `supabase.js`, the icons and the fonts on the phone, so the app opens without waiting for the site.
-  Each open also checks the site; a new version is stored and the app reloads into it the next time it is brought back.
+- **`sw.js`** keeps the page, `supabase.js`, the icons and the fonts on the phone. The page is loaded fresh from the site each open (falling back to the stored copy if the site takes over 2.5 s or is down), so a new version shows at once.
+  If the stored copy had to be used and a newer one arrives, the app reloads into it the next time it is brought back.
   Odds, bets and scores are never cached. The font stylesheet no longer holds up the first paint.
 - Messages check the inbox about once a minute when the Messages tab isn't open.
 
