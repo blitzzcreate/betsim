@@ -597,6 +597,22 @@
   .plladder button{border:1px solid var(--line);border-radius:10px;font-family:var(--num);font-weight:700;font-size:16px;color:var(--text);min-height:40px;min-width:52px}.plladder button.on{border-color:var(--accent-ink);background:var(--t-won)}
   .stkchips{margin:0 -16px 8px;padding:0 16px}.stkseg{margin:0 0 12px}.stkcard{padding:2px 14px}.stkrow{display:flex;align-items:center;gap:10px;padding:8px 0}.stkrow+.stkrow{border-top:1px solid var(--line)}.stkwho{flex:1;min-width:0}.stkname{font-weight:600}.stkname .plb{min-height:28px}.stkwho small,.stkviz small{display:block;font-size:12px;color:var(--muted)}.stkviz{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.stkviz small{font-weight:700;white-space:nowrap}.stkrow .odd{flex:none;min-width:64px;min-height:44px}
   .plseg{margin:0 0 10px}.plsay{margin:0 0 8px}.plsay b{display:block;font-size:17px}.plsay small{font-size:12px;color:var(--muted)}
+  :root{--hot:#C2410C;--cold:#1D4ED8}[data-theme=dark]{--hot:#FF8A3D;--cold:#60A5FA}
+  .ic-hot{fill:var(--hot);flex:none}.ic-cold{color:var(--cold);flex:none}
+  .stkhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.stkhd .cond{display:flex;align-items:center;gap:6px;font-size:17px;letter-spacing:.02em}.stkhd small{color:var(--muted);font-size:12px;font-weight:600}
+  .stkhd button{background:none;border:0;color:var(--accent-ink);font-weight:700;font-size:14px;min-height:44px;padding:0 2px;cursor:pointer}[data-theme=dark] .stkhd button{color:var(--accent)}
+  .stktop{padding-top:6px}.stktop .stkhd{margin:0}
+  .stkrail{margin:4px 0 14px}.stkscroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.stkscroll::-webkit-scrollbar{display:none}
+  .stkc{flex:none;width:196px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+  .stkgo{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:5px;border-radius:10px;min-width:0}.stkgo:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .stkt{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .stkbadge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--text);font-weight:700}
+  .stkgo b{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stkbar{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.stkbar small{font-size:12px;color:var(--muted);font-weight:600}
+  .stkc .odd{width:100%;min-height:44px;margin:0}.stkc .odd.row small{font-size:13px}
+  .stksub{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .leg .t .lstk{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}.leg .t .lstk.hot,.leg .t .lstk.cold{color:var(--text)}
+  .leg .t .lstkbox{background:var(--bg);border-radius:12px;padding:10px 8px 6px;margin-top:8px;font-size:12px;font-weight:500}.leg .t .lstkbox small{display:block;font-size:12px;color:var(--muted);margin-top:4px;white-space:normal;overflow:visible}
   .plbox{background:var(--bg);border-radius:14px;padding:12px 10px 10px;margin:0 0 10px}.plchart{display:block;width:100%;height:auto;font-family:inherit}
   .plleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:8px}.plleg span{display:inline-flex;align-items:center;gap:6px}.plleg i{width:10px;height:10px;border-radius:3px}.plleg i.ln{width:18px;height:0;border-radius:0;border-top:2px dashed var(--text)}
   .plinj{border:1px solid var(--warn);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.4;margin:0 0 10px}.plinj span{color:var(--muted)}
@@ -838,8 +854,8 @@ function marketTitle(k, sp = ctxSport()){
   return (alt ? 'Alt ' : '') + name + (period ? ' · ' + PERIODS[period] : '');
 }
 const CATS_FB = ['Popular','Streaks','Game Lines','Alt Lines','TD Scorers','Passing','Rushing','Receiving','Combos','Defense','Kicking','Team Totals','Halves','Quarters','Game Props','Info'];
-const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Streaks' && c!=='Info'),
-  nba:['Popular','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
+const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Info'),
+  nba:['Popular','Streaks','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
   mlb:['Popular','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'] };
 const CATS = [...new Set(Object.values(CATS_SP).flat())];
 function category(k, sp = ctxSport()){
@@ -1177,7 +1193,7 @@ async function loadOutcomes(matchId){
 async function openGame(id){
   S.game = S.matches.find(m=>m.id===id) || (await sb.from('matches').select('*').eq('id',id).maybeSingle()).data;
   if (!S.game) { location.hash=''; return; }
-  S.cat = isLiveGame(S.game) ? 'Game' : 'Popular'; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote=''; S.ladTeam=null; S.lchart=null;
+  S.cat = isLiveGame(S.game) ? 'Game' : S.wantCat || 'Popular'; S.wantCat = null; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote=''; S.ladTeam=null; S.lchart=null;
   S.hist = []; S.outs = [];
   morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`));
   sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', id).order('at').order('id').then(r=>{ if (!r.error && S.game?.id===id){ S.hist = r.data; render(); } });
@@ -1187,6 +1203,7 @@ async function openGame(id){
     return;
   }
   S.outs = await loadOutcomes(id); render();
+  formLoad([id]).then(ch=>{ if (ch && S.game?.id===id) render(); });
   if (!started(S.game)){
     const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'event', match_id:id } });
     if (S.game?.id !== id) return;
@@ -1220,7 +1237,7 @@ function renderChips(){
     return;
   }
   if (S.tab==='games' && S.game){
-    const cats = (CATS_SP[ctxSport()] || CATS_FB).filter(c => c==='Popular' || c==='Info' || (c==='Streaks' ? stkCands().length>0 : S.outs.some(o=>category(o.market_key)===c)));
+    const cats = (CATS_SP[ctxSport()] || CATS_FB).filter(c => c==='Popular' || c==='Info' || (c==='Streaks' ? (X.form[S.game.id]?.rows || []).some(r=>isHot(r) || isCold(r)) : S.outs.some(o=>category(o.market_key)===c)));
     el.style.display='flex'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
@@ -1327,7 +1344,7 @@ function renderGames(){
   const sy = S.syncs[SP().key];
   const src = sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
-  let html = dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '');
+  let html = dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
   if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? HB_COLS : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
@@ -1532,7 +1549,7 @@ function renderGame(){
     <div class="gbody"><div class="gmeta" style="margin:0"><span>${esc(m.away)} @ ${esc(m.home)}</span><span>${started(m)?'<span class="live">Betting closed</span>':esc(dayKey(m.commence_time))+' · '+esc(timeStr(m.commence_time))}</span></div></div></article>`;
   const nfl = sportId(m)==='nfl', pop = popular();
   if (S.cat==='Info' && nfl) return head + xGameInfo(m);
-  if (S.cat==='Streaks' && nfl) return head + xStreaks(m);
+  if (S.cat==='Streaks') return head + xStreaks(m);
   const byMarket = new Map();
   for (const o of S.outs){
     const inCat = S.cat==='Popular' ? pop.includes(o.market_key) : category(o.market_key)===S.cat;
@@ -1541,7 +1558,7 @@ function renderGame(){
   const keys = [...byMarket.keys()].sort(marketSort);
   const hasPlayers = keys.some(isPlayerKey);
   const updated = m.props_updated_at ? `<div class="src">Props updated ${ago(m.props_updated_at)} · ${S.outs.length.toLocaleString()} odds</div>` : '';
-  let html = head + (nfl ? xInfoStrip(m) : '') + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '');
+  let html = head + (nfl ? xInfoStrip(m) : '') + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '') + (S.cat==='Popular' ? stkTop(m) : '');
   if (hasPlayers) html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const hasMain = keys.some(k=>FEATURED.includes(k));
   const parts = keys.map((k,i)=>renderMarket(k, byMarket.get(k), FEATURED.includes(k) || !!S.q)).filter(Boolean);
@@ -2004,8 +2021,10 @@ function syncSlip(){
   const n = S.slip.length, multi = n>1, parlay = multi && S.slipMode==='parlay';
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
+  const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
+  if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
@@ -2508,6 +2527,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.dview){ S.dview=t.dataset.dview; X.lbAll=false; render(); window.scrollTo(0,0); await discLoad(); render(); }
   else if (t.dataset.cat){ S.cat=t.dataset.cat; render(); }
   else if (t.dataset.game){ location.hash = 'game-'+t.dataset.game; }
+  else if (t.dataset.stkgame){ S.wantCat = 'Streaks'; location.hash = 'game-'+t.dataset.stkgame; }
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
   else if (t.dataset.expand){ S.expanded.add(t.dataset.expand); render(); }
   else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); if (!SND.on){ SND.tag?.pause(); if (navigator.audioSession) try { navigator.audioSession.type = 'auto'; } catch {} } render(); sfx('add'); }
@@ -3252,25 +3272,48 @@ function plDraw(){
   box.innerHTML = head + injBox + body + ladder + (btns ? `<div class="plbtns">${btns}</div>` : '')
     + `<p class="disclaimer" style="margin-top:10px">Game results from ESPN, this season. Colors compare each game with the line selected here, not the line offered that week.${td ? ' Counts rushing and receiving touchdowns.' : ''}${injBox ? ' Bets on players who don’t record a stat are refunded.' : ''}</p>`;
 }
-// ----- 15. streaks: props in this game that have gone over (or under) today's line in most of the last 5 games -----
-// Only real lines and prices from the books are shown; the count is a record of past games, never a prediction.
-X.stk = { side:'hot', cat:'All' };
-function stkCands(){
-  const by = new Map();
-  for (const o of S.outs){ if (!o.player || o.active===false || /^no touchdown/i.test(o.player)) continue;
-    const k = parseKey(o.market_key), st = statOf(o.market_key); if (!st || k.alt) continue;
-    const td = k.base==='player_anytime_td'; if (!td && (st==='td' || o.point==null || !['Over','Under'].includes(o.label))) continue;
-    if (td && (o.label==='No' || o.label==='Under')) continue;
-    const id = pnorm(o.player)+'|'+st, c = by.get(id) ?? by.set(id, { name:o.player, stat:st, key:o.market_key, cat:category(o.market_key), lines:new Map() }).get(id);
-    const pt = td ? 0.5 : +o.point, ln = c.lines.get(pt) ?? c.lines.set(pt, {}).get(pt); ln[td ? 'over' : o.label.toLowerCase()] = o;
+// ----- 15. streaks: props that went over (or under) today's line in at least 4 of the player's last 5 games -----
+// The server keeps each player's last 10 games this season (ESPN) next to the books' current main line and prices
+// (get_prop_streaks). Only real lines and prices are shown; a streak is a record of past games, never a prediction.
+X.stk = { side:'hot', cat:'All' }; X.form = {}; X.formBusy = new Set();
+const FLAME = (s=14) => `<svg class="ic-hot" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-5 .2 1.6.9 2.7 2 3.2C11 8.5 11.3 5 12 2z"/></svg>`;
+const SNOW = (s=14) => `<svg class="ic-cold" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/></svg>`;
+const STK_NBA = { points:'Points', rebounds:'Rebounds', assists:'Assists', threes:'Threes', steals:'Steals', blocks:'Blocks', turnovers:'Turnovers', blocks_steals:'Blocks + steals',
+  points_rebounds:'Pts + reb', points_assists:'Pts + ast', rebounds_assists:'Reb + ast', points_rebounds_assists:'Pts + reb + ast', field_goals:'Field goals', field_goals_attempted:'FG attempts', threes_attempted:'3-pt attempts' };
+const STK_NBA_U = { points:'pts', rebounds:'reb', assists:'ast', threes:'threes' };
+const stkName = (st, sp) => (sp==='nba' ? STK_NBA[st] : PSHORT[st]) || st.replace(/_/g,' ');
+const stkUnit = (st, sp) => sp==='nba' ? STK_NBA_U[st] || stkName(st, sp).toLowerCase() : stkName(st, sp).toLowerCase();
+const stkCat = (r, sp) => category('player_'+(r.stat==='td' ? 'anytime_td' : r.stat), sp);
+// the stat a prop pick is about (whole-game player props only)
+const stkStat = k => { const { base, period } = parseKey(k); if (period || !base.startsWith('player_')) return null; const st = base.slice(7); return st==='anytime_td' ? 'td' : st; };
+// streak rows for these games, at most every two minutes per game
+async function formLoad(ids){
+  ids = [...new Set(ids)].filter(id=>!X.formBusy.has(id) && !(X.form[id] && Date.now()-X.form[id].at < 120e3)).slice(0, 60);
+  if (!ids.length) return false;
+  ids.forEach(id=>X.formBusy.add(id));
+  const { data, error } = await sb.rpc('get_prop_streaks', { p_matches: ids });
+  ids.forEach(id=>X.formBusy.delete(id));
+  for (const id of ids) X.form[id] = { at:Date.now(), rows:[] }; // also after an error, so it waits before asking again
+  if (error) return false;
+  for (const r of data || []){
+    r.line = Number(r.line); r.vals = (r.vals || []).map(Number); r.labels = r.labels || [];
+    X.form[r.match_id]?.rows.push(r);
+    for (const o of [r.over_o, r.under_o]) if (o){ const cur = S.byId.get(o.id); if (!cur || new Date(o.updated_at) > new Date(cur.updated_at || 0)) S.byId.set(o.id, o); }
   }
-  const out = [];
-  for (const c of by.values()){ // one line per player and stat: the one the books price closest to even
-    const best = [...c.lines].filter(([,l])=>l.over).sort((a,b)=>Math.abs(a[1].over.price-2)-Math.abs(b[1].over.price-2))[0];
-    if (best) out.push({ ...c, line:best[0], over:best[1].over, under:best[1].under });
-  }
-  return out;
+  return true;
 }
+// the latest copy of an outcome (the game page may have newer prices than the streak rows)
+const stkO = o => o && (S.byId.get(o.id) || o);
+// how the last 5 (and last 10) games went against a line: k = games over it (under it, for an Under), run = in a row, newest first
+function stkOf(r, line = r.line, under = false){
+  const v = r.vals, hit = x => under ? x<line : x>line, l5 = v.slice(-5), l10 = v.slice(-10);
+  let run = 0; for (let i=v.length-1; i>=0 && hit(v[i]); i--) run++;
+  return { n:l5.length, k:l5.filter(hit).length, run, n10:l10.length, k10:l10.filter(hit).length, l5, lab5:r.labels.slice(-5), avg:l5.reduce((a,b)=>a+b, 0)/(l5.length || 1) };
+}
+const isHot = r => r.vals.length>=4 && stkOf(r).k>=4;
+const isCold = r => r.vals.length>=4 && r.stat!=='td' && !!r.under_o && stkOf(r, r.line, true).k>=4; // only where the books offer the Under
+const stkRank = (a,b) => b.s.k-a.s.k || b.s.run-a.s.run || b.s.k10/(b.s.n10 || 1)-a.s.k10/(a.s.n10 || 1);
+const stkRun = s => s.run>=2 ? `${s.run} straight` : `${s.k10} of last ${s.n10}`;
 function stkMini(vals, line, lab){
   const W=60, H=32, n=vals.length, slot=W/n, bw=slot*.62, hi=Math.max(line, ...vals)*1.1 || 1, Y=v=>H-1-(v/hi)*(H-4);
   return `<svg class="stkmini" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lab)}">`
@@ -3279,37 +3322,68 @@ function stkMini(vals, line, lab){
 }
 let stkT = 0;
 function stkTick(){ if (S.tab==='games' && S.game && S.cat==='Streaks'){ clearTimeout(stkT); stkT = setTimeout(()=>{ if (S.cat==='Streaks' && S.game) render(); }, 150); } }
+// one streak line: player, today's line, the last 5 games against it, and the price
+function stkLine(r, hot, closed, sp){
+  const td = r.stat==='td', o = stkO(hot ? r.over_o : r.under_o), s = r.s;
+  const what = td ? 'Anytime touchdown' : `${hot ? 'Over' : 'Under'} ${num(r.line)} ${stkUnit(r.stat, sp)}`;
+  const say = td ? `Scored in ${s.k} of ${s.n}` : `${hot ? 'Over' : 'Under'} in ${s.k} of ${s.n}`;
+  return `<div class="stkrow"><div class="stkwho"><div class="stkname">${plBtn(r.player, o.market_key)}</div><small>${esc(what)}</small></div>
+    <div class="stkviz">${stkMini(s.l5, r.line, `Last ${s.n} games: ${s.l5.join(', ')}. Line ${td ? 'one touchdown' : num(r.line)}.`)}<small>${esc(say)}</small></div>${oddBtn(o, null, closed)}</div>`;
+}
 function xStreaks(m){
-  const cands = stkCands(), info = infoOf(m), K = X.stk, closed = started(m);
-  const cats = ['All', ...CATS.filter(c=>cands.some(x=>x.cat===c))]; if (!cats.includes(K.cat)) K.cat = 'All';
-  const ctl = `<div class="plchips stkchips">${cats.map(c=>`<button class="${c===K.cat?'on':''}" data-stkcat="${esc(c)}">${esc(c==='TD Scorers' ? 'Touchdowns' : c)}</button>`).join('')}</div>
-    <div class="seg stkseg"><button data-stkside="hot" class="${K.side==='hot'?'on':''}">Hot</button><button data-stkside="cold" class="${K.side==='cold'?'on':''}">Cold</button></div>`;
+  const F = X.form[m.id], K = X.stk, closed = started(m), sp = sportId(m), hot = K.side==='hot';
   const foot = '<p class="disclaimer">Counts each player’s last 5 games this season against today’s line. Game results from ESPN. A streak is a record of past games, not a prediction, and the books have already moved the line and price for it.</p>';
-  if (!info) return ctl + (X.info[m.id]===null ? '<div class="empty"><b>Streaks aren’t available</b>ESPN has no rosters for this game yet.</div>' : '<div class="loading small">Loading rosters…</div>') + foot;
-  // game logs, six at a time
-  const ids = new Map(); let unknown = 0;
-  for (const c of cands){ const who = plFind(c.name); if (who) ids.set(c, who.id); else unknown++; }
-  const uniq = [...new Set(ids.values())], waiting = uniq.filter(id=>X.logs?.[id]===undefined || X.logs[id]==='loading');
-  let busy = uniq.filter(id=>X.logs?.[id]==='loading').length;
-  for (const id of uniq){ if (busy>=6) break; if (X.logs?.[id]===undefined){ xLoadLog(id, true); busy++; } }
-  const rows = [];
-  for (const [c, id] of ids){ const log = X.logs?.[id]; if (!log || log==='loading') continue;
-    const vals = log.games.filter(g=>!g.out).map(g=>GLSTAT[c.stat](g.g)).filter(v=>v!==undefined).slice(-5); if (vals.length<4) continue;
-    const ov = vals.filter(v=>v>c.line).length, un = vals.filter(v=>v<c.line).length;
-    rows.push({ ...c, vals, n:vals.length, ov, un });
-  }
-  const hot = K.side==='hot', inCat = r => K.cat==='All' || r.cat===K.cat;
-  const list = rows.filter(r=>inCat(r) && (hot ? r.ov : r.un) >= r.n-1).sort((a,b)=>hot ? b.ov/b.n-a.ov/a.n || b.n-a.n : (a.stat==='td')-(b.stat==='td') || b.un/b.n-a.un/a.n || b.n-a.n); // most players rarely score, so cold touchdown rows go last
-  const row = r => { const td = r.stat==='td', hits = hot ? r.ov : r.un, o = !hot && !td && r.under ? r.under : r.over, unit = PSHORT[r.stat].toLowerCase();
-    const what = td ? 'Anytime touchdown' : `${o===r.under ? 'Under' : 'Over'} ${num(r.line)} ${unit}`;
-    const say = td ? (hot ? `Scored in ${r.ov} of ${r.n}` : `No touchdown in ${r.un} of ${r.n}`) : `${hot ? 'Over' : 'Under'} in ${hits} of ${r.n}`;
-    return `<div class="stkrow"><div class="stkwho"><div class="stkname">${plBtn(r.name, r.key)}</div><small>${esc(what)}</small></div>
-      <div class="stkviz">${stkMini(r.vals, r.line, `Last ${r.n} games: ${r.vals.join(', ')}. Line ${td ? 'one touchdown' : num(r.line)}.`)}<small>${esc(say)}</small></div>${oddBtn(o, null, closed)}</div>`; };
+  const seg = `<div class="seg stkseg"><button data-stkside="hot" class="${hot?'on':''}">Hot</button><button data-stkside="cold" class="${!hot?'on':''}">Cold</button></div>`;
+  if (!F) return seg + '<div class="loading small">Checking recent games…</div>' + foot;
+  const rows = F.rows.filter(hot ? isHot : isCold).map(r=>({ ...r, s:stkOf(r, r.line, !hot), cat:stkCat(r, sp) })).sort(stkRank);
+  const cats = ['All', ...CATS.filter(c=>rows.some(x=>x.cat===c))]; if (!cats.includes(K.cat)) K.cat = 'All';
+  const chips = cats.length>2 ? `<div class="plchips stkchips">${cats.map(c=>`<button class="${c===K.cat?'on':''}" data-stkcat="${esc(c)}">${esc(c==='TD Scorers' ? 'Touchdowns' : c)}</button>`).join('')}</div>` : '';
+  const list = rows.filter(r=>K.cat==='All' || r.cat===K.cat);
   const scope = K.cat==='All' ? 'prop' : (K.cat==='TD Scorers' ? 'touchdown' : K.cat.toLowerCase()) + ' prop';
-  let body = list.length ? `<div class="card stkcard">${list.map(row).join('')}</div>`
-    : waiting.length ? '' : `<div class="empty"><b>No ${hot ? 'hot' : 'cold'} streaks here</b>No ${scope} in this game has gone ${hot ? 'over' : 'under'} today’s line in at least 4 of the last 5 games.</div>`;
-  if (waiting.length) body += `<div class="loading small">Checking recent games… ${uniq.length-waiting.length} of ${uniq.length} players</div>`;
-  return ctl + body + foot;
+  const body = list.length ? `<div class="card stkcard">${list.map(r=>stkLine(r, hot, closed, sp)).join('')}</div>`
+    : `<div class="empty"><b>No ${hot ? 'hot' : 'cold'} streaks here</b>${F.rows.length ? `No ${scope} in this game has gone ${hot ? 'over' : 'under'} today’s line in at least 4 of the last 5 games.` : 'Recent games for these players haven’t loaded yet. They’re checked every 30 minutes once props are posted.'}</div>`;
+  return chips + seg + body + foot;
+}
+// Popular section: the game's three strongest hot streaks first
+function stkTop(m){
+  const F = X.form[m.id]; if (!F || S.q) return '';
+  const sp = sportId(m), list = F.rows.filter(isHot).map(r=>({ ...r, s:stkOf(r) })).sort(stkRank);
+  if (!list.length) return '';
+  return `<section class="card stkcard stktop" aria-label="Hot streaks in this game"><div class="stkhd"><span class="cond">${FLAME(16)} HOT STREAKS IN THIS GAME</span><button data-cat="Streaks">All ${list.length} ›</button></div>
+    ${list.slice(0, 3).map(r=>stkLine(r, true, started(m), sp)).join('')}</section>`;
+}
+// Games list: the strongest hot streaks across the games shown, in a row of cards
+function stkRail(up){
+  if (!['nfl','nba','ncaaf'].includes(S.sport) || !up.length) return '';
+  const ids = up.map(x=>x.m.id);
+  if (ids.some(id=>!X.form[id] || Date.now()-X.form[id].at > 300e3)) formLoad(ids).then(ch=>{ if (ch && S.tab==='games' && !S.game) render(); });
+  const all = up.flatMap(({ m })=>(X.form[m.id]?.rows || []).filter(isHot).map(r=>({ ...r, m, s:stkOf(r) }))).sort(stkRank);
+  if (!all.length) return '';
+  const card = r => { const o = stkO(r.over_o), td = r.stat==='td', sp = sportId(r.m), s = r.s;
+    const what = td ? 'Anytime TD' : `Over ${num(r.line)} ${stkUnit(r.stat, sp)}`, mu = `${tAbbr(r.m.away)} @ ${tAbbr(r.m.home)}`;
+    return `<article class="stkc"><button class="stkgo" data-stkgame="${r.m.id}" aria-label="${esc(r.player)}, ${esc(what)}: ${td ? 'scored' : 'over'} in ${s.k} of the last ${s.n} games, ${esc(stkRun(s))}. Open ${esc(mu)} streaks.">
+      <span class="stkt"><span class="stkbadge">${FLAME(12)} ${s.k} of ${s.n}</span><span>${esc(mu)}</span></span><b>${esc(r.player)}</b>
+      <span class="stkbar">${stkMini(s.l5, r.line, '')}<small>${esc(stkRun(s))}</small></span></button>${oddBtn(o, what, started(r.m), true)}</article>`; };
+  return `<section class="stkrail" aria-label="Hot streaks"><div class="stkhd"><span class="cond">${FLAME(16)} HOT STREAKS</span><small>${all.length} prop${all.length===1?'':'s'}</small></div>
+    <div class="stkscroll">${all.slice(0, 10).map(card).join('')}</div>
+    <p class="stksub">Props that went over today’s line in at least 4 of the player’s last 5 games. Tap a card for all of that game’s streaks.</p></section>`;
+}
+// bet slip: how a prop pick's line did in the player's recent games (with a chart when it's the only pick)
+function slipStk(o, big){
+  if (!o.player || isLive(o) || isFut(o)) return '';
+  const st = stkStat(o.market_key), r = st && X.form[o.match_id]?.rows.find(x=>x.stat===st && pnorm(x.player)===pnorm(o.player));
+  if (!r || r.vals.length<4) return '';
+  const td = st==='td', under = o.label==='Under';
+  if (td ? o.label!=='Yes' : !(o.label==='Over' || under) || o.point==null) return '';
+  const line = td ? 0.5 : Number(o.point), alt = parseKey(o.market_key).alt, s = stkOf(r, line, under), streak = s.k>=4;
+  const lab = td ? 'Scored' : under ? `Under ${num(line)}` : alt ? `${Math.ceil(line)}+` : `Over ${num(line)}`;
+  let h = `<div class="lstk ${streak ? (under ? 'cold' : 'hot') : ''}">${streak ? (under ? SNOW(13) : FLAME(13)) : ''}<span>${esc(lab)} in ${s.k} of the last ${s.n}${s.run>=2 ? ` · ${s.run} straight` : ''}</span></div>`;
+  if (big){
+    const unit = td ? 'touchdowns' : stkUnit(st, sportId(matchOf(o)));
+    h += `<div class="lstkbox">${plChart(s.l5.map((v,i)=>({ v, label:s.lab5[i] || '' })), line, td ? '1 TD' : alt ? `${Math.ceil(line)}+` : num(line))}
+      <small>Averaging ${s.avg.toFixed(1)} ${esc(unit)} · ${td ? 'scored' : under ? 'under' : 'over'} in ${s.k10} of the last ${s.n10} · ESPN, this season</small></div>`;
+  }
+  return h;
 }
 // key players: quarterbacks, and anyone the books offer props on for this game
 function keyPlayers(m){
