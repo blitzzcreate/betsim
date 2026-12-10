@@ -746,7 +746,7 @@ function tinfo(t){
   if (r) TI.memo.set(t, r);
   return r || null;
 }
-const slimTeam = t => ({ d:t.displayName, l:t.location, n:t.name, s:t.shortDisplayName, a:t.abbreviation, c:t.color, c2:t.alternateColor });
+const slimTeam = t => ({ d:t.displayName, l:t.location, n:t.name, s:t.shortDisplayName, a:t.abbreviation, c:t.color, c2:t.alternateColor, i:t.id ? String(t.id) : undefined });
 function addTeams(list){
   const have = new Set(TI.raw.map(x=>x.d)); let added = 0;
   for (const x of list) if (x?.d && !have.has(x.d)){ TI.raw.push(x); have.add(x.d); added++; }
@@ -758,7 +758,7 @@ const espn = async p => (await fetch('https://site.api.espn.com/apis/site/v2/spo
 async function loadTeams(id){
   if (id==='nfl' || TI.loaded.has(id)) return 0;
   TI.loaded.add(id);
-  const ck = 'betsim_teams_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
+  const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
   if (c?.t?.length && Date.now()-c.at < (id==='ncaaf' ? 12 : 7*24)*3600e3) return addTeams(c.t);
   const sp = SPORTS[id], paths = id==='ncaaf' ? [`${sp.espn}/scoreboard?groups=80&limit=300`, `${sp.espn}/scoreboard?seasontype=3&week=1&groups=80&limit=300`] : [`${sp.espn}/teams`];
   const out = [];
@@ -3157,11 +3157,31 @@ const PSHORT = { pass_yds:'Pass yds', pass_tds:'Pass TDs', pass_completions:'Com
   rush_yds:'Rush yds', rush_attempts:'Carries', rush_tds:'Rush TDs', rush_longest:'Long rush', receptions:'Receptions', reception_yds:'Rec yds', reception_tds:'Rec TDs', reception_longest:'Long rec',
   rush_reception_yds:'Rush + rec yds', rush_reception_tds:'Rush + rec TDs', pass_rush_yds:'Pass + rush yds', pass_rush_reception_yds:'Pass + rush + rec', pass_rush_reception_tds:'All TDs',
   sacks:'Sacks', solo_tackles:'Solo tackles', tackles_assists:'Tackles', assists:'Assists', defensive_interceptions:'INTs', field_goals:'Field goals', pats:'Extra points', kicking_points:'Kicking pts', td:'Touchdowns' };
+const FGK = 'fieldGoalsMade-fieldGoalsAttempted', TPK = 'threePointFieldGoalsMade-threePointFieldGoalsAttempted';
+const GL_NBA = { points:g=>g.points, rebounds:g=>g.totalRebounds, assists:g=>g.assists, threes:g=>g[TPK], steals:g=>g.steals, blocks:g=>g.blocks, turnovers:g=>g.turnovers,
+  blocks_steals:g=>gsum(g,'blocks','steals'), points_rebounds:g=>gsum(g,'points','totalRebounds'), points_assists:g=>gsum(g,'points','assists'), rebounds_assists:g=>gsum(g,'totalRebounds','assists'),
+  points_rebounds_assists:g=>gsum(g,'points','totalRebounds','assists'), field_goals:g=>g[FGK], field_goals_attempted:g=>g[FGK+'#2'], threes_attempted:g=>g[TPK+'#2'] };
+// baseball: a pitcher's game log has innings, a batter's doesn't
+const BAT = f => g => g.innings===undefined && g.atBats!==undefined ? f(g) : undefined, PIT = f => g => g.innings!==undefined ? f(g) : undefined;
+const GL_MLB = { batter_hits:BAT(g=>g.hits), batter_home_runs:BAT(g=>g.homeRuns), batter_rbis:BAT(g=>g.RBIs), batter_runs_scored:BAT(g=>g.runs), batter_walks:BAT(g=>g.walks),
+  batter_strikeouts:BAT(g=>g.strikeouts), batter_stolen_bases:BAT(g=>g.stolenBases), batter_doubles:BAT(g=>g.doubles), batter_triples:BAT(g=>g.triples),
+  batter_singles:BAT(g=>g.hits-g.doubles-g.triples-g.homeRuns), batter_total_bases:BAT(g=>g.hits+g.doubles+2*g.triples+3*g.homeRuns), batter_hits_runs_rbis:BAT(g=>g.hits+g.runs+g.RBIs),
+  pitcher_strikeouts:PIT(g=>g.strikeouts), pitcher_hits_allowed:PIT(g=>g.hits), pitcher_walks:PIT(g=>g.walks), pitcher_earned_runs:PIT(g=>g.earnedRuns),
+  pitcher_outs:PIT(g=>Math.floor(g.innings)*3+Math.round(g.innings%1*10)) };
+const MLB_SHORT = { batter_hits:'Hits', batter_home_runs:'Home runs', batter_rbis:'RBIs', batter_runs_scored:'Runs', batter_walks:'Walks', batter_strikeouts:'Strikeouts', batter_stolen_bases:'Stolen bases',
+  batter_singles:'Singles', batter_doubles:'Doubles', batter_triples:'Triples', batter_total_bases:'Total bases', batter_hits_runs_rbis:'Hits + runs + RBIs',
+  pitcher_strikeouts:'Strikeouts', pitcher_hits_allowed:'Hits allowed', pitcher_walks:'Walks allowed', pitcher_earned_runs:'Earned runs', pitcher_outs:'Outs recorded' };
+const plSport = () => S.game ? sportId(S.game) : 'nfl';
+const GLS = (sp = plSport()) => sp==='nba' ? GL_NBA : sp==='mlb' ? GL_MLB : GLSTAT;
+const PSH = (sp = plSport()) => sp==='nba' ? STK_NBA : sp==='mlb' ? MLB_SHORT : PSHORT;
 const PLONG = { td:'touchdowns', pass_yds:'passing yards', rush_yds:'rushing yards', reception_yds:'receiving yards', receptions:'receptions', pass_tds:'passing touchdowns', pass_completions:'completions', pass_attempts:'pass attempts', rush_attempts:'carries' };
 // which game-log stat a market is about; nothing for quarter and half markets (the log is whole games)
 function statOf(key){
-  const { base, period } = parseKey(key); if (period || !base.startsWith('player_') || (S.game && sportId(S.game)!=='nfl')) return null;
-  const st = base.slice(7); return ['anytime_td','1st_td','last_td','tds_over'].includes(st) ? 'td' : st in GLSTAT ? st : null;
+  const { base, period } = parseKey(key), sp = plSport(); if (period) return null;
+  if (sp==='mlb') return base in GL_MLB ? base : null;
+  if (!base.startsWith('player_')) return null;
+  const st = base.slice(7); if (sp==='nba') return st in GL_NBA ? st : null;
+  return ['anytime_td','1st_td','last_td','tds_over'].includes(st) ? 'td' : st in GLSTAT ? st : null;
 }
 const PL_IC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
 function plBtn(name, key){
@@ -3169,18 +3189,28 @@ function plBtn(name, key){
   return `<button class="plb" data-pl="${esc(name)}" data-plk="${esc(key)}" aria-label="${esc(name)}, recent games">${esc(name)}${injTag(name)}${PL_IC}</button>`;
 }
 const gnum = v => parseFloat(String(v).replace(/,/g,'')) || 0;
+// one game-log row: each stat as a number ("15-26" made-attempted keeps 15, and 26 under "<name>#2")
+function glRow(names, stats){
+  const g = {};
+  names.forEach((n,i)=>{ const v = stats?.[i]; g[n] = gnum(v); const two = String(v ?? '').match(/^\d+-(\d+)$/); if (two) g[n+'#2'] = +two[1]; });
+  return g;
+}
+const ESPN_LG = { nfl:['football','nfl'], ncaaf:['football','college-football'], nba:['basketball','nba'], mlb:['baseball','mlb'] };
+const logKey = aid => plSport()+':'+aid;
 async function xLoadLog(aid, lite){
-  X.logs ||= {}; const cur = X.logs[aid];
+  const sp = plSport(), [sport, lg] = ESPN_LG[sp] || ESPN_LG.nfl, key = sp+':'+aid;
+  if (sp==='mlb') lite = true; // baseball: no missed-game gaps (starting pitchers sit four games in five; batters get days off)
+  X.logs ||= {}; const cur = X.logs[key];
   if (cur === 'loading' || cur === null || (cur && (cur.busy || !(cur.lite && !lite)))) return;
-  if (cur) cur.busy = true; else X.logs[aid] = 'loading'; // a quick copy stays in use while the full one loads
+  if (cur) cur.busy = true; else X.logs[key] = 'loading'; // a quick copy stays in use while the full one loads
   try {
     const [gl, el] = await Promise.all([
-      fetch(`https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${aid}/gamelog`).then(r=>r.json()),
-      lite ? null : fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${seasonYear()}/athletes/${aid}/eventlog?limit=100`).then(r=>r.json()).catch(()=>null)]);
+      fetch(`https://site.api.espn.com/apis/common/v3/sports/${sport}/${lg}/athletes/${aid}/gamelog`).then(r=>r.json()),
+      lite ? null : fetch(`https://sports.core.api.espn.com/v2/sports/${sport}/leagues/${lg}/seasons/${seasonYear(sp)}/athletes/${aid}/eventlog?limit=100`).then(r=>r.json()).catch(()=>null)]);
     const names = gl.names || [], meta = gl.events || {}, games = [];
     for (const st of gl.seasonTypes || []){ if (/pre/i.test(st.displayName)) continue;
       for (const c of st.categories || []) if (c.type==='event') for (const e of c.events || []){ const m = meta[e.eventId]; if (!m) continue;
-        games.push({ id:String(e.eventId), date:m.gameDate, label:(m.atVs==='@' ? '@' : '') + (m.opponent?.abbreviation || ''), g:Object.fromEntries(names.map((n,i)=>[n, gnum(e.stats?.[i])])) }); } }
+        games.push({ id:String(e.eventId), date:m.gameDate, label:(m.atVs==='@' ? '@' : '') + (m.opponent?.abbreviation || ''), g:glRow(names, e.stats) }); } }
     // games the team played without this player (shown as a gap, never as a zero)
     const have = new Set(games.map(x=>x.id));
     const missed = (el?.events?.items || []).filter(i=>i.played===false).map(i=>({ ref:String(i.event?.$ref || ''), team:String(i.teamId) }))
@@ -3191,16 +3221,35 @@ async function xLoadLog(aid, lite){
       const away = ev.competitions?.[0]?.competitors?.find(c=>c.homeAway==='away')?.id == i.team, [a, h] = String(ev.shortName || '').split(/ @ | vs\.? /i);
       games.push({ id:String(ev.id), date:ev.date, label:(away ? '@'+(h||'') : (a||'')), out:true }); } catch {} }));
     games.sort((a,b)=>new Date(a.date)-new Date(b.date));
-    X.logs[aid] = { games, lite:!!lite };
-  } catch { X.logs[aid] = cur ? { games:cur.games, lite:false } : null; }
+    X.logs[key] = { games, lite:!!lite && sp!=='mlb' }; // baseball's quick copy is the whole thing
+  } catch { X.logs[key] = cur ? { games:cur.games, lite:false } : null; }
   plDraw(); stkTick();
 }
 // the NFL season a date belongs to (January and February games are part of the season that began the year before)
-const seasonYear = () => { const d = new Date(S.game?.commence_time || Date.now()); return d.getUTCMonth() < 2 ? d.getUTCFullYear()-1 : d.getUTCFullYear(); };
+// the season a date belongs to: football seasons are named for the year they start (January games belong to the year before),
+// NBA seasons for the year they end (October on), baseball for the calendar year
+const seasonYear = (sp = plSport()) => { const d = new Date(S.game?.commence_time || Date.now()), y = d.getUTCFullYear(), mo = d.getUTCMonth();
+  return sp==='nba' ? (mo >= 9 ? y+1 : y) : sp==='mlb' ? y : (mo < 2 ? y-1 : y); };
+X.ros = {};
+function rosterOf(sp, tid){
+  const k = sp+':'+tid;
+  if (X.ros[k]===undefined){ X.ros[k] = 'loading';
+    espn(`${SPORTS[sp].espn}/teams/${tid}/roster?limit=300`).then(d=>{ const out = [];
+      for (const a of d.athletes || []) for (const p of a.items || [a]) if (p?.id) out.push({ id:String(p.id), name:p.fullName || p.displayName, pos:p.position?.abbreviation });
+      X.ros[k] = out.length ? out : null; }).catch(()=>{ X.ros[k] = null; }).finally(()=>plDraw()); }
+  return X.ros[k];
+}
+// NFL: rosters come with the game info; other sports: each team's roster from ESPN. 'loading' while one is on its way.
 function plFind(name){
-  const d = S.game && infoOf(S.game); if (!d) return null;
-  for (const k of ['away','home']){ const r = (d[k].roster || []).find(x=>pnorm(x.name)===pnorm(name)); if (r) return { ...r, team:S.game[k] }; }
-  return null;
+  if (!S.game) return null;
+  const sp = sportId(S.game);
+  if (sp==='nfl'){ const d = infoOf(S.game); if (!d) return null;
+    for (const k of ['away','home']){ const r = (d[k].roster || []).find(x=>pnorm(x.name)===pnorm(name)); if (r) return { ...r, team:S.game[k] }; }
+    return null; }
+  let wait = false;
+  for (const k of ['away','home']){ const tid = tinfo(S.game[k])?.i; if (!tid) continue; const r = rosterOf(sp, tid);
+    if (r==='loading'){ wait = true; continue; } const p = (r || []).find(x=>pnorm(x.name)===pnorm(name)); if (p) return { ...p, team:S.game[k] }; }
+  return wait ? 'loading' : null;
 }
 const plOuts = (name, stat) => S.outs.filter(o=>o.player && o.active!==false && pnorm(o.player)===pnorm(name) && statOf(o.market_key)===stat);
 function plOpen(name, key){
@@ -3225,12 +3274,13 @@ function plChart(rows, line, lineLab){
 }
 function plDraw(){
   const box = document.querySelector('#dlg2.open .plsheet'), P = X.pl; if (!box || !P) return;
-  const who = plFind(P.name), info = S.game && infoOf(S.game), loadingInfo = S.game && (X.info[S.game.id]===undefined || X.info[S.game.id]==='loading');
-  const stats = [...new Set(S.outs.filter(o=>o.player && pnorm(o.player)===pnorm(P.name)).map(o=>statOf(o.market_key)).filter(Boolean))].sort((a,b)=>Object.keys(PSHORT).indexOf(a)-Object.keys(PSHORT).indexOf(b));
+  const sp = plSport(), nfl = sp==='nfl', NM = PSH(sp), GL = GLS(sp), found = plFind(P.name), who = found==='loading' ? null : found;
+  const info = nfl && S.game && infoOf(S.game), loadingInfo = found==='loading' || (nfl && S.game && (X.info[S.game.id]===undefined || X.info[S.game.id]==='loading'));
+  const stats = [...new Set(S.outs.filter(o=>o.player && pnorm(o.player)===pnorm(P.name)).map(o=>statOf(o.market_key)).filter(Boolean))].sort((a,b)=>Object.keys(NM).indexOf(a)-Object.keys(NM).indexOf(b));
   if (!stats.includes(P.stat)) P.stat = stats[0] || P.stat;
-  const ini = P.name.split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).map(w=>w[0]).slice(0,2).join('').toUpperCase(), col = TEAM[who?.team] || '#444';
+  const ini = P.name.split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).map(w=>w[0]).slice(0,2).join('').toUpperCase(), col = who ? teamColor(who.team) : '#444';
   const head = `<div class="plhead"><span class="plav" style="background:${col};color:${inkOn(col)}">${esc(ini)}</span><div><h2 class="cond">${esc(P.name.toUpperCase())}${injTag(P.name)}</h2><small>${esc([who?.pos, who && nick(who.team), S.game && nick(S.game.away)+' @ '+nick(S.game.home)].filter(Boolean).join(' · '))}</small></div><button class="x" id="dlg2Close" aria-label="Close">×</button></div>`
-    + (stats.length>1 ? `<div class="plchips">${stats.map(st=>`<button class="${st===P.stat?'on':''}" data-plstat="${st}">${PSHORT[st]}</button>`).join('')}</div>` : '');
+    + (stats.length>1 ? `<div class="plchips">${stats.map(st=>`<button class="${st===P.stat?'on':''}" data-plstat="${st}">${esc(NM[st])}</button>`).join('')}</div>` : '');
   const inj = info && [...info.away.inj, ...info.home.inj].find(x=>pnorm(x.name)===pnorm(P.name));
   const injBox = inj && (injRank(inj.status)<=2 || injRank(inj.status)===4) ? `<div class="plinj"><b>${esc(inj.status)}${inj.what ? ' · '+esc(inj.what) : ''}</b>${inj.note ? ' <span>'+esc(inj.note)+'</span>' : ''}</div>` : '';
   // lines the books offer on this stat right now
@@ -3246,23 +3296,23 @@ function plDraw(){
     btns = [[f('anytime_td'),'Anytime TD'],[f('1st_td'),'First TD'],[f('last_td'),'Last TD']].filter(x=>x[0]).map(([o,l])=>oddBtn(o, l)).join('')
       + outs.filter(o=>parseKey(o.market_key).base==='player_tds_over' && o.label==='Over' && o.point!=null).slice(0,1).map(o=>oddBtn(o, Math.ceil(+o.point)+'+ TDs')).join(''); }
   else if (P.line!=null){ const ov = mainO.find(o=>+o.point===P.line && o.label==='Over'), un = mainO.find(o=>+o.point===P.line && o.label==='Under'), al = altO.find(o=>+o.point===P.line);
-    btns = (ov ? oddBtn(ov, {n:'Over', v:num(P.line)}) : '') + (un ? oddBtn(un, {n:'Under', v:num(P.line)}) : '') + (!ov && al ? oddBtn(al, {v:plus(P.line)+' '+PSHORT[P.stat].toLowerCase()}) : ''); }
+    btns = (ov ? oddBtn(ov, {n:'Over', v:num(P.line)}) : '') + (un ? oddBtn(un, {n:'Under', v:num(P.line)}) : '') + (!ov && al ? oddBtn(al, {v:plus(P.line)+' '+NM[P.stat].toLowerCase()}) : ''); }
   const ladder = !td && altPts.length>1 ? `<div class="plladder" aria-label="Other lines">${[...new Set([...mainPts, ...altPts])].sort((a,b)=>a-b).map(p=>`<button class="${p===P.line?'on':''}" data-plline="${p}">${mainPts.includes(p) ? num(p) : plus(p)}</button>`).join('')}</div>` : '';
   // the games
   let body;
-  const log = who && X.logs?.[who.id];
+  const log = who && X.logs?.[logKey(who.id)];
   if (!who) body = loadingInfo ? wait : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
   else if (log===undefined || log==='loading' || log.lite){ xLoadLog(who.id); body = wait; }
   else if (!log) body = '<div class="empty"><b>Couldn’t load recent games</b>ESPN didn’t answer. Close this and try again.</div>';
   else if (P.line==null) body = '<div class="empty"><b>No line right now</b>The books aren’t offering this prop at the moment.</div>';
   else {
-    const all = log.games.map(x=>x.out ? x : { ...x, v:GLSTAT[P.stat](x.g) }), known = all.some(x=>!x.out && x.v!==undefined);
+    const all = log.games.map(x=>x.out ? x : { ...x, v:GL[P.stat]?.(x.g) }), known = all.some(x=>!x.out && x.v!==undefined);
     const rows = all.filter(x=>x.out || x.v!==undefined).slice(-P.n), played = rows.filter(r=>!r.out), miss = rows.length-played.length;
-    if (!known || !played.length) body = `<div class="empty"><b>No recent games</b>${known ? 'No games played this season yet.' : 'ESPN has no '+esc(PSHORT[P.stat].toLowerCase())+' numbers for this player.'}</div>`;
+    if (!known || !played.length) body = `<div class="empty"><b>No recent games</b>${known ? 'No games played this season yet.' : 'ESPN has no '+esc(NM[P.stat].toLowerCase())+' numbers for this player.'}</div>`;
     else {
       const hits = played.filter(r=>r.v>P.line).length, tot = played.reduce((a,r)=>a+r.v, 0), nG = `${played.length===1 ? 'the last game' : 'the last '+played.length}`;
       const h = td ? `Scored in ${hits} of ${nG}` : isMain ? `Over ${num(P.line)} in ${hits} of ${nG}` : `${plus(P.line).replace('+',' or more')} in ${hits} of ${nG}`;
-      const sub = (td ? `${tot} touchdown${tot===1?'':'s'} in ${played.length===1 ? 'that game' : 'those games'}` : `Averaging ${(tot/played.length).toFixed(1)} ${PLONG[P.stat] || PSHORT[P.stat].toLowerCase()}`) + (miss ? ` · missed ${miss} of the last ${rows.length} games` : '');
+      const sub = (td ? `${tot} touchdown${tot===1?'':'s'} in ${played.length===1 ? 'that game' : 'those games'}` : `Averaging ${(tot/played.length).toFixed(1)} ${(nfl || sp==='ncaaf') && PLONG[P.stat] || NM[P.stat].toLowerCase()}`) + (miss ? ` · missed ${miss} of the last ${rows.length} games` : '');
       const total = all.filter(x=>x.out || x.v!==undefined).length;
       body = (total>5 ? `<div class="seg plseg">${[[5,'Last 5'],[10,'Last 10'],[99,'Season']].filter(([k])=>k===5 || total>5 && k===10 || total>10).map(([k,l])=>`<button data-pln="${k}" class="${P.n===k?'on':''}">${l}</button>`).join('')}</div>` : '')
         + `<div class="plsay"><b>${h}</b><small>${esc(sub)}</small></div><div class="plbox">${plChart(rows, P.line, lineLab)}
@@ -3270,7 +3320,7 @@ function plDraw(){
     }
   }
   box.innerHTML = head + injBox + body + ladder + (btns ? `<div class="plbtns">${btns}</div>` : '')
-    + `<p class="disclaimer" style="margin-top:10px">Game results from ESPN, this season. Colors compare each game with the line selected here, not the line offered that week.${td ? ' Counts rushing and receiving touchdowns.' : ''}${injBox ? ' Bets on players who don’t record a stat are refunded.' : ''}</p>`;
+    + `<p class="disclaimer" style="margin-top:10px">Game results from ESPN, this season. Colors compare each game with the line selected here, not the line offered for that game.${td ? ' Counts rushing and receiving touchdowns.' : ''}${injBox ? ' Bets on players who don’t record a stat are refunded.' : ''}${sp==='mlb' ? ' Days a player didn’t appear aren’t shown.' : ''}</p>`;
 }
 // ----- 15. streaks: props that went over (or under) today's line in at least 4 of the player's last 5 games -----
 // The server keeps each player's last 10 games this season (ESPN) next to the books' current main line and prices
@@ -3281,7 +3331,7 @@ const SNOW = (s=14) => `<svg class="ic-cold" width="${s}" height="${s}" viewBox=
 const STK_NBA = { points:'Points', rebounds:'Rebounds', assists:'Assists', threes:'Threes', steals:'Steals', blocks:'Blocks', turnovers:'Turnovers', blocks_steals:'Blocks + steals',
   points_rebounds:'Pts + reb', points_assists:'Pts + ast', rebounds_assists:'Reb + ast', points_rebounds_assists:'Pts + reb + ast', field_goals:'Field goals', field_goals_attempted:'FG attempts', threes_attempted:'3-pt attempts' };
 const STK_NBA_U = { points:'pts', rebounds:'reb', assists:'ast', threes:'threes' };
-const stkName = (st, sp) => (sp==='nba' ? STK_NBA[st] : PSHORT[st]) || st.replace(/_/g,' ');
+const stkName = (st, sp) => PSH(sp)[st] || st.replace(/_/g,' ');
 const stkUnit = (st, sp) => sp==='nba' ? STK_NBA_U[st] || stkName(st, sp).toLowerCase() : stkName(st, sp).toLowerCase();
 const stkCat = (r, sp) => category('player_'+(r.stat==='td' ? 'anytime_td' : r.stat), sp);
 // the stat a prop pick is about (whole-game player props only)
@@ -3395,7 +3445,7 @@ const isKey = (p, keys) => p.pos==='QB' || keys.has(pnorm(p.name));
 const weekInj = d => [...d.away.inj, ...d.home.inj].filter(p=>!isLT(p));
 // injury status of a player in the game that's open, for the prop rows
 function injTag(name){
-  const m = S.game, d = m && infoOf(m); if (!d || !name) return '';
+  const m = S.game, d = m && sportId(m)==='nfl' && infoOf(m); if (!d || !name) return '';
   const p = [...d.away.inj, ...d.home.inj].find(x=>pnorm(x.name)===pnorm(name)); if (!p || injRank(p.status)>2 && injRank(p.status)!==4) return '';
   return ` <span class="itag ${injRank(p.status)<=1 || injRank(p.status)===4 ? 'no' : 'warn'}" title="${esc(p.status+(p.what?' · '+p.what:''))}">${injShort(p.status)}</span>`;
 }
