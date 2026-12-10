@@ -867,16 +867,18 @@ const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 // NFL season markets carry "nflx:<type>:<name>" as their sport key
 const futNfl = m => String(m?.sport_key || '').startsWith('nflx:');
 const futType = m => futNfl(m) ? m.sport_key.split(':')[1] : 'champ';
-const futKind = m => ({ wins:'ou', playoffs:'yes' })[futType(m)] || 'one';
-const futPerson = m => ['award','leader'].includes(futType(m));
-const FGROUPS = [['champ','Champions'], ['race','Playoff race'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders']];
-const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader' })[futType(m)] || 'race';
-const FORDER = ['conf','seed','playoffs','div','award','leader','wins'];
-const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'];
-const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2])) : 0;
+const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes' })[futType(m)] || 'one';
+const futPerson = m => ['award','leader','mile'].includes(futType(m));
+const FGROUPS = [['champ','Champions'], ['race','Playoff race'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones']];
+const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile' })[futType(m)] || 'race';
+const FORDER = ['conf','seed','playoffs','div','award','leader','mile','wins'];
+const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'], MILES = ['pass-yds','pass-tds','rush-yds','rush-tds','rec-yds','receptions'];
+const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2]), MILES.indexOf(m.sport_key.split(':')[2])) : 0;
+// what a line counts: wins for a team, yards, touchdowns or catches for a player's milestone
+const futUnit = m => { const k = String(m?.sport_key || '').split(':')[2] || ''; return futType(m)!=='mile' ? 'wins' : k==='receptions' ? 'catches' : k.endsWith('-tds') ? 'TDs' : 'yards'; };
 const futMarket = m => ['Kalshi','Polymarket'].includes(m.bookmaker);
 const futSrc = m => futMarket(m) ? `Live prices from ${esc(m.bookmaker)}, a prediction market` : `Real odds from ${esc(m.bookmaker || 'a US sportsbook')}`;
-const futCount = f => f.outs.length + futHeld(f, true).length;
+const futCount = f => futKind(f.m)==='ou' ? new Set(f.outs.map(o=>o.player)).size : f.outs.length + futHeld(f, true).length;
 // the chance a price implies: 1 / decimal odds (it includes the sportsbook's margin)
 const futChance = p => { const c = 100/Number(p); return c < 1 ? 'Under 1%' : Math.round(c)+'%'; };
 const futBy = m => 'BY ' + new Date(m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase();
@@ -886,16 +888,24 @@ const futInit = t => (w=>((w[0]||'')[0]||'') + (w.length > 1 ? w.at(-1)[0] : '')
 const futBadge = (t, person) => { const c=teamColor(t); return `<i class="bdg" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(person ? futInit(t) : futAbbr(t))}</i>`; };
 const futRow = (o, closed, person) => { const name = o.player || o.label;
   return `<div class="frow">${futBadge(name, person)}<span class="cond">${esc(name)}<small>${futChance(o.price)} chance at this price</small></span>${oddBtn(o, o.player ? o.label : null, closed)}</div>`; };
-// Win totals: one row a team at the line closest to even, with the other lines behind "More lines"
-function futWins(F, closed){
+// Win totals and milestones: one row a team or player at the line closest to even, with the other lines behind "More lines".
+// Teams go A to Z; players by their main line, highest first, so the stars lead. lim: show only the first few (the overview).
+function futWins(F, closed, lim){
+  const person = futPerson(F.m), unit = futUnit(F.m);
   const teams = new Map(); for (const o of F.outs) (teams.get(o.player) || teams.set(o.player, new Map()).get(o.player)).set(o.point+'|'+o.label, o);
   const line = (T, pt) => `<span class="fou">${['Over','Under'].map(k=>{ const o = T.get(pt+'|'+k); return o ? oddBtn(o, {n:k, v:num(pt)}, closed) : '<span class="odd na"></span>'; }).join('')}</span>`;
-  return [...teams.keys()].sort().map(team=>{ const T = teams.get(team), pts = [...new Set([...T.values()].map(o=>Number(o.point)))].sort((a,b)=>a-b);
-    const gap = pt => { const a = T.get(pt+'|Over'), b = T.get(pt+'|Under'); return a && b ? Math.abs(1/a.price - 1/b.price) : 9; };
-    const main = pts.slice().sort((a,b)=>gap(a)-gap(b))[0], open = S.futTeam===team, rest = pts.filter(x=>x!==main);
-    const name = `${esc(nick(team))}<small>${rest.length ? (open ? 'Fewer lines ▴' : 'More lines ▾') : 'Wins'}</small>`;
-    return `<div class="frow two">${badge(team)}${rest.length ? `<button class="cond fteam" data-futteam="${esc(team)}" aria-expanded="${open}" aria-label="${esc(team)}: ${open ? 'fewer' : 'more'} lines">${name}</button>` : `<span class="cond">${name}</span>`}${line(T, main)}</div>`
-      + (open ? rest.map(pt=>`<div class="frow two sub"><span class="cond"><small>${num(pt)} wins</small></span>${line(T, pt)}</div>`).join('') : ''); }).join('');
+  const pts = T => [...new Set([...T.values()].map(o=>Number(o.point)))].sort((a,b)=>a-b);
+  // the main line: the one whose Over is nearest even money, a line with both sides preferred
+  const mainOf = T => { const gap = pt => { const a = T.get(pt+'|Over'), b = T.get(pt+'|Under'); return Math.abs((a ? 1/a.price : 1 - 1/b.price) - .5) + (a && b ? 0 : .15); };
+    return pts(T).sort((a,b)=>gap(a)-gap(b))[0]; };
+  const overOf = (T, pt) => T.get(pt+'|Over') ? 1/T.get(pt+'|Over').price : 1 - 1/T.get(pt+'|Under').price;
+  const order = [...teams.keys()].sort((a,b)=>{ if (!person) return a.localeCompare(b); const A = teams.get(a), B = teams.get(b), ma = mainOf(A), mb = mainOf(B);
+    return mb - ma || overOf(B, mb) - overOf(A, ma) || a.localeCompare(b); });
+  return (lim ? order.slice(0, lim) : order).map(team=>{ const T = teams.get(team), P = pts(T);
+    const main = mainOf(T), id = F.m.id+'|'+team, open = S.futTeam===id, rest = P.filter(x=>x!==main);
+    const name = `${esc(person ? team : nick(team))}<small>${rest.length ? (open ? 'Fewer lines ▴' : 'More lines ▾') : esc(unit[0].toUpperCase()+unit.slice(1))}</small>`;
+    return `<div class="frow two">${person ? futBadge(team, true) : badge(team)}${rest.length ? `<button class="cond fteam" data-futteam="${esc(id)}" aria-expanded="${open}" aria-label="${esc(team)}: ${open ? 'fewer' : 'more'} lines">${name}</button>` : `<span class="cond">${name}</span>`}${line(T, main)}</div>`
+      + (open ? rest.map(pt=>`<div class="frow two sub"><span class="cond"><small>${num(pt)} ${esc(unit)}</small></span>${line(T, pt)}</div>`).join('') : ''); }).join('');
 }
 // Picks still alive that have no price someone is offering. Shown, never priced.
 const futHeld = (F, all) => (F.m.futures_held || []).filter(h=>all || h.why==='sure');
@@ -903,7 +913,7 @@ const futHeldRow = (h, person) => `<div class="frow held">${futBadge(h.label, pe
     ? `About ${Math.floor(Number(h.chance)*100)}% · no one is selling it` : 'Too little trading for a fair price'}</small></span><span class="fna" aria-label="Not available">—</span></div>`;
 const futList = (F, closed, top) => { const held = futHeld(F, !top);
   if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. Betting pauses while NFL games are being played, and a pick is only shown while it is being quoted.</p>';
-  if (futKind(F.m)==='ou') return futWins(F, closed);
+  if (futKind(F.m)==='ou') return futWins(F, closed, top ? 3 : 0);
   const row = h=>futHeldRow(h, futPerson(F.m));
   // near-certain picks lead (they are the favourites); thin ones go last
   return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
@@ -915,7 +925,7 @@ function renderFutures(){
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
   const note = `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
     + (G==='champ' ? 'Futures settle when the champion is decided: that team’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked.'
-      : 'Prices come from Kalshi, and the stat leaders from Polymarket. Both are prediction markets: the price is what a winning share costs there right now, and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. Betting pauses while NFL games are being played.')
+      : 'Prices come from Kalshi, and the stat leaders from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. Betting pauses while NFL games are being played.')
     + ' Play money only.</p>';
   const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
   const chips = groups.length > 1 ? `<div class="fgrp">${groups.map(g=>`<button class="chip ${g[0]===G?'on':''}" data-fgroup="${g[0]}">${g[1]}</button>`).join('')}</div>` : '';

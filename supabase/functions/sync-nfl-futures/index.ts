@@ -1,10 +1,12 @@
-// BetSim NFL season futures: divisions, conferences, #1 seed, playoffs, win totals, awards and stat leaders.
+// BetSim NFL season futures: divisions, conferences, #1 seed, playoffs, win totals, awards, stat leaders and
+// players' season milestones (e.g. 1500+ rushing yards).
 // Run by cron every 10 minutes. None of these feeds needs a key or costs API credits.
 // Every price is one a prediction market is quoting right now, and it is what a winning share costs to buy there:
 // a Yes share at 40 cents pays 1 dollar, so the odds are 1 / 0.40 = 2.50. The Under on a win total is the No share.
 //  - Kalshi: everything it lists, which is every market here except the stat leaders. Kalshi lists every team still
 //    alive in a market, so the full field is shown.
 //  - Polymarket: the stat leaders (Kalshi has none).
+// A milestone or win total is an Over/Under: Over is the Yes share, Under the No share.
 // A pick is only priced when someone is selling it for less than a dollar and buyers and sellers are within 10 cents.
 // A pick that is still alive but has no such price (a near-certain winner no one will sell, or a market too thin to trust)
 // is listed as not bettable, with the chance its buyers are paying for, never with a made-up price.
@@ -44,7 +46,7 @@ const POLY_SLUG: Record<string, string> = {
   "ints": "pro-football-2026-27-interceptions-leader-20260715213239000",
 };
 
-// kind: "one" = one winner among many, "yes" = a yes-only pick per team, "ou" = over/under lines per team.
+// kind: "one" = one winner among many, "yes" = a yes-only pick per team, "ou" = over/under lines per team (win totals) or player (milestones).
 // oracle: the market that is priced and whose official result grades the picks.
 // closes: "regular" = decided by the end of the regular season, "season" = later (conference titles, awards).
 export type Spec = {
@@ -67,6 +69,11 @@ export function specs(): Spec[] {
   for (const [slug, title, series] of awards) out.push({ slug: `award:${slug}`, title, kind: "one", who: "person", oracle: k(series), closes: "season" });
   const leaders: [string, string][] = [["pass-yds", "Most passing yards"], ["rec-yds", "Most receiving yards"], ["rush-yds", "Most rushing yards"], ["receptions", "Most receptions"],
     ["pass-tds", "Most passing touchdowns"], ["rush-tds", "Most rushing touchdowns"], ["rec-tds", "Most receiving touchdowns"], ["sacks", "Most sacks"], ["ints", "Most interceptions"]];
+  // Kalshi lists one event per threshold (KXNFLSEASONRSHYDS-27C1500) with a market per player.
+  const miles: [string, string, string][] = [["pass-yds", "Season passing yards", "KXNFLSEASONPASSYDS"], ["pass-tds", "Season passing touchdowns", "KXNFLSEASONPASSTDS"],
+    ["rush-yds", "Season rushing yards", "KXNFLSEASONRSHYDS"], ["rush-tds", "Season rushing touchdowns", "KXNFLSEASONRSHTD"],
+    ["rec-yds", "Season receiving yards", "KXNFLSEASONRECYDS"], ["receptions", "Season receptions", "KXNFLSEASONREC"]];
+  for (const [slug, title, series] of miles) out.push({ slug: `mile:${slug}`, title, kind: "ou", who: "person", oracle: k(series, (yy) => `${series}-${yy + 1}C`), closes: "regular" });
   for (const [slug, title] of leaders) out.push({ slug: `leader:${slug}`, title, kind: "one", who: "person", oracle: { src: "poly", slug: POLY_SLUG[slug] }, closes: "regular" });
   return out;
 }
@@ -86,8 +93,10 @@ export function sharePrice(ask: unknown): number | null {
 export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 type Out = { id?: number; label: string; player: string | null; point: number | null; result?: string | null };
 // The key that ties one of our picks to a market at the oracle. Teams go by abbreviation, people by name,
-// a win-total line by team and the number of wins it asks for ("CHI:11" is Over/Under 10.5).
+// a win-total line by team and the number of wins it asks for ("CHI:11" is Over/Under 10.5),
+// a milestone by player and the number it asks for ("bijanrobinson:1500" is Over/Under 1499.5).
 export function keyOf(spec: Pick<Spec, "kind" | "who">, o: Out): string | null {
+  if (spec.kind === "ou" && spec.who === "person") { const n = person(o.player ?? ""); return n && o.point != null ? `${n}:${Number(o.point) + 0.5}` : null; }
   if (spec.kind === "ou") { const t = TEAM_BY_NAME.get(o.player ?? ""); return t && o.point != null ? `${t[1]}:${Number(o.point) + 0.5}` : null; }
   if (spec.who === "team") return TEAM_BY_NAME.get(spec.kind === "yes" ? (o.player ?? "") : o.label)?.[1] ?? null;
   return person(o.label) || null;
@@ -108,6 +117,17 @@ function kalshiEntry(x: any): Entry {
 export function kalshiOracle(spec: Spec, events: any[], yy: number): Oracle | null {
   if (spec.oracle.src !== "kalshi") return null;
   const m: Oracle = new Map(), dup = new Set<string>(), want = spec.oracle.event!(yy);
+  if (spec.kind === "ou" && spec.who === "person") {
+    const evs = (events ?? []).filter((e: any) => String(e.event_ticker).startsWith(want));
+    if (!evs.length) return null;
+    for (const e of evs) {
+      const n = Number(String(e.event_ticker).slice(want.length));
+      if (!Number.isInteger(n) || n <= 0) continue;
+      // the market must ask the same question as its event: more than n - 0.5
+      for (const x of e.markets ?? []) if (Number(x.floor_strike) === n - 0.5) put(m, dup, person(x.yes_sub_title) ? `${person(x.yes_sub_title)}:${n}` : null, kalshiEntry(x));
+    }
+    return clean(m, dup);
+  }
   if (spec.kind === "ou") {
     const evs = (events ?? []).filter((e: any) => String(e.event_ticker).startsWith(want));
     if (!evs.length) return null;
@@ -185,7 +205,7 @@ export function marketRows(spec: Spec, oracle: Oracle, book: string): { rows: Ro
     const tight = e.ask != null && e.ask - (e.bid ?? 0) <= MAX_SPREAD + 1e-9;
     if (spec.kind === "ou") {
       if (!tight) continue;
-      const [abbr, n] = key.split(":"), team = TEAM_BY_ABBR.get(abbr)?.[2]; if (!team) continue;
+      const [abbr, n] = key.split(":"), team = spec.who === "person" ? e.name : TEAM_BY_ABBR.get(abbr)?.[2]; if (!team) continue;
       const over = e.askSize > 0 ? sharePrice(e.ask) : null, under = e.bid != null && e.bidSize > 0 ? sharePrice(Math.round((1 - e.bid) * 10000) / 10000) : null;
       if (over) rows.push({ label: "Over", player: team, point: Number(n) - 0.5, price: over, book });
       if (under) rows.push({ label: "Under", player: team, point: Number(n) - 0.5, price: under, book });
