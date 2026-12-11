@@ -4333,7 +4333,7 @@ function insHeadline(){
 // tapping asks the server for a live price, which is fetched at most once a minute per market and shared by everyone.
 const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is no longer open for betting.', grading:'Waiting for the final result.',
   lost:'A pick in this parlay has lost.', budget:'Live prices are used up for today. Try again tomorrow.', busy:'Couldn’t get a live price. Try again in a minute.',
-  low:'This bet has no cash out value right now.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
+  low:'This bet has no cash out value right now.', kickoff:'Picks decided by the first score (first TD scorer, first team to score, first basket) can’t be cashed out after the game starts.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
 function cashWhy(v, x){
   if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
   if (x.legs) return 'No sportsbook is offering one of these picks right now.';
@@ -4349,7 +4349,7 @@ function cashLine(x){
   const id = esc(String(x.id));
   if (v.amount != null) return `<div class="cob"><button class="cobtn" data-cash="${id}">Cash out · about <b class="${Number(v.amount) >= Number(x.stake) ? 'sw-ok' : 'sw-no'}">${money(v.amount)}</b></button><small>From the price ${cashAgo(v.at)} · tap for a live offer</small></div>`;
   if (v.reason==='tap') return `<div class="cob"><button class="cobtn" data-cash="${id}">Cash out</button><small>Tap for a live offer</small></div>`;
-  return `<div class="cob"><button class="cobtn" disabled>Cash out unavailable</button><small>${esc(cashWhy(v, x))} <button class="linkb" data-cash="${id}">Check again</button></small></div>`;
+  return `<div class="cob"><button class="cobtn" disabled>Cash out unavailable</button><small>${esc(cashWhy(v, x))}${v.reason==='kickoff' ? '' : ` <button class="linkb" data-cash="${id}">Check again</button>`}</small></div>`;
 }
 const cashMode = () => ['higher','pct2'].includes(store.get('betsim_comode')) ? store.get('betsim_comode') : 'ask';
 const cashKey = x => ({ kind: x.legs ? 'parlay' : 'single', id: Number(String(x.id).replace(/^p/, '')) });

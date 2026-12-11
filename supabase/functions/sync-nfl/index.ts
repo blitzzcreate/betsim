@@ -725,13 +725,24 @@ type Want = { outcome_id: number; ext: string; market_key: string; label: string
 const bookRank = (k: string) => (BOOKS.indexOf(k) === -1 ? 99 : BOOKS.indexOf(k));
 const samePoint = (a: unknown, b: unknown) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
 
-function priceFor(ev: any, w: Want) {
+// Once a game has started, a book's price only counts if the book updated that market after kickoff and in the last
+// 10 minutes. Books stop pricing many props when a game starts, but the feed can keep listing the last pre-game price
+// (a first TD scorer was once cashed out at a pre-game price after another player had already scored).
+const LIVE_MAX_AGE_MS = 10 * 60e3;
+export function currentFor(ev: any, b: any, m: any, now = Date.now()) {
+  const start = Date.parse(ev?.commence_time ?? "");
+  if (!Number.isFinite(start) || start > now) return true;
+  const at = Date.parse(m?.last_update ?? b?.last_update ?? "");
+  return Number.isFinite(at) && at >= start && now - at <= LIVE_MAX_AGE_MS;
+}
+
+export function priceFor(ev: any, w: Want, now = Date.now()) {
   if (!ev) return { outcome_id: w.outcome_id, price: null, book: null, reason: "closed", detail: null };
   const books = [...(ev.bookmakers ?? [])].sort((a: any, b: any) => bookRank(a.key) - bookRank(b.key));
   let offered = false, line: string | null = null;
   for (const b of books) {
     const m = (b.markets ?? []).find((x: any) => x.key === w.market_key);
-    if (!m) continue;
+    if (!m || !currentFor(ev, b, m, now)) continue;
     offered = true;
     const mine = (m.outcomes ?? []).filter((o: any) => o.name === w.label && (o.description ?? null) === (w.player ?? null));
     const hit = mine.find((o: any) => samePoint(o.point, w.point) && o.price > 1);

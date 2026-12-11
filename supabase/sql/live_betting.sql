@@ -80,6 +80,11 @@ begin
     end if;
     pend := pend + 1;
     live := r.commence_time <= now() and not fut; featured := fut or r.market_key in ('h2h','spreads','totals');
+    -- picks settled by the game's first score (first TD scorer, first team to score, first basket) can't be cashed out once it
+    -- starts: one play decides them, and the books stop pricing them, so any price still listed is left over from before kickoff
+    if live and regexp_replace(r.market_key, '_(q[1-4]|h[12]|p[1-3])$', '') in ('player_1st_td', 'first_team_to_score', 'player_first_basket') then
+      return jsonb_build_object('ok', false, 'reason', 'kickoff');
+    end if;
     select * into o from outcomes where id = r.outcome_id;
     select * into cp from cash_prices where outcome_id = r.outcome_id;
     -- what the regular sync last saw
