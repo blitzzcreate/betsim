@@ -1,3 +1,4 @@
+-- Cash out (superseded: cash_calc and cash_out now live in cash_out_guard.sql)
 -- Cash out: close an open bet early for an amount worked out from a real, current sportsbook price.
 --   offer = stake x the odds you took / the price now, less a fee (app_config.cashout_fee_pct, default 5%)
 -- A price is only ever one that The Odds API returned for the exact same pick. No price means no offer.

@@ -6,6 +6,8 @@
 //  - action "preload" (cron, every morning): loads props and alt lines for each game kicking off today, before anyone opens it.
 //  - action "quote" (called when a player taps Cash out): makes sure the picks in that bet have a current price,
 //    fetching only the markets that need one, at most once a minute per market and within a daily credit budget.
+//  - action "cashout" (called when a player confirms): the only way a cash out happens. Live delay, fresh prices,
+//    ESPN score check, then cash_out (see supabase/sql/cash_out_guard.sql).
 // The Odds API key is read from the Supabase secret ODDS_API_KEY — it is never stored in the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -726,9 +728,9 @@ const bookRank = (k: string) => (BOOKS.indexOf(k) === -1 ? 99 : BOOKS.indexOf(k)
 const samePoint = (a: unknown, b: unknown) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
 
 // Once a game has started, a book's price only counts if the book updated that market after kickoff and in the last
-// 10 minutes. Books stop pricing many props when a game starts, but the feed can keep listing the last pre-game price
+// 5 minutes. Books stop pricing many props when a game starts, but the feed can keep listing the last pre-game price
 // (a first TD scorer was once cashed out at a pre-game price after another player had already scored).
-const LIVE_MAX_AGE_MS = 10 * 60e3;
+const LIVE_MAX_AGE_MS = 5 * 60e3;
 export function currentFor(ev: any, b: any, m: any, now = Date.now()) {
   const start = Date.parse(ev?.commence_time ?? "");
   if (!Number.isFinite(start) || start > now) return true;
@@ -760,14 +762,22 @@ async function storePrices(markets: string[], matchId: number | null, events: an
   if (rows.length) { const { error: e2 } = await db.rpc("cash_store", { p_rows: rows }); if (e2) throw new Error(`cash_store: ${e2.message}`); }
 }
 
-async function cashQuote(player: string, kind: string, id: number) {
-  const calc = async () => { const { data, error } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id }); if (error) throw new Error(`cash_need: ${error.message}`); return data as any; };
-  const out = (c: any) => { const { need: _n, ...rest } = c ?? { ok: false, reason: "gone" }; return rest; };
+// opts.confirm: called while confirming a cash out, so every price must be fresh (cash_need p_confirm) and, for a game in
+// progress, read after the live delay (opts.minAt). Those fetches aren't shared for a minute like ordinary quotes.
+async function cashQuote(player: string, kind: string, id: number, opts: { minAt?: string | null; confirm?: boolean } = {}) {
+  const calc = async () => { const { data, error } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id, p_min_at: opts.minAt ?? null, p_confirm: !!opts.confirm }); if (error) throw new Error(`cash_need: ${error.message}`); return data as any; };
+  const out = (c: any) => { const { need: _n, games: _g, live: _l, ...rest } = c ?? { ok: false, reason: "gone" }; return rest; };
   let c = await calc();
   const need: any[] = c?.need ?? [];
   if (!need.length) return out(c);
 
-  const feat = need.filter((n) => FEATURED.includes(n.market_key)), other = need.filter((n) => !FEATURED.includes(n.market_key));
+  // Kalshi picks (in-game) are read again by the live function; futures by sync-futures (the app asks it first)
+  if (need.some((n) => n.market_key === "live")) {
+    const { error } = await db.functions.invoke("live", { body: { action: "quote", player, kind, id, min_at: opts.minAt ?? null } });
+    if (error) return { ok: false, reason: "busy" };
+  }
+  const books = need.filter((n) => n.market_key !== "live" && n.market_key !== "outrights");
+  const feat = books.filter((n) => FEATURED.includes(n.market_key)), other = books.filter((n) => !FEATURED.includes(n.market_key));
   // game lines: one request a sport covers every game, its cost the number of markets asked for
   const featBy = new Map<string, Set<string>>();
   for (const n of feat) (featBy.get(n.sport_key) ?? featBy.set(n.sport_key, new Set()).get(n.sport_key)!).add(n.market_key);
@@ -785,7 +795,7 @@ async function cashQuote(player: string, kind: string, id: number) {
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { ok: false, reason: "budget" };
 
   // Claim each market so that many players asking at once share one paid request
-  const claim = async (key: string) => (await db.rpc("cash_claim", { p_key: key, p_secs: 60 })).data === true;
+  const claim = async (key: string) => (await db.rpc("cash_claim", { p_key: key, p_secs: opts.minAt ? 3 : 60 })).data === true;
   const release = async (keys: string[]) => { if (keys.length) await db.from("cash_refresh").delete().in("key", keys); };
   let waiting = false;
   for (const [sportKey, keys] of featBy) {
@@ -820,6 +830,55 @@ async function cashQuote(player: string, kind: string, id: number) {
   return out(c);
 }
 
+// ---------- Cash out: confirming ----------
+// The app can't cash out by itself: cash_out runs only from here. A bet with a pick in a game in progress waits 5 seconds
+// (the live delay), its prices are read again, and the ESPN score must be the same before and after, with the game not over.
+const LIVE_DELAY_MS = 5000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function gameNow(matchId: number): Promise<{ state: string; score: string } | null> {
+  const { data: m } = await db.from("matches").select("id, home, away, commence_time, sport_key, espn_id").eq("id", matchId).maybeSingle();
+  const sp = Object.values(SPORTS).find((x) => x.key === m?.sport_key);
+  if (!m || !sp) return null;
+  const id = await espnEventId(m, sp);
+  if (!id) return null; // ESPN doesn't list this game: the prices alone decide
+  const r = await espn(`${espnBase(sp)}/summary?event=${id}`);
+  if (!r.ok) throw new Error(`espn ${r.status}`);
+  const comp = (await r.json()).header?.competitions?.[0];
+  if (!comp) throw new Error("espn: no game");
+  return { state: comp.status?.type?.state ?? "", score: (comp.competitors ?? []).map((t: any) => `${t.homeAway}:${t.score}`).sort().join(" ") };
+}
+async function cashOut(body: any) {
+  const player = String(body.player), kind = body.kind === "parlay" ? "parlay" : "single", id = Number(body.id);
+  const pct = Number(body.pct ?? 100), expect = Number(body.expect), mode = ["higher", "pct2"].includes(body.mode) ? body.mode : "ask";
+  if (!/^[0-9a-f-]{36}$/i.test(player) || !Number.isFinite(id) || !(expect > 0) || !Number.isFinite(pct)) return { ok: false, reason: "gone" };
+  const { data: c0, error: e0 } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id });
+  if (e0) throw new Error(`cash_need: ${e0.message}`);
+  if (!c0 || ["settled", "gone", "lost", "kickoff", "unsupported", "grading"].includes(c0.reason)) return { ok: false, reason: c0?.reason ?? "gone" };
+  let minAt: string | null = null;
+  if (c0.live) {
+    const games: number[] = c0.games ?? [];
+    const look = async () => { try { return await Promise.all(games.map(gameNow)); } catch (_) { return null; } };
+    const before = await look();
+    if (!before) return { ok: false, reason: "busy" };
+    if (before.some((g) => g?.state === "post")) return { ok: false, reason: "grading" };
+    const t0 = Date.now();
+    await sleep(LIVE_DELAY_MS);
+    minAt = new Date(t0 + LIVE_DELAY_MS - 1000).toISOString(); // prices read after the delay (a second's allowance for clocks)
+    const q = await cashQuote(player, kind, id, { minAt, confirm: true });
+    if (q.reason === "busy" || q.reason === "budget") return q;
+    const after = await look();
+    if (!after) return { ok: false, reason: "busy" };
+    if (after.some((g) => g?.state === "post")) return { ok: false, reason: "grading" };
+    if (after.some((g, i) => g && before[i] && g.score !== before[i]!.score)) return { ok: false, reason: "score" };
+  } else {
+    const q = await cashQuote(player, kind, id, { confirm: true });
+    if (q.reason === "busy" || q.reason === "budget") return q;
+  }
+  const { data, error } = await db.rpc("cash_out", { p_player: player, p_kind: kind, p_id: id, p_pct: pct, p_expect: expect, p_mode: mode, p_min_at: minAt });
+  if (error) return { ok: false, reason: "settled", message: error.message };
+  return data;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!apiKey) return json({ error: "ODDS_API_KEY secret is not set" }, 500);
@@ -832,6 +891,7 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(String(body.player)) || !Number.isFinite(Number(body.id))) return json({ ok: false, reason: "gone" });
       return json(await cashQuote(String(body.player), body.kind === "parlay" ? "parlay" : "single", Number(body.id)));
     }
+    if (body.action === "cashout") return json(await cashOut(body));
     return json(await sync(pick(body.sport)));
   } catch (e) {
     const msg = scrub(e);

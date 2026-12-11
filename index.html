@@ -4333,7 +4333,7 @@ function insHeadline(){
 // tapping asks the server for a live price, which is fetched at most once a minute per market and shared by everyone.
 const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is no longer open for betting.', grading:'Waiting for the final result.',
   lost:'A pick in this parlay has lost.', budget:'Live prices are used up for today. Try again tomorrow.', busy:'Couldn’t get a live price. Try again in a minute.',
-  low:'This bet has no cash out value right now.', kickoff:'Picks decided by the first score (first TD scorer, first team to score, first basket) can’t be cashed out after the game starts.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
+  low:'This bet has no cash out value right now.', score:'The score changed while your cash out was being checked, so it was cancelled. Get a new offer.', expired:'That offer has expired. Get a new offer.', kickoff:'Picks decided by the first score (first TD scorer, first team to score, first basket) can’t be cashed out after the game starts.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
 function cashWhy(v, x){
   if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
   if (x.legs) return 'No sportsbook is offering one of these picks right now.';
@@ -4402,14 +4402,22 @@ function cashDraw(){
       <button class="btn" id="coGo"></button>${keep('Keep my bet')}`;
   else if (c.st==='expired') h = `<h2 class="cond">CASH OUT</h2>${line}<p>That offer has expired. Prices move quickly, so an offer only holds for a few seconds.</p><button class="btn" id="coAgain">Get a new offer</button>${keep('Keep my bet')}`;
   else h = `<h2 class="cond">CASH OUT UNAVAILABLE</h2>${line}<p>${esc(cashWhy(c.q, x))} Your bet is still on.</p>`
-    + (['no_line','paused','busy'].includes(c.q.reason) ? '<button class="btn ghost" id="coAgain">Try again</button>' : '') + keep('Close');
+    + (['no_line','paused','busy','score','expired'].includes(c.q.reason) ? '<button class="btn ghost" id="coAgain">Try again</button>' : '') + keep('Close');
   openDlg(h); cashFill();
 }
 async function cashGo(){
-  const c = S.co; if (!c || c.busy || !c.q) return; c.busy = true; $('#coGo').disabled = true;
-  const { data, error } = await sb.rpc('cash_out', { p_player: pid, p_kind: cashKey(c.x).kind, p_id: cashKey(c.x).id, p_pct: c.pct, p_expect: c.q.amount, p_mode: cashMode() });
+  const c = S.co; if (!c || c.busy || !c.q) return; c.busy = true; clearInterval(S.coT);
+  const go = $('#coGo'); go.disabled = true; go.textContent = 'Confirming…';
+  // only the server cashes out: during a game it waits a few seconds (the live delay) and checks the price and score again
+  if ((c.x.legs || [c.x]).some(g=>started(g) && !isFut(g)) || isLive(c.x)){ const sec = $('#coSec'); if (sec) sec.textContent = 'Checking the live price and score (a few seconds)…'; }
+  let data, error;
+  try {
+    if ((c.x.legs || [c.x]).some(isFut)) await sb.functions.invoke('sync-futures', { body: { action:'quote', player: pid, ...cashKey(c.x) } });
+    ({ data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'cashout', player: pid, ...cashKey(c.x), pct: c.pct, expect: c.q.amount, mode: cashMode() } }));
+  } catch (e) { error = e; }
   c.busy = false; if (S.co !== c) return;
-  if (error){ cashEnd(); closeDlg(); toast(error.message); await loadBets(); return render(); }
+  if (error || !data || data.error){ c.st = 'none'; c.q = { ok:false, reason:'busy' }; return cashDraw(); }
+  if (data.message){ cashEnd(); closeDlg(); toast(data.message); await loadBets(); return render(); }
   if (data.ok){ const part = Number(data.left) > 0; cashEnd(); closeDlg(); setPlayer({ ...S.player, balance: data.balance });
     toast(`Cashed out ${money(data.paid)}` + (part ? ` · ${money(data.left)} still on` : '')); await loadBets(); return render(); }
   if (data.changed){ c.old = c.q.amount; c.q = { ...c.q, amount: data.amount, full: data.full }; c.st = 'changed'; cashHold(); return cashDraw(); }

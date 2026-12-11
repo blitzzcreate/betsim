@@ -314,14 +314,16 @@ async function bet(body: any) {
 
 async function quote(body: any) {
   if (!isUuid(body.player) || !Number.isFinite(Number(body.id))) return { ok: false, reason: "gone" };
-  const args = { p_player: body.player, p_kind: body.kind === "parlay" ? "parlay" : "single", p_id: Number(body.id) };
+  // min_at: while a cash out is being confirmed (sync-nfl "cashout"), prices must be read after the live delay
+  const minAt = typeof body.min_at === "string" && !Number.isNaN(Date.parse(body.min_at)) ? body.min_at : null;
+  const args = { p_player: body.player, p_kind: body.kind === "parlay" ? "parlay" : "single", p_id: Number(body.id), p_min_at: minAt, p_confirm: !!minAt };
   let { data: c } = await db.rpc("cash_need", args);
   const need = ((c as any)?.need ?? []).filter((n: any) => n.market_key === "live" && n.ext);
   if (need.length) {
     try { await refresh([...new Set(need.map((n: any) => n.ext as string))]); } catch (_) { return { ok: false, reason: "busy" }; }
     ({ data: c } = await db.rpc("cash_need", args));
   }
-  const { need: _n, ...rest } = (c as any) ?? { ok: false, reason: "gone" };
+  const { need: _n, games: _g, live: _l, ...rest } = (c as any) ?? { ok: false, reason: "gone" };
   return rest;
 }
 

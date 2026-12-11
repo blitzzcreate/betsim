@@ -44,6 +44,7 @@ grant execute on function public.place_live_bet(uuid, bigint, numeric, numeric) 
 -- The regular bet paths already refuse live picks: those games have started.
 
 -- Cash out works on live picks too (replaces the version in cash_out.sql)
+-- superseded by cash_out_guard.sql (live delay, confirm freshness); kept here for history
 create or replace function priv.cash_calc(p_player uuid, p_kind text, p_id bigint, p_grace integer default 0)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare r record; o public.outcomes; cp public.cash_prices;
