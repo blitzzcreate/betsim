@@ -17,7 +17,12 @@ export const NBA = {
   roleSd: 0.12,                     // a player's involvement on the night, shared by his points, rebounds and assists
   starterSd: 0.06,                  // how much a team leans on its starters on the night (shared by all its starters)
   fg2: 0.535, fg3: 0.36, ft: 0.78,  // league make rates, used to steady small samples
+  len: 2880, mins: 48,              // game length (seconds) and minutes per player slot
 };
+// Men's college basketball (D1): two 20-minute halves; constants fitted the same way (see sim/README.md)
+export const NCAAB = { ...NBA, quarter: 1200, len: 2400, mins: 40, poss: 68, paceSd: 0.06, formSd: 0.05 };
+export const LEAGUES = { nba: NBA, ncaab: NCAAB };
+export const leagueOf = game => LEAGUES[game?.league] || NBA;
 
 // --- random numbers: seeded, so the same inputs always give the same price ---
 export function rng(seed = 1) {
@@ -30,27 +35,27 @@ export const STATS = ['pts', 'reb', 'ast', 'tpm', 'stl', 'blk', 'tov'];
 
 // players: [{ id, name, min, fga, tpa, fta, fgm, tpm, ftm, oreb, dreb, ast, stl, blk, tov, starter, gp }] season (or recent) per-game averages.
 // Players ruled out are left out by the caller. Returns a team model with per-minute rates.
-export function teamModel(players) {
+export function teamModel(players, C = NBA) {
   const P = players.filter(p => p.min > 0).map(p => {
     const m = Math.max(p.min, 1), shrink = (made, att, lg, k) => (made + lg * k) / (att + k);
     const fg2a = Math.max(p.fga - p.tpa, 0), fg2m = Math.max(p.fgm - p.tpm, 0);
     return { id: String(p.id), name: p.name, starter: !!p.starter, min: p.min,
       use: (p.fga + 0.44 * p.fta + p.tov) / m, tp: p.fga > 0 ? p.tpa / p.fga : 0, ftr: (0.44 * p.fta) / Math.max(p.fga + 0.44 * p.fta + p.tov, 0.1),
       tovr: p.tov / Math.max(p.fga + 0.44 * p.fta + p.tov, 0.1),
-      fg2: shrink(fg2m * (p.gp || 10), fg2a * (p.gp || 10), NBA.fg2, 40), fg3: shrink(p.tpm * (p.gp || 10), p.tpa * (p.gp || 10), NBA.fg3, 60),
-      ft: shrink(p.ftm * (p.gp || 10), p.fta * (p.gp || 10), NBA.ft, 30),
+      fg2: shrink(fg2m * (p.gp || 10), fg2a * (p.gp || 10), C.fg2, 40), fg3: shrink(p.tpm * (p.gp || 10), p.tpa * (p.gp || 10), C.fg3, 60),
+      ft: shrink(p.ftm * (p.gp || 10), p.fta * (p.gp || 10), C.ft, 30),
       oreb: p.oreb / m, dreb: p.dreb / m, ast: p.ast / m, stl: p.stl / m, blk: p.blk / m };
   });
-  // minutes add up to 240 per team
+  // minutes add up to 5 players x the game's minutes per team
   const tot = P.reduce((a, p) => a + p.min, 0) || 1;
-  for (const p of P) p.min = p.min * 240 / tot;
+  for (const p of P) p.min = p.min * 5 * C.mins / tot;
   return { players: P, k: 1, tilt: { pts: {}, reb: {}, ast: {}, tpm: {} } };
 }
 
 // game: { home: teamModel, away: teamModel, pace: 1 }  (k = make-chance multiplier per team, set by calibrate)
 // opts.track: player ids whose stats are kept (default: all). opts.from: live state { sec, hs, as, box: { [id]: {pts, reb, ...} } }
 export function simulate(game, n = 10000, opts = {}) {
-  const r = rng(opts.seed ?? 7), C = NBA, T = [game.home, game.away];
+  const r = rng(opts.seed ?? 7), C = leagueOf(game), T = [game.home, game.away], LEN = C.len;
   const track = new Map(); let ti = 0;
   for (const t of T) for (const p of t.players) if (!opts.track || opts.track.includes(p.id)) track.set(p.id, ti++);
   const out = { n, hs: new Int16Array(n), as: new Int16Array(n), ot: new Uint8Array(n), stat: {} };
@@ -71,7 +76,7 @@ export function simulate(game, n = 10000, opts = {}) {
       const t = T[s], w = W[s], lean = Math.exp(C.starterSd * gauss(r));
       for (let i = 0; i < w.k; i++) {
         const p = t.players[i], role = Math.exp(C.roleSd * gauss(r) - C.roleSd * C.roleSd / 2);
-        const mm = Math.max(0, p.min * (p.starter ? lean : 1) * Math.exp(C.minSd * gauss(r) - C.minSd * C.minSd / 2) * (r() < C.exitP ? C.exitMin : 1)) / 48 * role;
+        const mm = Math.max(0, p.min * (p.starter ? lean : 1) * Math.exp(C.minSd * gauss(r) - C.minSd * C.minSd / 2) * (r() < C.exitP ? C.exitMin : 1)) / C.mins * role;
         const sit = p.starter ? C.blowoutRest : 1, tr = t.tilt.reb[p.id] || 1;
         w.use[0][i] = p.use * mm * (t.tilt.pts[p.id] || 1); w.use[1][i] = w.use[0][i] * sit;
         w.reb[0][i] = p.oreb * mm * tr; w.reb[1][i] = w.reb[0][i] * sit; w.dreb[i] = p.dreb * mm * tr;
@@ -84,16 +89,16 @@ export function simulate(game, n = 10000, opts = {}) {
     let hs = from ? from.hs : 0, as = from ? from.as : 0;
     const base = g * ti;
     if (from?.box) for (const [id, b] of Object.entries(from.box)) { const j = track.get(String(id)); if (j == null) continue; for (let si = 0; si < STATS.length; si++) out.stat[STATS[si]][base + j] = b[STATS[si]] || 0; }
-    const perSec = (C.poss * 2 * pace) / 2880;           // possessions (both teams) per second
-    let sec = start, end = 2880, off = r() < 0.5 ? 0 : 1, ot = 0;
+    const perSec = (C.poss * 2 * pace) / LEN;           // possessions (both teams) per second
+    let sec = start, end = LEN, off = r() < 0.5 ? 0 : 1, ot = 0;
     for (;;) {
       while (sec < end) {
         const t = T[off], w = W[off], d = T[1 - off], dw = W[1 - off];
         const lead = off === 0 ? hs - as : as - hs, left = end - sec;
         // game script: the team ahead eases off in the second half; in a late blowout the starters sit
         let k = t.k * form[off];
-        if (sec >= 1440 && lead > 0) k *= 1 - C.script * Math.min(lead, 30);
-        const v = ot === 0 && sec >= 2160 && left <= 420 && Math.abs(hs - as) >= C.blowout ? 1 : 0;
+        if (sec >= LEN / 2 && lead > 0) k *= 1 - C.script * Math.min(lead, 30);
+        const v = ot === 0 && sec >= LEN * 0.75 && left <= 420 && Math.abs(hs - as) >= C.blowout ? 1 : 0;
         const wu = w.use[v], wr = w.reb[v], wa = w.ast[v];
         let alive = true, pts = 0, guard = 0;
         while (alive && guard++ < 6) {
@@ -172,18 +177,42 @@ export function jointChance(hitsList) {
   return all / Math.max(all + dead, 1);
 }
 
+// inverse normal CDF (Acklam's approximation, good to ~1e-9)
+export function qnorm(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
+    b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+    c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+    d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], lo = 0.02425;
+  if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - lo) return -qnorm(1 - p);
+  const q = p - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+
 // --- calibration: make every single leg match the market ---
 const median = a => { const b = Float64Array.from(a).sort(); return b[b.length >> 1]; };
 // spread: home spread (e.g. -5.5); total: game total. props: [{ player, team: 'home'|'away', stat: 'pts'|'reb'|'ast'|'tpm', point, pOver }]
-export function calibrate(game, { spread, total, props = [] }, opts = {}) {
+export function calibrate(game, { spread, total, pCover = null, pOver = null, props = [] }, opts = {}) {
   const n = opts.n || 2500, steps = opts.steps || 6;
   game.pace = game.pace || 1; game.home.k = game.home.k || 1; game.away.k = game.away.k || 1;
   for (let s = 0; s < steps; s++) {
     const res = simulate(game, n, { seed: 100 + s });
     let mt = 0, mm = 0; for (let g = 0; g < n; g++) { mt += res.hs[g] + res.as[g]; mm += res.hs[g] - res.as[g]; }
     mt /= n; mm /= n;
-    if (total) { const want = total, f = Math.pow(want / mt, 0.5); game.pace *= f; game.home.k *= Math.pow(want / mt, 0.5); game.away.k *= Math.pow(want / mt, 0.5); }
-    if (spread != null) { const want = -spread, d = (want - mm) / 2; const th = (mt / 2 + d) / (mt / 2), ta = (mt / 2 - d) / (mt / 2); game.home.k *= Math.pow(th, 0.9); game.away.k *= Math.pow(ta, 0.9); }
+    // first steps match the average margin and total to the lines; the last ones (when the prices are known) match the chance
+    // of covering and of going over to the market's no-vig chances, which also handles the skew of the scoring spread
+    const late = s >= Math.min(3, steps - 2);
+    let wantT = total, wantM = spread != null ? -spread : null;
+    if (late && (pOver != null || pCover != null)) {
+      let ov = 0, un = 0, cv = 0, ls = 0, st2 = 0, sm2 = 0;
+      for (let g = 0; g < n; g++) { const h = res.hs[g], a = res.as[g], t = h + a, m = h - a + (spread ?? 0); st2 += (t - mt) ** 2; sm2 += (h - a - mm) ** 2;
+        if (total) { if (t > total) ov++; else if (t < total) un++; } if (m > 0) cv++; else if (m < 0) ls++; }
+      const cl = x => Math.min(0.97, Math.max(0.03, x));
+      if (total && pOver != null) wantT = mt + (qnorm(cl(pOver)) - qnorm(cl(ov / Math.max(ov + un, 1)))) * Math.sqrt(st2 / n);
+      if (spread != null && pCover != null) wantM = mm + (qnorm(cl(pCover)) - qnorm(cl(cv / Math.max(cv + ls, 1)))) * Math.sqrt(sm2 / n);
+    }
+    if (total) { const want = wantT, f = Math.pow(want / mt, 0.5); game.pace *= f; game.home.k *= Math.pow(want / mt, 0.5); game.away.k *= Math.pow(want / mt, 0.5); }
+    if (spread != null) { const want = wantM, d = (want - mm) / 2; const th = (mt / 2 + d) / (mt / 2), ta = (mt / 2 - d) / (mt / 2); game.home.k *= Math.pow(th, 0.9); game.away.k *= Math.pow(ta, 0.9); }
     // player props: nudge each player's share until P(over) matches the market (no-vig) chance
     const ti = res.index.size;
     for (const pr of props) {

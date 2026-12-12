@@ -62,7 +62,7 @@ grant execute on function public.nba_form(text[]) to service_role;
 -- The built model for a game (team strengths, player rates, simulated stat spreads). Public: it holds no player ids of ours.
 create or replace function public.get_sim_model(p_match bigint)
 returns json language sql stable security definer set search_path to 'public' as $$
-  select json_build_object('model', model, 'dists', dists, 'built_at', built_at) from sim_models where match_id = p_match $$;
+  select json_build_object('model', model, 'dists', dists, 'built_at', built_at) from sim_models where match_id = p_match and model ? 'home' $$;  -- (placeholders for games not modelled yet are skipped; migration get_sim_model_real_only)
 grant execute on function public.get_sim_model(bigint) to anon, authenticated;
 
 -- A player's own swings (for the replay chart and achievements)

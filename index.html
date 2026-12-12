@@ -1802,7 +1802,7 @@ function swLine(x){
 }
 function swChart(x){
   const v = swOf(x), pts = v?.series; if (!pts?.length) return '';
-  const W=334, H=120, top=10, bot=20, left=38, end = Math.max(48, pts.at(-1)[0]), X_ = m => left + (m/end)*(W-left-4), Y = c => top + (1-c)*(H-top-bot);
+  const W=334, H=120, top=10, bot=20, left=38, end = Math.max(1, pts.at(-1)[0]), X_ = m => left + (m/end)*(W-left-4), Y = c => top + (1-c)*(H-top-bot);
   const d = pts.map((q,i)=>(i?'L':'M')+X_(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ');
   const mark = (m, c, lab) => `<circle cx="${X_(m).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="5" style="fill:var(--text);stroke:var(--card);stroke-width:2"/><text x="${Math.min(W-4, Math.max(left+4, X_(m))).toFixed(1)}" y="${(c > .5 ? Y(c)+17 : Y(c)-9).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--text);stroke:var(--card);stroke-width:4px;paint-order:stroke">${lab}</text>`;
   const grid = [0, .5, 1].map(c=>`<line x1="${left}" x2="${W-4}" y1="${Y(c)}" y2="${Y(c)}" style="stroke:var(--line)${c===.5 ? ';stroke-dasharray:3 3' : ''}"/><text x="${left-6}" y="${Y(c)+4}" font-size="10" text-anchor="end" style="fill:var(--muted)">${c*100}%</text>`).join('');
@@ -2135,7 +2135,7 @@ function render(){
 // ---------- bet slip (single, parlay or several singles) ----------
 const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
 const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (futOf(o.match_id)?.m || null) || (S.game?.id===o.match_id ? S.game : null);
-// A parlay's price: picks from different games multiply; an NBA same-game group uses the BetSim model's quote (sgpQuote)
+// A parlay's price: picks from different games multiply; a same-game group (NBA, college basketball, NHL) uses the BetSim model's quote (sgpQuote)
 const parlayPrice = () => { let a = 1; const done = new Set();
   for (const L of sgGroups()){ const q = S.sgq[sgKey(L)]; if (q?.price){ a *= q.price; L.forEach(o=>done.add(o.id)); } }
   return S.slip.reduce((x,o)=>done.has(o.id) ? x : x*Number(o.price), a); };
@@ -2186,13 +2186,18 @@ function pickGroups(key, player){
   if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
 }
-// Same-game picks win or lose together, so multiplying their odds would overpay. Outside the NBA a parlay holds one pick
-// per game. In the NBA, picks the BetSim model covers can share a parlay at a same-game price (the model's estimate of how
-// they move together, never more than the real prices multiplied); picks that overlap (pickGroups) still can't.
+// Same-game picks win or lose together, so multiplying their odds would overpay. Outside the sports the BetSim model covers
+// (NBA, college basketball, NHL) a parlay holds one pick per game. There, picks the model covers can share a parlay at a
+// same-game price (the model's estimate of how they move together, never more than the real prices multiplied); picks that
+// overlap (pickGroups) still can't.
 // Mirrors place_parlay() and the sgp edge function.
 const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
+const SGP_NHL = /^(h2h|spreads|totals|team_totals|player_(points|goals|assists|shots_on_goal|total_saves|goal_scorer_anytime))$/;
+// sports the BetSim model covers, with the markets it can put in a same-game parlay (mirrors sim/sports.js)
+const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL };
+const simOn = sp => !!SIM_SP[sp];
 const sgpBase = k => String(k||'').replace(/_alternate$/,'').replace(/^alternate_/,'');
-const sgpable = o => !!o && !isLive(o) && !isFut(o) && sportId(matchOf(o))==='nba' && SGP_KEYS.test(sgpBase(o.market_key)) && (!/double_double|triple_double/.test(o.market_key) || /^yes$/i.test(o.label));
+const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime/.test(o.market_key) || /^yes$/i.test(o.label));
 const overlaps = (a, b) => { const g = pickGroups(a.market_key, a.player); return pickGroups(b.market_key, b.player).some(x=>g.includes(x)); };
 const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && !(sgpable(a) && sgpable(b) && !overlaps(a, b));
 S.sgq = {};
@@ -2429,7 +2434,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
+    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA, college basketball and the NHL a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -2566,7 +2571,7 @@ function pushCard(){
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
-    ${lsw('chance','Big swings (NBA)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
+    ${lsw('chance','Big swings (NBA, NCAAB, NHL)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
     ${lsw('prop','Props hit','A player prop reaches its line')}
     ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
     ${lsw('out','Parlay is out','A pick in your parlay has lost')}
@@ -3229,14 +3234,14 @@ function xDuelLive(d){
     <div class="vs"><div><small>${esc(d.me.name)}</small><b class="cond ${pk||pm>0?'pos':pm<0?'neg':''}">${sc(pm)}</b></div><span class="cond">VS</span><div><small>${esc(d.them.name)}</small><b class="cond ${pk||pt>0?'pos':pt<0?'neg':''}">${sc(pt)}</b></div></div>
     <div class="muted small" style="text-align:center">${pk ? 'Correct picks if every live game ended now' : 'Return on duel money if every live game ended now'}. Decided when the last game is final.</div></div>${block('Your live picks', true)}${block(`${esc(d.them.name)}’s live picks`, false)}`;
 }
-// BetSim model (NBA): how often each side wins the duel, playing every open game out (draw g of each game's simulation
-// is one possible night; games are independent). Only when every open duel bet or pick is on an NBA game the model covers.
+// BetSim model: how often each side wins the duel, playing every open game out (draw g of each game's simulation
+// is one possible night; games are independent). Only when every open duel bet or pick is on a game the model covers.
 async function duelProj(d){
   const pk = d.kind==='pickem', open = pk ? d.picks.filter(p=>p.status==='pending').map(p=>({ mine:p.mine, match_id:p.match_id, market_key:'spreads', sel_label:p.team, sel_point:p.point, w:1, l:0 }))
     : d.bets.filter(b=>b.status==='pending').map(b=>({ ...b, w:Number(b.stake)*(Number(b.odds)-1), l:-Number(b.stake) }));
   if (!open.length) return null;
   const items = [];
-  for (const b of open){ const g = d.games.find(x=>x.id===b.match_id); if (!g || sportOfKey(g.sport_key)!=='nba') return null;
+  for (const b of open){ const g = d.games.find(x=>x.id===b.match_id); if (!g || !simOn(sportOfKey(g.sport_key))) return null;
     const l = { ...b, home:g.home, away:g.away }, sg = await simGame(l); if (!sg) return null;
     const leg = simLegOf(sg.P, l, null, sg.ix), h = leg && sg.M.legHits(sg.res, leg); if (!h) return null;
     items.push({ mine:b.mine, h, w:b.w, l:b.l }); }
@@ -3318,7 +3323,7 @@ function renderLeagues(){
         : `<div class="muted small" style="margin-top:12px">League name</div><input class="xin" id="lgNameIn" maxlength="24" placeholder="Sunday Crew" aria-label="League name"><button class="btn" id="lgCreate">Create league</button>`}</div>
     <p class="disclaimer">A league is a private leaderboard. Members see your username, record and return — never your PIN.</p>`;
 }
-// BetSim model (NBA): what your open NBA bets are worth on average, for the league table (other members' open bets stay private)
+// BetSim model: what your open bets the model covers (NBA, college basketball, NHL) are worth on average, for the league table (other members' open bets stay private)
 function leagueProjCard(){
   const c = X.lproj;
   if (!c || Date.now()-c.at > 60e3){ X.lproj = { ...(c || {}), at: Date.now() };
@@ -3327,7 +3332,7 @@ function leagueProjCard(){
       X.lproj = { v: n ? { ev, n, stake } : null, at: Date.now() }; if (S.ppage==='league' && n) render(); })();
   }
   const v = c?.v; if (!v) return '';
-  return `<div class="card"><div class="lmh"><span>BetSim model</span><span class="muted small">your ${v.n} open NBA bet${v.n===1?'':'s'}</span></div>
+  return `<div class="card"><div class="lmh"><span>BetSim model</span><span class="muted small">your ${v.n} open bet${v.n===1?'':'s'} it covers</span></div>
     <div class="pjr"><span>Expected result on ${money(v.stake).replace('.00','')} staked</span><b class="${v.ev>=0?'sw-ok':'sw-no'}">${signedMoney(v.ev)}</b></div>
     <p class="muted small" style="margin:6px 0 0">The average over the model’s simulated games, added to this week’s standing. An estimate, not a promise.</p></div>`;
 }
@@ -3809,13 +3814,14 @@ function slipStk(o, big){
   }
   return h;
 }
-// BetSim model: how a player's stat could land tonight (NBA), from the game model's simulated games, with the pick's line
+// BetSim model: how a player's stat could land tonight, from the game model's simulated games, with the pick's line
 const SIM_STAT = { player_points:['pts','points'], player_rebounds:['reb','rebounds'], player_assists:['ast','assists'], player_threes:['tpm','threes'], player_blocks:['blk','blocks'], player_steals:['stl','steals'] };
+const SIM_STAT_BY = { nba: SIM_STAT, ncaab: SIM_STAT, nhl: { player_points:['pts','points'], player_goals:['g','goals'], player_assists:['a','assists'], player_shots_on_goal:['sog','shots on goal'], player_total_saves:['sv','saves'] } };
 function slipSim(o){
-  if (!o.player || isLive(o) || isFut(o) || sportId(matchOf(o))!=='nba' || o.point==null) return '';
-  const st = SIM_STAT[sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
+  if (!o.player || isLive(o) || isFut(o) || !simOn(sportId(matchOf(o))) || o.point==null) return '';
+  const st = SIM_STAT_BY[sportId(matchOf(o))][sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
   const c = SIM.mods[o.match_id]; if (!c){ SIM.mods[o.match_id] = { d:null, at:0, busy:1 }; simModel(o.match_id).then(d=>{ if (d && S.slip.some(x=>x.match_id===o.match_id)) syncSlip(); }); return ''; }
-  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players].find(p=>pnorm(p.name)===pnorm(o.player)), h = pl && d.dists?.players?.[pl.id]?.[st[0]];
+  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players, d.model.home.goalie, d.model.away.goalie].filter(Boolean).find(p=>pnorm(p.name)===pnorm(o.player)), h = pl && d.dists?.players?.[pl.id]?.[st[0]];
   if (!h?.length) return '';
   const n = h.reduce((a,b)=>a+b,0), line = Number(o.point), wins = v => under ? v < line : v > line;
   const p = h.reduce((a,c,v)=>a+(wins(v)?c:0),0)/n;
@@ -4714,8 +4720,8 @@ function achList(prev = {}){
     ['double','2×','Double up','Get your balance to 2× what you started with.', prev.double ? 1 : bal >= start * 2 ? 1 : 0, 1],
     ['hair','½','By a hair','Win a spread or total by half a point.', B.filter(x=>achMargin(x)===0.5).length, 1],
     ['sharp','CL','Sharp','Beat the closing line on 10 bets.', sharp, 10],
-    ['beat','BB','Bad beat','Lose an NBA bet the BetSim model had at 90% or better during the game.', B.filter(isBadBeat).length, 1],
-    ['comeback','CB','Comeback','Win an NBA bet the BetSim model had under 10% during the game.', B.filter(isComeback).length, 1],
+    ['beat','BB','Bad beat','Lose a bet the BetSim model had at 90% or better during the game.', B.filter(isBadBeat).length, 1],
+    ['comeback','CB','Comeback','Win a bet the BetSim model had under 10% during the game.', B.filter(isComeback).length, 1],
     ['limits','L','Know your limits','Set a daily, bet or parlay limit.', ['daily_limit','max_bet','max_legs'].some(k=>L[k]!=null) || prev.limits ? 1 : 0, 1],
   ];
   return A.map(([k,g,t,d,n,of])=>({ k, g, t, d, n: Math.min(n, of), of, got: n >= of }));
@@ -4856,7 +4862,7 @@ async function xLoadBox(){
     } catch {}
   }));
   pbpFlips(before);
-  if (sweat && Object.values(S.live || {}).some(g=>(g.sp || 'nfl')==='nba' && g.state==='in')) await xSimLive().catch(()=>false);
+  if (sweat && Object.values(S.live || {}).some(g=>simOn(g.sp || 'nfl') && g.state==='in')) await xSimLive().catch(()=>false);
 }
 function propLive(l, score, clock){
   const mk = String(l.market_key || ''); if (!mk.startsWith('player_') || /_(q[1-4]|h[12])$/.test(mk)) return null;
@@ -5002,13 +5008,11 @@ function pbpFlips(before){
     }
   }
 }
-// ----- BetSim model (NBA): chance to hit, worked out in the browser -----
+// ----- BetSim model (NBA, college basketball, NHL): chance to hit, worked out in the browser -----
 // The model for each NBA game (sim_models, tuned before tip-off to the real spread, total and player prop lines) plays the
 // rest of the game out from the live score and box score 1,500 times. It's an estimate, labelled as one; it never sets a price.
 const SIM = { mods:{}, res:{}, ch:{}, lib:null };
-const simLib = () => SIM.lib ??= Promise.all([import('./sim/nba.js'), import('./sim/nbaprep.js')]).catch(e=>{ SIM.lib = null; throw e; });
-const simSecs = (per, clk) => { const [mm, ss] = String(clk || '0:0').split(':'), left = (Number(mm)||0)*60 + (parseFloat(ss)||0);
-  return per <= 4 ? (per-1)*720 + (720-left) : 2880 + (per-5)*300 + (300-left); };
+const simLib = () => SIM.lib ??= import('./sim/sports.js').catch(e=>{ SIM.lib = null; throw e; });
 async function simModel(mid){
   const c = SIM.mods[mid]; if (c && (c.d || Date.now()-c.at < 300e3)) return c.d;
   let r = {}; try { r = await sb.rpc('get_sim_model', { p_match: mid }); } catch {}
@@ -5017,7 +5021,8 @@ async function simModel(mid){
 const simLegOf = (P, l, g, ix) => P.legFor({ market_key: l.market_key, label: l.sel_label, point: l.sel_point, player: l.sel_player }, { home: l.home, away: l.away }, ix);
 // the simulated rest of one game, from the live state (or from tip-off before it starts); cached per play
 async function simGame(l){
-  const [M, P] = await simLib(), d = await simModel(l.match_id); if (!d) return null;
+  const L = await simLib(), d = await simModel(l.match_id); if (!d) return null;
+  const A = L.forGame(d.model), M = A, P = A;
   const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], last = b?.plays?.at(-1);
   if (g && g.state!=='pre' && !last) return null;   // in progress (or over) but no box score yet: no projection
   const tag = g && g.state!=='pre' ? last.id+':'+last.hs+':'+last.as : 'pre', c = SIM.res[l.match_id];
@@ -5025,19 +5030,18 @@ async function simGame(l){
   const game = P.fromJSON(d.model), ix = P.playerIndex(game);
   let from = null;
   if (tag!=='pre'){
-    const box = {}, pv0 = (st, key) => Number(st?.[key]) || 0;
-    for (const [name, id] of Object.entries(b.ids || {})){ const st = b.stats[name];
-      box[id] = { pts:pv0(st,'points'), reb:pv0(st,'rebounds'), ast:pv0(st,'assists'), tpm:pv0(st,'threePointFieldGoalsMade'), stl:pv0(st,'steals'), blk:pv0(st,'blocks'), tov:pv0(st,'turnovers') }; }
-    from = { sec: Math.max(0, simSecs(last.per || 1, last.clk)), hs: Number(last.hs) || 0, as: Number(last.as) || 0, box };
+    const box = {};
+    for (const [name, id] of Object.entries(b.ids || {})) box[id] = A.liveBox(b.stats[name]);
+    from = { sec: Math.max(0, A.secs(last.per || 1, last.clk, !!d.model.playoff)), hs: Number(last.hs) || 0, as: Number(last.as) || 0, box };
   }
   const res = M.simulate(game, 1500, { seed: 7, from });
   return SIM.res[l.match_id] = { tag, res, ix, M, P };
 }
-// chance a bet (single or parlay) wins: NBA legs only; settled parlay legs count as done
+// chance a bet (single or parlay) wins: legs in sports the model covers only; settled parlay legs count as done
 async function simChance(x){
   const legs = (x.legs || [x]).filter(l=>l.status!=='won' && l.status!=='void' && l.status!=='push');
   if (legs.some(l=>l.status==='lost')) return 0;
-  if (!legs.length || legs.some(l=>(S.live?.[l.away+'|'+l.home]?.sp || sportId(matchOf(l)))!=='nba')) return null;
+  if (!legs.length || legs.some(l=>!simOn(S.live?.[l.away+'|'+l.home]?.sp || sportId(matchOf(l))))) return null;
   let p = 1;
   for (const mid of [...new Set(legs.map(l=>l.match_id))]){
     const L = legs.filter(l=>l.match_id===mid), sg = await simGame(L[0]); if (!sg) return null;
@@ -5048,7 +5052,7 @@ async function simChance(x){
   return p;
 }
 async function xSimLive(){
-  const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>{ const g = S.live?.[l.away+'|'+l.home]; return g && g.state==='in' && (g.sp || 'nfl')==='nba'; }));
+  const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>{ const g = S.live?.[l.away+'|'+l.home]; return g && g.state==='in' && simOn(g.sp || 'nfl'); }));
   let changed = false;
   for (const x of open){ let p = null; try { p = await simChance(x); } catch {}
     const k = String(x.id), was = SIM.ch[k]?.p; if (p==null){ if (SIM.ch[k]) { delete SIM.ch[k]; changed = true; } continue; }
@@ -5157,7 +5161,7 @@ function renderCalc(){
       <div class="say" id="cvSay" style="border:0;padding-bottom:0"></div></div>
     <p class="disclaimer">Plain arithmetic on the price you type. Nothing here is a prediction.</p>`;
 }
-// Parlay breakdown for NBA same-game picks: legs multiplied vs the same-game price, the model's chance to hit, weakest leg
+// Parlay breakdown for same-game picks: legs multiplied vs the same-game price, the model's chance to hit, weakest leg
 function sgBreakdown(){
   return sgGroups().map(L=>{ const q = S.sgq[sgKey(L)], m = matchOf(L[0]); if (!q?.price) return '';
     const ch = id => q.legs?.find(l=>String(l.id)===String(id))?.chance, wk = L.find(o=>String(o.id)===String(q.weakest));

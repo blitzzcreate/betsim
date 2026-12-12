@@ -1,14 +1,22 @@
-# BetSim model (NBA)
+# BetSim model (NBA, college basketball, NHL)
 
-`nba.js` plays an NBA game out possession by possession; `nbaprep.js` turns BetSim's data into the simulator's input and its results into prices and charts.
-The same two files run in the browser (Sweat, slip chart, duels) and in the `nba-sim` and `sgp` edge functions (copies sit next to each function).
+- `nba.js` plays a basketball game out possession by possession (NBA, and men's college basketball with its own constants: two 20-minute halves, ~68 possessions);
+  `nbaprep.js` turns BetSim's data into its input and its results into prices and charts.
+- `nhl.js` plays a hockey game out shot by shot (penalties and power plays, a pulled goalie late, empty-net goals, 3-on-3 overtime and the shootout,
+  playoff overtime); `nhlprep.js` is its glue.
+- `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
+
+The same files run in the browser (Sweat, slip chart, duels) and in the `game-sim` and `sgp` edge functions (copies sit next to each function).
 
 ## What goes in
 
-- Players' form: the last 20 games this season from ESPN box scores (`nba_box`, filled by `nba-sim`). Top 5 by starts and minutes start; up to 13 players a side.
+- Players' form: the last 20 games this season from ESPN box scores (NBA: `nba_box`; others: `sim_box`, filled by `game-sim`). Basketball: top 5 by starts
+  and minutes start, up to 13 players a side. Hockey: the 18 skaters with the most ice time, and the goalie the books post a saves line for (else the team's busiest lately).
 - Players ESPN lists as out, doubtful or suspended are left out.
-- The real lines: the main spread, total and the four main player prop markets (points, rebounds, assists, threes). `calibrate()` tunes team strength,
-  pace and each player's share until the simulated chance of every one of those lines matches the market's no-vig chance.
+- The real lines. Basketball: the main spread and total and the four main player prop markets (points, rebounds, assists, threes). Hockey: the moneyline,
+  the main total and the players' shots on goal, points, goals, assists and goalie saves lines. `calibrate()` tunes team strength, pace and each
+  player's share until the simulated chance of every one of those lines matches the market's no-vig chance. Player tuning moves shares only, so the
+  team-level lines stay matched.
 
 ## What comes out
 
@@ -45,7 +53,33 @@ Live (200 games, home win, Brier score; lower is better): 0.187 after 12 minutes
 Known limits: teammates come out a little too negative (the cap at the real prices multiplied covers it), quarter and half markets aren't modelled,
 and a player who gets hurt during a game keeps playing in the simulation until the box score stops him.
 
+## College basketball backtest (2025-26 season, 400 games with DraftKings closing lines)
+
+| | Model | Actual |
+|---|---|---|
+| Margin spread (SD) | 12.1 | 12.4 |
+| Total spread (SD) | 17.4 | 17.0 |
+| Home win chance vs no-vig market | within about 0.019 | |
+
+## NHL backtest (2025-26 and this season, ESPN data with DraftKings closing lines)
+
+Game level, 400 games: home win chance within 0.012 of the no-vig moneyline on average and the over within 0.012 of the no-vig total (both tuned);
+games going to overtime 23.4% (actual 23.7%); home −1.5 puck line 0.356 (market 0.374, actual 0.353), which the model isn't tuned to.
+
+Player lines, 80 games with stand-in lines (each player's own hit rate over a line near his median, as real prop lines aren't in ESPN's history):
+tuned chances within 0.02–0.04 of the target. How picks move together:
+
+| | Model | Independent | Actual |
+|---|---|---|---|
+| Player 1+ point & his team wins | 0.252 | 0.205 | 0.260 |
+| Player scores & his team wins | 0.126 | 0.099 | 0.120 |
+| Two teammates each 1+ point | 0.180 | 0.161 | 0.184 |
+| Two opponents each 1+ point | 0.163 | 0.163 | 0.153 |
+
+Live (150 games, home win, Brier score): 0.196 after the 1st period, 0.135 after the 2nd, 0.113 at 50 minutes, 0.085 at 58.
+
 ## Cost
 
 About 53 µs per simulated game. Building a game's model takes about 0.6 s; a same-game quote simulates 6,000 games (about 0.3 s).
-Edge functions get about 2 s of CPU a call, so `nba-sim` builds one game per run.
+Edge functions get about 2 s of CPU a call, so `game-sim` builds one basketball game per run (college basketball runs every minute) or up to
+three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s).

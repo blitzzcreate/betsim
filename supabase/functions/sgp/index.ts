@@ -1,10 +1,9 @@
-// BetSim "sgp": prices a same-game NBA parlay with the game model (sim/nba.js) and holds the price for 2 minutes.
+// BetSim "sgp": prices a same-game parlay with the game model (sim/sports.js: NBA, college basketball, NHL) and holds the price for 2 minutes.
 // Body: { player: uuid, outcomes: [ids from one game] }. Returns { quote, price, product, chance, legs: [{ id, chance }], weakest, expires_at }.
 // The price starts from the real price of each pick: the model only says how the picks move together, a 2% model allowance is
 // held back, and it never pays more than the picks multiplied. place_parlay() accepts the quote while every pick's price is unchanged.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import * as M from "./nba.js";
-import * as P from "./nbaprep.js";
+import { SPORTS } from "./sports.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -22,24 +21,25 @@ Deno.serve(async (req) => {
     if (!outs || outs.length !== ids.length || outs.some((o: any) => !o.active || o.result != null)) return say(409, { error: "A pick is no longer available — odds may have moved" });
     if (new Set(outs.map((o: any) => o.match_id)).size !== 1) return say(400, { error: "All picks must be from the same game" });
     const { data: m } = await db.from("matches").select("id,home,away,commence_time,sport_key,status").eq("id", outs[0].match_id).maybeSingle();
-    if (!m || m.sport_key !== "basketball_nba") return say(400, { error: "Same-game parlays are NBA only for now" });
+    const P = m && (SPORTS as any)[m.sport_key];
+    if (!P) return say(400, { error: "Same-game parlays aren’t offered in this sport yet" });
     if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return say(400, { error: "Betting has closed for this game" });
     // picks that overlap (same side, same total, a player's stat and its alt line) still can't be combined
     const groups = await Promise.all(outs.map(async (o: any) => (await db.rpc("pick_groups", { p_key: o.market_key, p_player: o.player })).data ?? []));
     for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++)
       if (groups[i].some((g: string) => groups[j].includes(g))) return say(400, { error: "Two of these picks overlap and can't be in the same parlay" });
     let { data: mod } = await db.from("sim_models").select("model,built_at").eq("match_id", m.id).maybeSingle();
-    if (!mod) {
-      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/nba-sim`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
-        body: JSON.stringify({ action: "build", match_id: m.id }) });
+    if (!mod?.model?.home) {
+      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/game-sim`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+        body: JSON.stringify({ sport: m.sport_key, action: "build", match_id: m.id }) });
       mod = (await db.from("sim_models").select("model,built_at").eq("match_id", m.id).maybeSingle()).data;
     }
-    if (!mod) return say(409, { error: "This game's model isn't ready yet — try again in a few minutes" });
+    if (!mod?.model?.home) return say(409, { error: "This game's model isn't ready yet — try again in a few minutes" });
     const game = P.fromJSON(mod.model), ix = P.playerIndex(game), order = ids.map(id => outs.find((o: any) => o.id === id));
     const legs = order.map((o: any) => ({ id: o.id, price: Number(o.price), leg: P.legFor(o, m, ix) }));
     const bad = legs.find(l => !l.leg);
     if (bad) { const o: any = order.find((x: any) => x.id === bad.id); return say(400, { error: `${o.player ? o.player + " " : ""}${o.label} (${o.market_key.replaceAll("_", " ")}) can't be in a same-game parlay yet` }); }
-    const res = M.simulate(game, 6000, { seed: 31 });
+    const res = P.simulate(game, 6000, { seed: 31 });
     const q = P.sgpPrice(res, legs);
     if (!q) return say(409, { error: "This game's model doesn't cover one of these players yet" });
     const expires = new Date(Date.now() + 120e3).toISOString();

@@ -32,21 +32,24 @@ export function legFor(o, m, ix) {
 }
 
 // form rows (from nba_form) -> model. out: set of normalised names ruled out (injury report)
-export function buildModel(form, m, out = new Set(), now = Date.now()) {
+export function buildModel(form, m, out = new Set(), now = Date.now(), league = 'nba') {
   const side = name => form.filter(p => p.team === name && !out.has(pnorm(p.name)) && now - new Date(p.last_played).getTime() < 21 * 864e5)
     .map(p => ({ ...p, gp: Number(p.gp) })).sort((a, b) => (b.starter_rate * 100 + b.min) - (a.starter_rate * 100 + a.min))
     .map((p, i) => ({ ...p, starter: i < 5 })).slice(0, 13);
   const h = side(m.home), a = side(m.away);
   if (h.length < 7 || a.length < 7) return null;
-  return { home: M.teamModel(h), away: M.teamModel(a), pace: 1 };
+  const C = M.LEAGUES[league] || M.NBA;
+  return { league, home: M.teamModel(h, C), away: M.teamModel(a, C), pace: 1 };
 }
 
 const nv = (a, b) => (a && b ? M.noVig(Number(a), Number(b)) : null);
 // the market lines the model is tuned to: main spread and total, and each player's main points/rebounds/assists/threes line
 export function targets(outs, m, ix) {
-  const t = { spread: null, total: null, props: [] };
+  const t = { spread: null, total: null, pCover: null, pOver: null, props: [] };
   const hs = outs.find(o => o.market_key === 'spreads' && o.label === m.home); if (hs?.point != null) t.spread = Number(hs.point);
+  const as = hs && outs.find(o => o.market_key === 'spreads' && o.label === m.away && Number(o.point) === -Number(hs.point)); if (as) t.pCover = nv(hs.price, as.price);
   const ov = outs.find(o => o.market_key === 'totals' && /^over$/i.test(o.label)); if (ov?.point != null) t.total = Number(ov.point);
+  const un = ov && outs.find(o => o.market_key === 'totals' && /^under$/i.test(o.label) && Number(o.point) === Number(ov.point)); if (un) t.pOver = nv(ov.price, un.price);
   for (const [mk, stat] of Object.entries(MAIN_PROPS)) {
     for (const o of outs.filter(x => x.market_key === mk && /^over$/i.test(x.label))) {
       const u = outs.find(x => x.market_key === mk && /^under$/i.test(x.label) && x.player === o.player && Number(x.point) === Number(o.point));
@@ -87,4 +90,4 @@ export function sgpPrice(res, legs) {
 }
 
 export const toJSON = game => JSON.parse(JSON.stringify(game));
-export const fromJSON = j => j && ({ home: j.home, away: j.away, pace: j.pace || 1 });
+export const fromJSON = j => j && ({ league: j.league || 'nba', home: j.home, away: j.away, pace: j.pace || 1 });
