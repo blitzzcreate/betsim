@@ -1,7 +1,7 @@
 // BetSim "notify": sends due web-push notifications (kickoff, bet settled, new lines, friends and duels),
 // plus live alerts during games (lead changes, close calls, props hit, parlay down to one pick, parlay out).
 // injury alerts before games (a player you have an open prop bet on is ruled out, downgraded or cleared; checked every 15 minutes),
-// and achievement unlocks.
+// achievement unlocks, and NBA swings in a bet's chance to hit (BetSim model).
 // Called every 5 minutes by pg_cron. Live scores come from ESPN's free public feeds (no key, no Odds API credits).
 // The signing key lives in Supabase Vault and is read through a service-role-only database function; nothing secret is in this file.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -133,7 +133,34 @@ const ACH: Record<string, [string, string]> = {
   green: ["In the green", "Your balance reached 1.25× what you started with."], double: ["Double up", "Your balance reached 2× what you started with."],
   hair: ["By a hair", "You won a spread or total by half a point."], sharp: ["Sharp", "You've beaten the closing line on 10 bets."],
   limits: ["Know your limits", "You set a betting limit."],
+  beat: ["Bad beat", "The BetSim model had your bet at 90% or better, and it still lost."],
+  comeback: ["Comeback", "The BetSim model had your bet under 10%, and it won."],
 };
+// NBA: big swings in a bet's chance to hit, from the BetSim model (nba-sim writes bet_live_chance every 5 minutes during games).
+// The first reading of a bet is a quiet baseline; after that, a move of 20 points or more since the last alert sends one.
+async function chances(tally: Record<string, number>) {
+  const { data: rows, error } = await db.from("bet_live_chance").select("kind,bet_id,player_id,label,chance,sent,sent_at").gt("at", new Date(Date.now() - 8 * 60e3).toISOString());
+  if (error) throw error;
+  const due: any[] = [];
+  for (const r of rows ?? []) {
+    const c = Number(r.chance);
+    if (r.sent == null) { await db.from("bet_live_chance").update({ sent: c }).eq("kind", r.kind).eq("bet_id", r.bet_id); continue; }
+    if (Math.abs(c - Number(r.sent)) >= 0.2 && (!r.sent_at || Date.now() - new Date(r.sent_at).getTime() > 10 * 60e3)) due.push(r);
+  }
+  if (!due.length) return;
+  await setup();
+  const { data: subs, error: e2 } = await db.rpc("live_subs", { p_players: [...new Set(due.map(r => r.player_id))] });
+  if (e2) throw e2;
+  const pct = (x: number) => x >= 0.995 ? "99%+" : x < 0.01 ? "under 1%" : Math.round(x * 100) + "%";
+  for (const r of due) {
+    const c = Number(r.chance), up = c > Number(r.sent);
+    for (const s of (subs ?? []).filter((s: any) => s.player_id === r.player_id && s.live?.chance !== false))
+      await push(s, `${up ? "📈" : "📉"} ${r.label}: now ${pct(c)} to hit`, `Was ${pct(Number(r.sent))}. BetSim model estimate from the live score.`, tally);
+    await db.from("bet_live_chance").update({ sent: c, sent_at: new Date().toISOString() }).eq("kind", r.kind).eq("bet_id", r.bet_id);
+  }
+  tally.chance_alerts = (tally.chance_alerts ?? 0) + due.length;
+}
+
 async function achievements(tally: Record<string, number>) {
   const { data: due, error } = await db.rpc("ach_due");
   if (error) throw error;
@@ -153,7 +180,7 @@ async function achievements(tally: Record<string, number>) {
 
 Deno.serve(async () => {
   const tally: Record<string, number> = { sent: 0, gone: 0, failed: 0 }, errors: string[] = [];
-  for (const job of [scheduled, live, injuries, achievements]) {
+  for (const job of [scheduled, live, injuries, achievements, chances]) {
     try { await job(tally); } catch (e) { errors.push(String((e as Error)?.message ?? e)); }
   }
   return Response.json({ ok: !errors.length, ...tally, ...(errors.length ? { errors } : {}) }, { status: errors.length ? 500 : 200 });

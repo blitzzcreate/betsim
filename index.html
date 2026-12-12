@@ -392,6 +392,10 @@
   .clvrow{padding:8px 0;border-top:1px solid var(--line)}.clvrow div{display:flex;justify-content:space-between;margin-bottom:6px}.clvrow b{font-weight:600}.clvrow small{color:var(--muted);font-size:12px}
   .popbar.amber i{background:var(--warn)}.berow{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px}.berow span{font-weight:600}.berow b{font-size:20px}
   .be{background:var(--bg);border-radius:12px;padding:0 12px;margin-bottom:12px}.be:empty{display:none}.be .berow{margin:0;padding-top:10px}.be .popbar{margin-top:6px}.be small{display:block;color:var(--muted);font-size:12px;padding:4px 0 10px}
+  .swrep{margin:10px 0 4px}.swrep b{display:block;font-size:13px;margin-bottom:4px}.swrep svg{width:100%;height:auto;display:block}.swrep small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .xpill.swbad{color:var(--danger)}.xpill.swgood{color:var(--good)}
+  .simch{display:flex;align-items:baseline;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}.simch span{font-weight:700;letter-spacing:.3px}.simch b{font-size:16px;color:var(--text)}.simch em{font-style:normal;font-weight:700}.simch em.up{color:var(--good)}.simch em.dn{color:var(--danger)}
+  .sgb{border-bottom:1px solid var(--line);margin-bottom:2px}.sgleg{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0}.sgleg b{font-variant-numeric:tabular-nums}.sgleg em{font-style:normal;font-size:11px;color:var(--warn);font-weight:700;margin-left:4px}
   .cfrow{display:flex;gap:10px}.cf{flex:1;font-size:12px;color:var(--muted);display:block}.cf .xin{font-family:var(--num);font-weight:700;font-size:22px;margin:4px 0 8px}
   .rxrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rx{border:0;border-radius:999px;min-height:32px;padding:4px 11px;font-size:13px;font-weight:600;background:var(--card2);color:var(--text);font-family:inherit}
   .rx.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-ink)}.rx.add{color:var(--muted);font-weight:700}.rx.pick{font-size:16px}.rxmine small{flex-basis:auto}
@@ -755,7 +759,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { sport: SPORTS[store.get('betsim_sport')] ? store.get('betsim_sport') : 'nfl', syncs:{}, player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true,ach:true}}, pushSub:false, login:null, code:null };
+  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true,ach:true,chance:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const SP = () => SPORTS[S.sport];
 const inSport = m => sportId(m)===S.sport;
@@ -1295,8 +1299,9 @@ function yourFutures(){
   return `<div class="yfut"><div class="yfh"><b class="cond">YOUR FUTURES</b><small>${list.length} open</small></div>${rows}</div>`;
 }
 async function loadBets(){
-  const [b, p, cv] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots()]);
+  const [b, p, cv, , sw] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots(), sb.rpc('get_my_swings', { p_player: pid })]);
   if (b.error) return toast(b.error.message);
+  if (!sw.error) X.sw = Object.fromEntries((sw.data || []).map(v=>[(v.kind==='p' ? 'p' : '')+v.id, v]));
   S.cash = new Map((cv.data || []).map(v=>[String(v.id), v]));
   // a cashed-out bet counts as a win if it returned at least the stake, otherwise a loss; x.cashed marks it
   const norm = x => x.status==='cashed' ? { ...x, cashed:true, status: Number(x.payout) >= Number(x.stake) ? 'won' : 'lost' } : x;
@@ -1781,9 +1786,30 @@ function renderBets(){
     return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
       <button class="bch" data-bet="${esc(id)}" aria-expanded="${open}">
         <span class="bt"><b>${title}</b><small>${sub}</small></span>
-        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${futLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${xMyRx(x)}
-      <div class="bcd">${detail}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
+        <span class="res ${esc(x.status)}"><b>${res[0].replace('.00','')}</b><small>${res[1]}</small></span></button>${x.cashed ? `<div class="clv"><span class="xpill">CASHED OUT · ${money(x.payout)}</span></div>` : ''}${xLiveLine(x)}${futLine(x)}${cashLine(x)}${xNoteLine(x)}${xCloseLine(x)}${swLine(x)}${xMyRx(x)}
+      <div class="bcd">${detail}${open ? swChart(x) : ''}<button class="share" data-share="${esc(id)}">Share</button><button class="share" data-note="${esc(id)}">${x.note || x.tags?.length ? 'Edit note' : 'Add note'}</button></div></div>`;
   }).join('') + reset;
+}
+
+// ----- bad beat replay: the bet's chance to win through the game (NBA, BetSim model, worked out after it settles) -----
+const swOf = x => !x.cashed && (x.status==='won' || x.status==='lost') ? X.sw?.[String(x.id)] : null;
+const isBadBeat = x => { const v = swOf(x); return !!v && x.status==='lost' && v.hi >= .9; };
+const isComeback = x => { const v = swOf(x); return !!v && x.status==='won' && v.lo < .1; };
+function swLine(x){
+  const v = swOf(x); if (!v) return '';
+  const t = isBadBeat(x) ? `Bad beat · was ${Math.round(v.hi*100)}% to win at ${v.hi_at}′` : isComeback(x) ? `Comeback · was down to ${Math.max(1, Math.round(v.lo*100))}% at ${v.lo_at}′` : '';
+  return t ? `<div class="clv"><span class="xpill ${isBadBeat(x) ? 'swbad' : 'swgood'}">${t}</span></div>` : '';
+}
+function swChart(x){
+  const v = swOf(x), pts = v?.series; if (!pts?.length) return '';
+  const W=334, H=120, top=10, bot=20, left=38, end = Math.max(48, pts.at(-1)[0]), X_ = m => left + (m/end)*(W-left-4), Y = c => top + (1-c)*(H-top-bot);
+  const d = pts.map((q,i)=>(i?'L':'M')+X_(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ');
+  const mark = (m, c, lab) => `<circle cx="${X_(m).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="5" style="fill:var(--text);stroke:var(--card);stroke-width:2"/><text x="${Math.min(W-4, Math.max(left+4, X_(m))).toFixed(1)}" y="${(c > .5 ? Y(c)+17 : Y(c)-9).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--text);stroke:var(--card);stroke-width:4px;paint-order:stroke">${lab}</text>`;
+  const grid = [0, .5, 1].map(c=>`<line x1="${left}" x2="${W-4}" y1="${Y(c)}" y2="${Y(c)}" style="stroke:var(--line)${c===.5 ? ';stroke-dasharray:3 3' : ''}"/><text x="${left-6}" y="${Y(c)+4}" font-size="10" text-anchor="end" style="fill:var(--muted)">${c*100}%</text>`).join('');
+  const qs = [12, 24, 36].map(m=>`<text x="${X_(m)}" y="${H-5}" font-size="10" text-anchor="middle" style="fill:var(--muted)">Q${m/12+1}</text>`).join('') + `<text x="${left}" y="${H-5}" font-size="10" style="fill:var(--muted)">Tip</text>`;
+  const key = isBadBeat(x) ? mark(v.hi_at, v.hi, Math.round(v.hi*100)+'%') : isComeback(x) ? mark(v.lo_at, v.lo, Math.max(1, Math.round(v.lo*100))+'%') : '';
+  return `<div class="swrep"><b>Chance to win through the game</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance to win: high ${Math.round(v.hi*100)}% at minute ${v.hi_at}, low ${Math.round(v.lo*100)}% at minute ${v.lo_at}, final ${x.status==='won' ? 'won' : 'lost'}.">${grid}${qs}
+    <path d="${d}" fill="none" style="stroke:var(--up);stroke-width:2;stroke-linejoin:round"/>${key}</svg><small>BetSim model estimate every 2 minutes of game time, from the score and box score then.</small></div>`;
 }
 
 // ---------- graphs ----------
@@ -2109,7 +2135,10 @@ function render(){
 // ---------- bet slip (single, parlay or several singles) ----------
 const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
 const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (futOf(o.match_id)?.m || null) || (S.game?.id===o.match_id ? S.game : null);
-const parlayPrice = () => S.slip.reduce((a,o)=>a*Number(o.price),1);
+// A parlay's price: picks from different games multiply; an NBA same-game group uses the BetSim model's quote (sgpQuote)
+const parlayPrice = () => { let a = 1; const done = new Set();
+  for (const L of sgGroups()){ const q = S.sgq[sgKey(L)]; if (q?.price){ a *= q.price; L.forEach(o=>done.add(o.id)); } }
+  return S.slip.reduce((x,o)=>done.has(o.id) ? x : x*Number(o.price), a); };
 function togglePick(o){
   const i = S.slip.findIndex(x=>x.id===o.id);
   // live bets are placed one at a time (no parlays): a live pick replaces the slip
@@ -2122,6 +2151,7 @@ function togglePick(o){
     const j = S.slip.findIndex(x=>legKey(x)===legKey(o));
     if (j>=0){ S.slip[j]=o; toast('Swapped pick in this market'); }
     else if (S.slip.length>=12) return toast('A parlay can have up to 12 picks');
+    else if (S.slipMode==='parlay' && S.slip.filter(x=>x.match_id===o.match_id).length>=6) return toast('Up to 6 picks from one game');
     else { const c = conflictsOf(o);
       if (c.length && S.slipMode==='parlay') return openSwap(o, c);
       S.slip.push(o);
@@ -2156,27 +2186,55 @@ function pickGroups(key, player){
   if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
 }
-// For now a parlay holds one pick per game: same-game picks move together, and multiplying their odds would overpay
-// (mirrors place_parlay() in the database). pickGroups() still names how picks overlap.
-const related = (a, b) => a.id!==b.id && a.match_id===b.match_id;
+// Same-game picks win or lose together, so multiplying their odds would overpay. Outside the NBA a parlay holds one pick
+// per game. In the NBA, picks the BetSim model covers can share a parlay at a same-game price (the model's estimate of how
+// they move together, never more than the real prices multiplied); picks that overlap (pickGroups) still can't.
+// Mirrors place_parlay() and the sgp edge function.
+const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
+const sgpBase = k => String(k||'').replace(/_alternate$/,'').replace(/^alternate_/,'');
+const sgpable = o => !!o && !isLive(o) && !isFut(o) && sportId(matchOf(o))==='nba' && SGP_KEYS.test(sgpBase(o.market_key)) && (!/double_double|triple_double/.test(o.market_key) || /^yes$/i.test(o.label));
+const overlaps = (a, b) => { const g = pickGroups(a.market_key, a.player); return pickGroups(b.market_key, b.player).some(x=>g.includes(x)); };
+const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && !(sgpable(a) && sgpable(b) && !overlaps(a, b));
+S.sgq = {};
+const sgGroups = () => { const g = new Map(); for (const o of S.slip) (g.get(o.match_id) || g.set(o.match_id, []).get(o.match_id)).push(o); return [...g.values()].filter(L=>L.length>1); };
+const sgKey = L => L.map(o=>o.id).sort((a,b)=>a-b).join(',');
+// a quote is usable while it's fresh and every pick still has the price it was made with
+const sgqOk = L => { const q = S.sgq[sgKey(L)]; return !!q?.quote && new Date(q.expires_at) - Date.now() > 4000 && L.every(o=>q.px[o.id]===Number(o.price)); };
+async function sgpQuote(L, force){
+  const k = sgKey(L), cur = S.sgq[k];
+  if (!force && cur && (cur.loading || (cur.error && Date.now()-cur.at < 30e3) || sgqOk(L))) return;
+  S.sgq[k] = { ...(cur || {}), loading: true, error: null };
+  const px = Object.fromEntries(L.map(o=>[o.id, Number(o.price)]));
+  let r;
+  try { const { data, error } = await sb.functions.invoke('sgp', { body: { player: pid, outcomes: L.map(o=>o.id) } });
+    r = data && !error && !data.error ? data : { error: (error?.context?.json ? (await error.context.json().catch(()=>null))?.error : data?.error) || 'Couldn’t price these picks right now' }; }
+  catch { r = { error: 'Couldn’t price these picks right now' }; }
+  S.sgq[k] = { ...r, px, at: Date.now(), loading: false };
+  if (S.slip.length) syncSlip();
+  return S.sgq[k];
+}
 const conflictsOf = o => S.slip.filter(x=>related(x,o));
 function syncSlip(){
   const n = S.slip.length, multi = n>1, parlay = multi && S.slipMode==='parlay';
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
+  const sgs = parlay && !clash ? sgGroups() : [];
+  sgs.forEach(L=>{ if (!sgqOk(L)) sgpQuote(L); });
+  const sgWait = sgs.some(L=>S.sgq[sgKey(L)]?.loading || !S.sgq[sgKey(L)]?.quote && !S.sgq[sgKey(L)]?.error), sgErr = sgs.map(L=>S.sgq[sgKey(L)]?.error).find(Boolean);
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}${n===1 ? slipSim(o) : ''}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
   $('#stake').setAttribute('aria-label', multi && !parlay ? 'Stake per bet' : 'Stake');
   const gone = S.slip.some(o=>o.gone), chg = S.slip.some(o=>o.was);
   const lv = n===1 && isLive(S.slip[0]);
-  $('#placeBtn').textContent = gone ? 'Remove unavailable picks first' : lv && S.lbet ? `Placing in ${S.lbet.left}s…` : lv ? (chg ? 'Accept new price & bet' : 'Place live bet') : chg && !(parlay && clash) ? 'Accept new odds & place' : !multi ? 'Place bet' : parlay ? (clash ? 'One pick per game in a parlay' : 'Place parlay') : `Place ${n} bets`;
-  $('#placeBtn').disabled = (parlay && clash) || gone || (lv && !!S.lbet);
+  $('#placeBtn').textContent = gone ? 'Remove unavailable picks first' : lv && S.lbet ? `Placing in ${S.lbet.left}s…` : lv ? (chg ? 'Accept new price & bet' : 'Place live bet') : chg && !(parlay && clash) ? 'Accept new odds & place' : !multi ? 'Place bet' : parlay ? (clash ? (S.slip.some(o=>sgpable(o)) ? 'Some picks can’t share a parlay' : 'One pick per game in a parlay') : sgErr ? 'Can’t price same-game picks' : sgWait ? 'Pricing same-game picks…' : 'Place parlay') : `Place ${n} bets`;
+  $('#placeBtn').disabled = (parlay && (clash || !!sgErr || sgWait)) || gone || (lv && !!S.lbet);
   $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.'
+    : parlay && sgErr ? `${sgErr}. Remove a pick from that game, or switch to Singles.`
     : lv && S.lbet ? 'Live delay: the price is checked again 5 seconds after you tap.' : lv && chg ? `The price moved from ${fmtOdds(S.slip[0].was)} to ${fmtOdds(S.slip[0].price)} during the delay. Accept it, or remove the pick.`
     : lv ? 'Live bet: placed 5 seconds after you tap, at Kalshi’s price then.' : '';
   if (n===1 && isLive(S.slip[0])) $('#slipTitle').textContent = 'LIVE BET';
@@ -2371,7 +2429,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : 'A parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
+    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -2475,7 +2533,7 @@ async function initPush(){
   const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
   const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
   S.pushSub = true;
-  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, inj:true, ach:true, ...(data.live || {}) } }; }
+  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, inj:true, ach:true, chance:true, ...(data.live || {}) } }; }
   if (S.tab==='profile') render();
 }
 async function togglePush(kind){
@@ -2508,6 +2566,7 @@ function pushCard(){
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
+    ${lsw('chance','Big swings (NBA)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
     ${lsw('prop','Props hit','A player prop reaches its line')}
     ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
     ${lsw('out','Parlay is out','A pick in your parlay has lost')}
@@ -2761,10 +2820,16 @@ document.addEventListener('click', async e=>{
     if (await refreshSlip()){ t.disabled = false; syncSlip(); sfx('odds'); return toast('Odds changed — check the new price'); }
     S.slip = S.slip.map(({ was, ...o })=>o);
     const n = S.slip.length, parlay = n>1 && S.slipMode==='parlay';
+    // same-game groups: make sure the model's quote is fresh; if the price it gives is new, show it and ask again
+    if (parlay) for (const L of sgGroups()){ if (sgqOk(L)) continue;
+      const was = S.sgq[sgKey(L)]?.price, q = await sgpQuote(L, true);
+      if (!q?.quote){ t.disabled = false; syncSlip(); return toast(q?.error || 'Couldn’t price these picks right now'); }
+      if (was && Math.abs(was - q.price) > 1e-9){ t.disabled = false; syncSlip(); sfx('odds'); return toast('Same-game price updated — check the new price'); } }
     let data, error, placed = 0;
     if (n===1 || parlay){
       ({ data, error } = n===1 ? await sb.rpc('place_outcome_bet', { p_player: pid, p_outcome: S.slip[0].id, p_stake: stake })
-                               : await sb.rpc('place_parlay', { p_player: pid, p_outcomes: S.slip.map(o=>o.id), p_stake: stake }));
+                               : await sb.rpc('place_parlay', { p_player: pid, p_outcomes: S.slip.map(o=>o.id), p_stake: stake, p_quotes: sgGroups().map(L=>S.sgq[sgKey(L)]?.quote).filter(Boolean) }));
+      if (error && /same-game price|get a new price/i.test(error.message)) S.sgq = {};
       if (!error) placed = n;
     } else {
       for (const o of [...S.slip]){
@@ -3164,6 +3229,33 @@ function xDuelLive(d){
     <div class="vs"><div><small>${esc(d.me.name)}</small><b class="cond ${pk||pm>0?'pos':pm<0?'neg':''}">${sc(pm)}</b></div><span class="cond">VS</span><div><small>${esc(d.them.name)}</small><b class="cond ${pk||pt>0?'pos':pt<0?'neg':''}">${sc(pt)}</b></div></div>
     <div class="muted small" style="text-align:center">${pk ? 'Correct picks if every live game ended now' : 'Return on duel money if every live game ended now'}. Decided when the last game is final.</div></div>${block('Your live picks', true)}${block(`${esc(d.them.name)}’s live picks`, false)}`;
 }
+// BetSim model (NBA): how often each side wins the duel, playing every open game out (draw g of each game's simulation
+// is one possible night; games are independent). Only when every open duel bet or pick is on an NBA game the model covers.
+async function duelProj(d){
+  const pk = d.kind==='pickem', open = pk ? d.picks.filter(p=>p.status==='pending').map(p=>({ mine:p.mine, match_id:p.match_id, market_key:'spreads', sel_label:p.team, sel_point:p.point, w:1, l:0 }))
+    : d.bets.filter(b=>b.status==='pending').map(b=>({ ...b, w:Number(b.stake)*(Number(b.odds)-1), l:-Number(b.stake) }));
+  if (!open.length) return null;
+  const items = [];
+  for (const b of open){ const g = d.games.find(x=>x.id===b.match_id); if (!g || sportOfKey(g.sport_key)!=='nba') return null;
+    const l = { ...b, home:g.home, away:g.away }, sg = await simGame(l); if (!sg) return null;
+    const leg = simLegOf(sg.P, l, null, sg.ix), h = leg && sg.M.legHits(sg.res, leg); if (!h) return null;
+    items.push({ mine:b.mine, h, w:b.w, l:b.l }); }
+  const n = Math.min(...items.map(i=>i.h.length)); let me = 0, them = 0, tie = 0;
+  for (let k=0; k<n; k++){ let a = Number(d.me.score), b = Number(d.them.score);
+    for (const i of items){ const v = i.h[k]===1 ? i.w : i.h[k]===0 ? (pk ? 0 : i.l) : 0; if (i.mine) a += v; else b += v; }
+    if (Math.abs(a-b) < 1e-9) tie++; else if (a > b) me++; else them++; }
+  return { me: me/n, them: them/n, tie: tie/n, n };
+}
+function duelProjCard(d){
+  if (d.status!=='active') return '';
+  const c = X.dproj?.[d.id];
+  if (!c || Date.now()-c.at > 60e3){ X.dproj ??= {}; X.dproj[d.id] = { ...(c || {}), at: Date.now() };
+    duelProj(d).then(v=>{ X.dproj[d.id] = { v, at: Date.now() }; if (S.ppage==='duel' && X.duel?.id===d.id && v) render(); }).catch(()=>{}); }
+  const v = c?.v; if (!v) return '';
+  return `<div class="card simduel"><div class="lmh"><span>BetSim model</span><span class="muted small">${v.n.toLocaleString()} simulated finishes</span></div>
+    <div class="pjr"><span>You win the duel</span><b>${simPct(v.me)}</b></div><div class="pjr"><span>${esc(d.them.name)} wins</span><b>${simPct(v.them)}</b></div>${v.tie >= .005 ? `<div class="pjr"><span>Tie</span><b>${simPct(v.tie)}</b></div>` : ''}
+    <p class="muted small" style="margin:6px 0 0">An estimate from the NBA game model, playing the open games out from the live score. Not a price.</p></div>`;
+}
 function renderDuel(){
   const back = '<button class="back" data-ppage="friends">‹ Friends</button>', d = X.duel;
   if (!d) return back + wait;
@@ -3175,7 +3267,7 @@ function renderDuel(){
     ${!pk && d.status==='active' ? `<div class="muted small" style="text-align:center">You have ${money(d.me.left)} of duel money left · they have ${money(d.them.left)}</div>` : ''}</div>`;
   if (d.status==='pending') return html + (d.incoming ? `<button class="btn" data-dacc="${d.id}">Accept challenge</button><button class="btn ghost" data-ddec="${d.id}" style="margin-top:8px">Decline</button>`
     : `<div class="empty">Waiting for ${esc(d.them.name)} to accept.</div><button class="btn ghost" data-ddec="${d.id}">Cancel challenge</button>`);
-  html += xDuelLive(d);
+  html += xDuelLive(d) + duelProjCard(d);
   // several sports: chips to show one at a time, and each game says its sport
   const gsp = [...new Set(d.games.map(g=>sportOfKey(g.sport_key)))], multi = gsp.length > 1;
   if (!gsp.includes(X.dsp)) X.dsp = 'all';
@@ -3226,13 +3318,26 @@ function renderLeagues(){
         : `<div class="muted small" style="margin-top:12px">League name</div><input class="xin" id="lgNameIn" maxlength="24" placeholder="Sunday Crew" aria-label="League name"><button class="btn" id="lgCreate">Create league</button>`}</div>
     <p class="disclaimer">A league is a private leaderboard. Members see your username, record and return — never your PIN.</p>`;
 }
+// BetSim model (NBA): what your open NBA bets are worth on average, for the league table (other members' open bets stay private)
+function leagueProjCard(){
+  const c = X.lproj;
+  if (!c || Date.now()-c.at > 60e3){ X.lproj = { ...(c || {}), at: Date.now() };
+    (async()=>{ const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && !isLive(x)); let ev = 0, n = 0, stake = 0;
+      for (const x of open){ let p = null; try { p = await simChance(x); } catch {} if (p==null) continue; n++; stake += Number(x.stake); ev += p*Number(x.stake)*Number(x.odds) - Number(x.stake); }
+      X.lproj = { v: n ? { ev, n, stake } : null, at: Date.now() }; if (S.ppage==='league' && n) render(); })();
+  }
+  const v = c?.v; if (!v) return '';
+  return `<div class="card"><div class="lmh"><span>BetSim model</span><span class="muted small">your ${v.n} open NBA bet${v.n===1?'':'s'}</span></div>
+    <div class="pjr"><span>Expected result on ${money(v.stake).replace('.00','')} staked</span><b class="${v.ev>=0?'sw-ok':'sw-no'}">${signedMoney(v.ev)}</b></div>
+    <p class="muted small" style="margin:6px 0 0">The average over the model’s simulated games, added to this week’s standing. An estimate, not a promise.</p></div>`;
+}
 function renderLeague(){
   const back = '<button class="back" data-ppage="leagues">‹ Leagues</button>', l = X.league;
   if (!l) return back + wait;
   const wk = t => new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   return back + `<div class="card"><div class="lrow" style="border:0"><span class="t"><b class="cond" style="font-size:24px;text-transform:uppercase">${esc(l.name)}</b><small>${l.members} member${l.members===1?'':'s'} · code ${esc(l.code)}</small></span><button class="mini on" id="lgInvite">Invite</button></div></div>
     ${xseg([['standings','Standings'],['chat','Chat']], X.lgTab, 'lgtab')}
-    ${X.lgTab==='chat' ? renderChat() : `<div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · return</span></div>${lbList(l.rows, 'profit', true)}</div>
+    ${X.lgTab==='chat' ? renderChat() : `<div class="card"><div class="lmh"><span>Standings</span><span class="muted small">this week · return</span></div>${lbList(l.rows, 'profit', true)}</div>${leagueProjCard()}
     ${l.past.length ? `<div class="card"><div class="lmh"><span>Past weeks</span></div>${l.past.map(p=>`<div class="lrow"><span class="t"><b>Week of ${esc(wk(p.week_start))}</b><small>Won by ${p.me?'you':esc(p.winner)}</small></span>${pm(Number(p.ret), pct1(Number(p.ret)))}</div>`).join('')}</div>` : ''}
     <button class="btn ghost" id="lgLeave" style="color:var(--danger)">Leave league</button>`}`;
 }
@@ -3703,6 +3808,37 @@ function slipStk(o, big){
       <small>Averaging ${s.avg.toFixed(1)} ${esc(unit)} · ${td ? 'scored' : under ? 'under' : 'over'} in ${s.k10} of the last ${s.n10} · ESPN, this season</small></div>`;
   }
   return h;
+}
+// BetSim model: how a player's stat could land tonight (NBA), from the game model's simulated games, with the pick's line
+const SIM_STAT = { player_points:['pts','points'], player_rebounds:['reb','rebounds'], player_assists:['ast','assists'], player_threes:['tpm','threes'], player_blocks:['blk','blocks'], player_steals:['stl','steals'] };
+function slipSim(o){
+  if (!o.player || isLive(o) || isFut(o) || sportId(matchOf(o))!=='nba' || o.point==null) return '';
+  const st = SIM_STAT[sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
+  const c = SIM.mods[o.match_id]; if (!c){ SIM.mods[o.match_id] = { d:null, at:0, busy:1 }; simModel(o.match_id).then(d=>{ if (d && S.slip.some(x=>x.match_id===o.match_id)) syncSlip(); }); return ''; }
+  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players].find(p=>pnorm(p.name)===pnorm(o.player)), h = pl && d.dists?.players?.[pl.id]?.[st[0]];
+  if (!h?.length) return '';
+  const n = h.reduce((a,b)=>a+b,0), line = Number(o.point), wins = v => under ? v < line : v > line;
+  const p = h.reduce((a,c,v)=>a+(wins(v)?c:0),0)/n;
+  return `<div class="lstkbox simsp">${distChart(h, line, wins, st[1])}<small>BetSim model: ${esc(o.player)} ${under ? 'stays under' : 'goes over'} ${num(line)} ${esc(st[1])} in about <b>${Math.round(p*100)}%</b> of ${n.toLocaleString()} simulated games. An estimate, not a price.</small></div>`;
+}
+// a histogram of simulated values; bars where the pick wins are filled, the line is marked
+function distChart(h, line, wins, unit){
+  const n = h.reduce((a,b)=>a+b,0); let lo = 0, hi = h.length-1, acc = 0;
+  for (let v=0; v<h.length; v++){ acc += h[v]; if (acc/n >= .005){ lo = v; break; } }
+  acc = 0; for (let v=h.length-1; v>=0; v--){ acc += h[v]; if (acc/n >= .005){ hi = v; break; } }
+  lo = Math.min(lo, Math.floor(line)); hi = Math.max(hi, Math.ceil(line));
+  const W=334, H=130, top=14, bot=22, k = hi-lo+1, slot = W/k, bw = Math.max(1, slot-2), base = H-bot, mx = Math.max(...h.slice(lo, hi+1)) || 1;
+  let bars = '', labs = '';
+  const step = k > 40 ? 10 : k > 20 ? 5 : k > 10 ? 2 : 1;
+  for (let v=lo; v<=hi; v++){ const x = (v-lo)*slot+1, y = base-((h[v]||0)/mx)*(base-top), q = Math.min(3, bw/2, base-y);
+    const fill = wins(v) ? 'var(--good)' : 'var(--line)';
+    bars += `<path d="M${x.toFixed(1)},${base} V${(y+q).toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${(x+q).toFixed(1)},${y.toFixed(1)} H${(x+bw-q).toFixed(1)} Q${(x+bw).toFixed(1)},${y.toFixed(1)} ${(x+bw).toFixed(1)},${(y+q).toFixed(1)} V${base} Z" style="fill:${fill}"><title>${v} ${esc(unit)}: ${((h[v]||0)/n*100).toFixed(1)}%</title></path>`;
+    if (v % step === 0) labs += `<text x="${Math.min(x+bw/2, W-1).toFixed(1)}" y="${H-6}" text-anchor="${x+bw/2 > W-10 ? 'end' : 'middle'}" font-size="10" font-weight="600" style="fill:var(--muted)">${v}</text>`; }
+  const lx = ((line-lo)+.5)*slot;
+  return `<svg class="plchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated ${esc(unit)}, from ${lo} to ${hi}. Line ${num(line)}.">
+    <line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--line)"/>${bars}
+    <line x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="${top-6}" y2="${base}" style="stroke:var(--text);stroke-width:2;stroke-dasharray:4 3"/>
+    <text x="${Math.min(W-4, lx+4).toFixed(1)}" y="${top}" font-size="11" font-weight="700" text-anchor="${lx > W-60 ? 'end' : 'start'}" style="fill:var(--text)">${num(line)}</text>${labs}</svg>`;
 }
 // key players: quarterbacks, and anyone the books offer props on for this game
 function keyPlayers(m){
@@ -4578,6 +4714,8 @@ function achList(prev = {}){
     ['double','2×','Double up','Get your balance to 2× what you started with.', prev.double ? 1 : bal >= start * 2 ? 1 : 0, 1],
     ['hair','½','By a hair','Win a spread or total by half a point.', B.filter(x=>achMargin(x)===0.5).length, 1],
     ['sharp','CL','Sharp','Beat the closing line on 10 bets.', sharp, 10],
+    ['beat','BB','Bad beat','Lose an NBA bet the BetSim model had at 90% or better during the game.', B.filter(isBadBeat).length, 1],
+    ['comeback','CB','Comeback','Win an NBA bet the BetSim model had under 10% during the game.', B.filter(isComeback).length, 1],
     ['limits','L','Know your limits','Set a daily, bet or parlay limit.', ['daily_limit','max_bet','max_legs'].some(k=>L[k]!=null) || prev.limits ? 1 : 0, 1],
   ];
   return A.map(([k,g,t,d,n,of])=>({ k, g, t, d, n: Math.min(n, of), of, got: n >= of }));
@@ -4682,7 +4820,9 @@ const PBP_SKIP = /timeout|^(end|start) (of )?(period|game|quarter|half|inning|ba
 async function xLoadBox(){
   const need = new Set(), sweat = S.tab==='bets' && S.bview==='sweat';
   const legs = list => (list || []).filter(x=>x.status==='pending' && !isFut(x)).flatMap(x=>x.legs || [x]);
-  for (const [l, own] of [...legs(S.bets).map(l=>[l, true]), ...legs(X.feed).map(l=>[l, false])]){
+  // open duel bets on the duel page: their live games' box scores feed the duel projection (market_key marks them as needing one)
+  const dl = S.tab==='profile' && S.ppage==='duel' && X.duel?.status==='active' ? X.duel.bets.filter(b=>b.status==='pending').map(b=>{ const g = X.duel.games.find(x=>x.id===b.match_id); return g && { ...b, home:g.home, away:g.away, commence_time:g.commence_time, market_key:'player_duel' }; }).filter(Boolean) : [];
+  for (const [l, own] of [...legs(S.bets).map(l=>[l, true]), ...legs(X.feed).map(l=>[l, false]), ...dl.map(l=>[l, false])]){
     if (!started(l)) continue;
     const k = l.away+'|'+l.home, g = S.live?.[k]; if (!g || g.state==='pre' || !g.id) continue;
     if (String(l.market_key || '').startsWith('player_') || (sweat && own)) need.add(k);
@@ -4716,6 +4856,7 @@ async function xLoadBox(){
     } catch {}
   }));
   pbpFlips(before);
+  if (sweat && Object.values(S.live || {}).some(g=>(g.sp || 'nfl')==='nba' && g.state==='in')) await xSimLive().catch(()=>false);
 }
 function propLive(l, score, clock){
   const mk = String(l.market_key || ''); if (!mk.startsWith('player_') || /_(q[1-4]|h[12])$/.test(mk)) return null;
@@ -4861,6 +5002,65 @@ function pbpFlips(before){
     }
   }
 }
+// ----- BetSim model (NBA): chance to hit, worked out in the browser -----
+// The model for each NBA game (sim_models, tuned before tip-off to the real spread, total and player prop lines) plays the
+// rest of the game out from the live score and box score 1,500 times. It's an estimate, labelled as one; it never sets a price.
+const SIM = { mods:{}, res:{}, ch:{}, lib:null };
+const simLib = () => SIM.lib ??= Promise.all([import('./sim/nba.js'), import('./sim/nbaprep.js')]).catch(e=>{ SIM.lib = null; throw e; });
+const simSecs = (per, clk) => { const [mm, ss] = String(clk || '0:0').split(':'), left = (Number(mm)||0)*60 + (parseFloat(ss)||0);
+  return per <= 4 ? (per-1)*720 + (720-left) : 2880 + (per-5)*300 + (300-left); };
+async function simModel(mid){
+  const c = SIM.mods[mid]; if (c && (c.d || Date.now()-c.at < 300e3)) return c.d;
+  let r = {}; try { r = await sb.rpc('get_sim_model', { p_match: mid }); } catch {}
+  SIM.mods[mid] = { d: r.data?.model ? r.data : null, at: Date.now() }; return SIM.mods[mid].d;
+}
+const simLegOf = (P, l, g, ix) => P.legFor({ market_key: l.market_key, label: l.sel_label, point: l.sel_point, player: l.sel_player }, { home: l.home, away: l.away }, ix);
+// the simulated rest of one game, from the live state (or from tip-off before it starts); cached per play
+async function simGame(l){
+  const [M, P] = await simLib(), d = await simModel(l.match_id); if (!d) return null;
+  const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], last = b?.plays?.at(-1);
+  if (g && g.state!=='pre' && !last) return null;   // in progress (or over) but no box score yet: no projection
+  const tag = g && g.state!=='pre' ? last.id+':'+last.hs+':'+last.as : 'pre', c = SIM.res[l.match_id];
+  if (c && c.tag===tag) return c;
+  const game = P.fromJSON(d.model), ix = P.playerIndex(game);
+  let from = null;
+  if (tag!=='pre'){
+    const box = {}, pv0 = (st, key) => Number(st?.[key]) || 0;
+    for (const [name, id] of Object.entries(b.ids || {})){ const st = b.stats[name];
+      box[id] = { pts:pv0(st,'points'), reb:pv0(st,'rebounds'), ast:pv0(st,'assists'), tpm:pv0(st,'threePointFieldGoalsMade'), stl:pv0(st,'steals'), blk:pv0(st,'blocks'), tov:pv0(st,'turnovers') }; }
+    from = { sec: Math.max(0, simSecs(last.per || 1, last.clk)), hs: Number(last.hs) || 0, as: Number(last.as) || 0, box };
+  }
+  const res = M.simulate(game, 1500, { seed: 7, from });
+  return SIM.res[l.match_id] = { tag, res, ix, M, P };
+}
+// chance a bet (single or parlay) wins: NBA legs only; settled parlay legs count as done
+async function simChance(x){
+  const legs = (x.legs || [x]).filter(l=>l.status!=='won' && l.status!=='void' && l.status!=='push');
+  if (legs.some(l=>l.status==='lost')) return 0;
+  if (!legs.length || legs.some(l=>(S.live?.[l.away+'|'+l.home]?.sp || sportId(matchOf(l)))!=='nba')) return null;
+  let p = 1;
+  for (const mid of [...new Set(legs.map(l=>l.match_id))]){
+    const L = legs.filter(l=>l.match_id===mid), sg = await simGame(L[0]); if (!sg) return null;
+    const hits = L.map(l=>{ const leg = simLegOf(sg.P, l, null, sg.ix); return leg && sg.M.legHits(sg.res, leg); });
+    if (hits.some(h=>!h)) return null;
+    p *= sg.M.jointChance(hits);
+  }
+  return p;
+}
+async function xSimLive(){
+  const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs || [x]).some(l=>{ const g = S.live?.[l.away+'|'+l.home]; return g && g.state==='in' && (g.sp || 'nfl')==='nba'; }));
+  let changed = false;
+  for (const x of open){ let p = null; try { p = await simChance(x); } catch {}
+    const k = String(x.id), was = SIM.ch[k]?.p; if (p==null){ if (SIM.ch[k]) { delete SIM.ch[k]; changed = true; } continue; }
+    if (was==null || Math.round(was*100)!==Math.round(p*100)){ SIM.ch[k] = { p, was: was ?? null, at: Date.now() }; changed = true; } }
+  return changed;
+}
+const simPct = p => p >= .995 ? '99%+' : p > 0 && p < .01 ? 'under 1%' : Math.round(p*100)+'%';
+function simChip(x){
+  const c = SIM.ch[String(x.id)]; if (!c) return '';
+  const d = c.was==null ? 0 : Math.round(c.p*100) - Math.round(c.was*100);
+  return `<div class="simch"><span>BetSim model</span><b class="xnum">${simPct(c.p)}</b><small>to hit${d ? ` <em class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}</em>` : ''}</small></div>`;
+}
 function renderSweat(){
   const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null));
   if (!open.length) return '<div class="empty"><b>Nothing to sweat</b>Your open bets show here with the live score once their games kick off.<br><button class="btn ghost" data-tab="games">Today’s games ›</button></div>';
@@ -4880,13 +5080,13 @@ function renderSweat(){
   const cardOf = ({ x, legs, dead, key })=>{
     if (!x.legs){ const s = legs[0].s, t = betTitle(x);
       return `<div class="card swc"><div class="top"><span class="t"><b>${esc(t.sel)}</b><small>${esc(t.market)} · ${esc(vs(x))}</small></span>${ret(x)}</div>
-        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}${pbpBox(x, legs)}</div>`; }
+        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}${simChip(x)}${pbpBox(x, legs)}</div>`; }
     const ok = legs.filter(q=>q.s.k==='won' || (q.s.k==='live' && q.s.good)).length, lost = legs.filter(q=>q.s.k==='lost').length, started1 = legs.some(q=>q.s.k!=='pre');
     const head = dead ? [`${lost} pick${lost===1?'':'s'} already lost`, 'Out'] : !started1 ? ['No picks started yet', 'Not started'] : [`${ok} of ${legs.length} picks on track`, key.s.text];
     return `<div class="card swc ${dead?'dead':''}"><div class="top"><span class="t"><b>${legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i></b><small>${money(x.stake).replace('.00','')} stake</small></span>${ret(x)}</div>
       <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
       ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
-      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}${pbpBox(x, legs)}</div>`;
+      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}${dead ? '' : simChip(x)}${pbpBox(x, legs)}</div>`;
   };
   const grpOf = r => { if (r.dead) return 'out'; const lv = r.legs.filter(q=>q.s.k==='live' || q.s.k==='unk'); if (!lv.length) return r.legs.some(q=>q.s.k==='won') ? 'ok' : 'pre';
     return lv.some(q=>isTight(q.s)) ? 'close' : lv.every(q=>q.s.k==='unk') ? 'play' : lv.every(q=>q.s.k==='unk' || q.s.good) ? 'ok' : 'back'; };
@@ -4957,11 +5157,22 @@ function renderCalc(){
       <div class="say" id="cvSay" style="border:0;padding-bottom:0"></div></div>
     <p class="disclaimer">Plain arithmetic on the price you type. Nothing here is a prediction.</p>`;
 }
+// Parlay breakdown for NBA same-game picks: legs multiplied vs the same-game price, the model's chance to hit, weakest leg
+function sgBreakdown(){
+  return sgGroups().map(L=>{ const q = S.sgq[sgKey(L)], m = matchOf(L[0]); if (!q?.price) return '';
+    const ch = id => q.legs?.find(l=>String(l.id)===String(id))?.chance, wk = L.find(o=>String(o.id)===String(q.weakest));
+    const corr = q.lift > 1.02 ? 'These picks tend to win together, so the price is lower than the legs multiplied.' : q.lift < 0.98 ? 'These picks tend to pull against each other, but the price never goes above the legs multiplied.' : 'These picks barely affect each other.';
+    return `<div class="sgb"><div class="berow"><span>Same game${m ? ' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)) : ''}</span><b class="xnum">${fmtOdds(q.price)}</b></div>
+      <small>Legs multiplied ${fmtOdds(q.product)} → same-game price ${fmtOdds(q.price)}. ${corr}</small>
+      ${L.map(o=>{ const c = ch(o.id); return `<div class="sgleg${wk && o.id===wk.id ? ' wk' : ''}"><span>${esc(fullSel(o))}${wk && o.id===wk.id ? ' <em>weakest leg</em>' : ''}</span><b>${c!=null ? Math.round(c*100)+'%' : '—'}</b></div>`; }).join('')}
+      <div class="berow"><span>All of them hit</span><b class="xnum">${(q.chance*100).toFixed(q.chance < .1 ? 1 : 0)}%</b></div>
+      <small class="muted">BetSim model estimate from 6,000 simulated games tuned to the real lines; 2% is held back for model error. Same-game parlays can’t be cashed out.</small></div>`; }).join('');
+}
 function xSlipBE(){
   const el = $('#slipBE'); if (!el) return; const n = S.slip.length, singles = n>1 && S.slipMode==='singles';
   if (!n || singles || S.slip.some(o=>o.gone)){ el.innerHTML = ''; return; }
   const d = n>1 ? parlayPrice() : Number(S.slip[0].price);
-  el.innerHTML = `<div class="berow"><span>Needs to win</span><b class="xnum">${beRate(d)}</b></div><span class="popbar amber"><i style="width:${Math.min(100,100/d).toFixed(1)}%"></i></span><small>of the time to break even at this price</small>`;
+  el.innerHTML = (n>1 ? sgBreakdown() : '') + `<div class="berow"><span>Needs to win</span><b class="xnum">${beRate(d)}</b></div><span class="popbar amber"><i style="width:${Math.min(100,100/d).toFixed(1)}%"></i></span><small>of the time to break even at this price</small>`;
 }
 
 // ----- 16. reactions and league chat -----
