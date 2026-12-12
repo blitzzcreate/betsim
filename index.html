@@ -380,6 +380,11 @@
   .psegs{display:flex;gap:4px;margin:8px 0 10px}.psegs i{flex:1;height:8px;border-radius:4px;background:currentColor}.psegs i.sw-pre{background:var(--card2)}.ptrk{font-weight:700;margin:2px 0 0}
   .dial{text-align:center;padding:16px 14px}.dial svg{display:block;margin:0 auto}.dial b{display:block;font-size:34px;line-height:1;margin-top:-34px}.dial small{color:var(--muted);font-size:12px}
   .swleg .t{display:flex;flex-direction:column;min-width:0}.swleg small{color:var(--muted);font-size:12px}
+  .pbp{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.pbp .last{display:flex;flex-direction:column;gap:1px}.pbp .last small{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--muted)}.pbp .last span{font-size:13px;line-height:1.35}
+  .pbp .more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:36px;margin-top:4px;background:none;border:0;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--text)}.pbp .more i{font-style:normal;color:var(--muted);transition:transform .2s}.pbp .more[aria-expanded=true] i{transform:rotate(180deg)}
+  .pbpl{list-style:none;margin:2px 0 0;padding:0}.pbpl li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0 8px 10px;border-top:1px solid var(--line);border-left:3px solid transparent;margin-left:-2px}.pbpl li.flip{border-left-color:currentColor}
+  .pbpl li small{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--muted)}.pbpl li span{font-size:13px;line-height:1.35;color:var(--text)}.pbpl li em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;align-self:start}
+  .pbpl .none{display:block;padding:8px 0;font-size:13px;color:var(--muted);border-left:0}
   .sgh{display:flex;align-items:center;gap:8px}.sgh b{font-size:24px}.sgh em{flex:1;text-align:center;font-style:normal;font-size:12px}
   .sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.side{background:var(--card2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}.side b{font-weight:700}.side span{display:flex;gap:4px;flex-wrap:wrap}
   .pjr{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.pjr span{color:var(--muted);min-width:0}.pjr b{white-space:nowrap;flex:none}
@@ -488,6 +493,10 @@
   nav.tabs .tb{position:absolute;top:-3px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 12px/18px Inter,sans-serif;letter-spacing:0;display:none}
   nav.tabs .td{position:absolute;top:1px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--bar);display:none}nav.tabs .td.show{display:block}
   nav.tabs .ti{width:52px}
+  .mvrow+.mvwhy{margin-top:-6px}  .mvwhy{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0 0 10px;min-height:32px;font:inherit;font-size:13px;font-weight:700;color:var(--muted)}.mvwhy i{font-style:normal;transition:transform .2s}.mvwhy[aria-expanded=true]{color:var(--text)}.mvwhy[aria-expanded=true] i{transform:rotate(180deg)}
+  .why{background:var(--card2);border-radius:12px;padding:10px 12px;margin:0 0 12px}.why ul{list-style:none;margin:0;padding:0}.why li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.why li:first-child{border-top:0;padding-top:2px}
+  .why li b{font-size:14px;font-weight:600;line-height:1.35}.why li small,.why p{font-size:12px;color:var(--muted);line-height:1.4}.why p{margin:8px 0 0}.why a{color:var(--text)}
+  .wtag{display:inline-block;font:700 10px/1 var(--ui,inherit);letter-spacing:.5px;padding:3px 6px;border-radius:5px;margin-right:6px;vertical-align:1px;background:var(--line);color:var(--text);font-style:normal}.wtag.inj{background:var(--danger);color:#fff}.wtag.fit{background:none;border:1px solid currentColor;color:var(--warn)}
   .mvft{font-family:var(--num);font-weight:700;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.mvft s{text-decoration:none;color:var(--muted)}.mvft i{font-style:normal;color:var(--muted);margin:0 5px}
   .card>.mvrow:first-child{border-top:0;padding-top:4px}
   .dmore{display:block;margin:8px 4px 0 auto;background:none;border:0;color:var(--text);font-weight:600;font-size:13px;padding:8px 0}.ldots{text-align:center;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding:3px 0}
@@ -616,6 +625,12 @@
   .plladder button{border:1px solid var(--line);border-radius:10px;font-family:var(--num);font-weight:700;font-size:16px;color:var(--text);min-height:40px;min-width:52px}.plladder button.on{border-color:var(--accent-ink);background:var(--t-won)}
   .stkchips{margin:0 -16px 8px;padding:0 16px}.stkseg{margin:0 0 12px}.stkcard{padding:2px 14px}.stkrow{display:flex;align-items:center;gap:10px;padding:8px 0}.stkrow+.stkrow{border-top:1px solid var(--line)}.stkwho{flex:1;min-width:0}.stkname{font-weight:600}.stkname .plb{min-height:28px}.stkwho small,.stkviz small{display:block;font-size:12px;color:var(--muted)}.stkviz{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.stkviz small{font-weight:700;white-space:nowrap}.stkrow .odd{flex:none;min-width:64px;min-height:44px}
   .plseg{margin:0 0 10px}.plsay{margin:0 0 8px}.plsay b{display:block;font-size:17px}.plsay small{font-size:12px;color:var(--muted)}
+  .achgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+  .ach{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .ach:not(.got){opacity:.62}.ach:not(.got) .achg{background:var(--card2);color:var(--muted)}
+  .achg{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--num);background:var(--accent);color:var(--onaccent);margin-bottom:4px}
+  .acht{font-weight:700;font-size:14px}.achd{font-size:12px;color:var(--muted);line-height:1.35;flex:1}.achw{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px}.ach.got .achw{color:var(--accent-ink)}
+  .achp{height:4px;border-radius:2px;background:var(--card2);overflow:hidden;margin-top:6px}.achp.big{height:6px;border-radius:3px}.achp i{display:block;height:100%;background:var(--accent-ink);border-radius:inherit}
   :root{--hot:#C2410C;--cold:#1D4ED8}[data-theme=dark]{--hot:#FF8A3D;--cold:#60A5FA}
   .ic-hot{fill:var(--hot);flex:none}.ic-cold{color:var(--cold);flex:none}
   .stkhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.stkhd .cond{display:flex;align-items:center;gap:6px;font-size:17px;letter-spacing:.02em}.stkhd small{color:var(--muted);font-size:12px;font-weight:600}
@@ -1299,6 +1314,7 @@ async function loadBets(){
   if (prev2 != null && !cheered){ const seen = new Set(JSON.parse(prev2)), fresh = done.filter(x=>!seen.has(String(x.id)));
     if (fresh.length) sfx(fresh.some(x=>x.status==='lost') ? 'loss' : 'refund'); }
   store.set(key2, JSON.stringify(done.slice(0,400).map(x=>String(x.id))));
+  try { achCheck(cheered ? 3000 : 0); } catch (e) { console.warn(e); }   // after a win message, not over it
   checkKickoffs(!S.kicked);
 }
 async function loadOutcomes(matchId){
@@ -2254,6 +2270,59 @@ function moverRows(){
   }
   return rows;
 }
+// ----- why did this line move: ESPN injury updates and team news from the two days before the move (free, no key) -----
+// Lines also move on betting action and sportsbook models, so this lists what was reported around the move and never claims a cause.
+const whyKey = (r, at='') => `${r.match_id}|${r.market_key}|${at}`; // not the side: a refresh can list the other side of the same move
+const WHY_HURT = /\b(out|injur\w*|questionable|doubtful|ruled|miss(es|ing)?|surgery|sidelined|day-to-day|illness|concussion|suspend\w*|returns? (from|after)|back from|activated|reserve|IR|sprain\w*|torn|fracture\w*|strain\w*|scratch\w*)\b/i;
+async function xLoadWhy(r){
+  const id = r.match_id; X.whyM ??= {}; if (X.whyM[id] !== undefined) return;
+  X.whyM[id] = 'loading';
+  try {
+    const m = S.matches.find(x=>x.id===id) || r, sp = sportId(m), SP0 = SPORTS[sp];
+    const sb0 = await espn(`${SP0.espn}/scoreboard?dates=${etDay(r.commence_time || m.commence_time)}${SP0.sbq}`);
+    const want = new Set([r.home, r.away]);
+    const ev = (sb0.events || []).find(e=>{ const c = e.competitions?.[0]?.competitors || []; return c.length===2 && c.every(x=>want.has(bookName(x.team, sp))); });
+    if (!ev){ X.whyM[id] = null; return; }
+    const teams = ev.competitions[0].competitors.map(x=>({ id:String(x.team.id), name:bookName(x.team, sp), espn:x.team.displayName }));
+    const [sum, ...news] = await Promise.all([espn(`${SP0.espn}/summary?event=${ev.id}`).catch(()=>({})), ...teams.map(t=>espn(`${SP0.espn}/news?team=${t.id}&limit=20`).catch(()=>({})))]);
+    const inj = [];
+    for (const g of sum.injuries || []){ const t = teams.find(x=>x.espn===g.team?.displayName || x.id===String(g.team?.id)); if (!t) continue;
+      for (const i of g.injuries || []) if (i.athlete?.displayName && i.date && !/^active$/i.test(i.status || ''))
+        inj.push({ team:t.name, name:i.athlete.displayName, pos:i.athlete.position?.abbreviation || '', status:i.status || '', what:i.details?.type || '', at:i.date }); }
+    const seen = new Set(), art = [];
+    news.forEach(n=>{ for (const a of n.articles || []){
+      const tn = (a.categories || []).filter(c=>c.type==='team').length;
+      // only stories about these teams: no previews, highlight clips, or league-wide roundups tagged with every team
+      if (!a.headline || !a.published || seen.has(a.headline) || /^(Preview|Media|Eticket)$/i.test(a.type || '') || tn > 4) continue;
+      seen.add(a.headline); art.push({ h:a.headline, at:a.published, hurt:WHY_HURT.test(a.headline), url:a.links?.web?.href || null, recap:/recap/i.test(a.type || '') }); } });
+    X.whyM[id] = { inj, art };
+  } catch { X.whyM[id] = null; }
+}
+// the side the line moved against: more points or a longer price for that side means the market thinks less of it
+function whyAgainst(r){
+  if (r.market_key==='totals') return null;
+  const up = r.market_key==='spreads' && Number(r.to_point)!==Number(r.from_point) ? Number(r.to_point) > Number(r.from_point) : Number(r.to_price) > Number(r.from_price);
+  return up ? r.label : r.label===r.home ? r.away : r.home;
+}
+function whyPanel(r){
+  const d = X.whyM?.[r.match_id];
+  if (d === undefined || d === 'loading') return '<div class="why"><p style="margin:0">Checking ESPN for injury reports and news…</p></div>';
+  if (d === null) return '<div class="why"><p style="margin:0">Couldn’t find this game on ESPN to check the news. Lines also move on betting action alone.</p></div>';
+  const t1 = new Date(r.changed_at).getTime(), t0 = t1 - 48*3600e3, near = at => { const t = new Date(at).getTime(); return t >= t0 && t <= t1 + 15*60e3; };
+  const when = at => { const h = (t1 - new Date(at).getTime())/3600e3; return h < 0 ? 'right around the move' : h < 1 ? 'under an hour before the move' : `${Math.round(h)} h before the move`; };
+  const against = whyAgainst(r);
+  const inj = d.inj.filter(i=>near(i.at)).sort((a,b)=>(b.team===against) - (a.team===against) || new Date(b.at) - new Date(a.at)).slice(0, 4);
+  const art = d.art.filter(a=>near(a.at)).sort((a,b)=>b.hurt - a.hurt || new Date(b.at) - new Date(a.at)).slice(0, 3);
+  if (!inj.length && !art.length) return `<div class="why"><p style="margin:0"><b style="color:var(--text)">No injury report or news for either team in the two days before this move.</b> A move without news usually comes from betting action: sharp bettors, or a lot of money landing on one side.</p></div>`;
+  const li = [...inj.map(i=>`<li><b><i class="wtag inj">${esc(i.status.toUpperCase())}</i>${esc(i.name)}${i.pos ? ` (${esc(i.pos)})` : ''}${i.team===against ? ' <i class="wtag fit">FITS THE MOVE</i>' : ''}</b><small>${esc(nick(i.team))}${i.what ? ` · ${esc(i.what.toLowerCase())}` : ''} · status updated ${when(i.at)}</small></li>`),
+    ...art.map(a=>`<li><b><i class="wtag">${a.hurt ? 'INJURY NEWS' : a.recap ? 'RESULT' : 'NEWS'}</i>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.h)}</a>` : esc(a.h)}</b><small>ESPN · ${when(a.at)}</small></li>`)];
+  return `<div class="why"><ul>${li.join('')}</ul><p>Reported in the two days before the line moved, from ESPN. Lines also move on betting action, so any of these may or may not be the reason.${inj.some(i=>i.team===against) ? ` “Fits the move” marks injuries on ${esc(nick(against))}, the side the line moved against.` : ''}</p></div>`;
+}
+function whyBit(r, at=''){
+  const k = whyKey(r, at), open = X.whyOpen?.has(k);
+  if (open && X.whyM?.[r.match_id] === undefined) xLoadWhy(r).then(()=>{ if (X.whyOpen?.has(k)) render(); }); // once per game, or it would render forever
+  return `<button class="mvwhy" data-why="${esc(k)}" aria-expanded="${!!open}">Why did it move? <i aria-hidden="true">⌄</i></button>${open ? whyPanel(r) : ''}`;
+}
 function renderMovers(){
   const rows = moverRows();
   if (!S.movers) return '<div class="loading">Loading line moves…</div>';
@@ -2269,8 +2338,9 @@ function mvParts(r){
 }
 function mvRow({r}){
     const { game, pt, title, a, b } = mvParts(r);
-    return `<button class="mvrow" data-game="${r.match_id}" aria-label="${esc(title)}, ${esc(game)}, from ${esc(a)} to ${esc(b)}"><span class="t"><b style="font-family:inherit;font-size:15px;font-weight:600">${esc(title)}</b><small>${esc(r.market_key==='totals' && pt ? 'Points total' : game)} · moved ${ago(r.changed_at)}</small></span><span class="mvft"><s>${esc(a)}</s><i>→</i>${esc(b)}</span></button>`;
+    return `<button class="mvrow" data-game="${r.match_id}" aria-label="${esc(title)}, ${esc(game)}, from ${esc(a)} to ${esc(b)}"><span class="t"><b style="font-family:inherit;font-size:15px;font-weight:600">${esc(title)}</b><small>${esc(r.market_key==='totals' && pt ? 'Points total' : game)} · moved ${ago(r.changed_at)}</small></span><span class="mvft"><s>${esc(a)}</s><i>→</i>${esc(b)}</span></button>` + whyBit(r);
 }
+
 function spark(vals, dir){
   if (vals.length<2) vals = [vals[0], vals[0]];
   const mn=Math.min(...vals), mx=Math.max(...vals), W=70, H=26;
@@ -2639,6 +2709,8 @@ document.addEventListener('click', async e=>{
   if (await xClick(t)) return;
   if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
   if (t.dataset.sport){ await setSport(t.dataset.sport); return; }
+  if (t.dataset.why){ const k = t.dataset.why; X.whyOpen ??= new Set(); X.whyOpen.has(k) ? X.whyOpen.delete(k) : X.whyOpen.add(k); render(); return; }
+  if (t.dataset.pbp){ const k = t.dataset.pbp; X.pbpOpen ??= new Set(); X.pbpOpen.has(k) ? X.pbpOpen.delete(k) : X.pbpOpen.add(k); render(); return; }
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
   else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); if (S.tab==='discover'){ await discLoad(); discSeen(); render(); } }
   else if (t.dataset.bet){ const k=t.dataset.bet; S.openBets.has(k) ? S.openBets.delete(k) : S.openBets.add(k); render();
@@ -2646,7 +2718,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.ladteam){ S.ladTeam=t.dataset.ladteam; render(); }
   else if (t.dataset.ppage!=null){ S.ppage=t.dataset.ppage || null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.bfilter){ S.bfilter=t.dataset.bfilter; render(); }
-  else if (t.dataset.bview){ S.bview=t.dataset.bview; S.scrub=null; render(); }
+  else if (t.dataset.bview){ S.bview=t.dataset.bview; S.scrub=null; render(); if (S.bview==='sweat') xLoadBox().then(()=>{ if (S.tab==='bets' && S.bview==='sweat') render(); }).catch(()=>{}); }
   else if (t.dataset.range){ S.range=t.dataset.range; S.scrub=null; render(); }
   else if (t.dataset.pt){ setScrub(Number(t.dataset.pt)); }
   else if (t.dataset.day){ S.day=t.dataset.day; if (S.gview!=='top25') S.gview='games'; render(); }
@@ -2798,6 +2870,7 @@ document.addEventListener('click', async e=>{
     const { data, error } = await sb.rpc('start_over', { p_player: pid, p_amount: amt });
     t.disabled = false;
     if (error) return toast(error.message);
+    try { localStorage.removeItem(achKey()); } catch {}
     const welcome = $('#startDlg').dataset.mode==='welcome';
     $('#startDlg').classList.remove('open'); setPlayer(data); await loadBets(); render();
     toast(welcome ? `You're starting with ${money(data.balance)} — good luck!` : `Fresh start: ${money(data.balance)}`);
@@ -3001,8 +3074,8 @@ function renderTop(){
   const rows = moverRows(); let html = '';
   if (rows.length){
     const r = rows[0].r, { game, pt, title, a, b } = mvParts(r), by = Math.abs(Number(r.to_point)-Number(r.from_point));
-    html += `<button class="card" data-game="${r.match_id}" style="display:block;width:100%;text-align:left;border:0;color:var(--text);font:inherit"><span class="gcap" style="display:block">TOP STORY</span>
-      <b style="display:block;margin-top:3px">${esc(title)} moved ${pt ? `${by===1 ? 'a full point' : by===0.5 ? 'half a point' : num(by)+' points'}, to ${esc(b)}` : `from ${esc(a)} to ${esc(b)}`}</b><small class="muted">Biggest move on the board in the last 24 hours · ${esc(game)}</small></button>`;
+    html += `<div class="card" style="padding-bottom:0"><button data-game="${r.match_id}" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0 0 8px;color:var(--text);font:inherit"><span class="gcap" style="display:block">TOP STORY</span>
+      <b style="display:block;margin-top:3px">${esc(title)} moved ${pt ? `${by===1 ? 'a full point' : by===0.5 ? 'half a point' : num(by)+' points'}, to ${esc(b)}` : `from ${esc(a)} to ${esc(b)}`}</b><small class="muted">Biggest move on the board in the last 24 hours · ${esc(game)}</small></button>${whyBit(r, 'top')}</div>`;
     html += sec('BIGGEST LINE MOVES', 'movers', 'Movers') + `<div class="card">${rows.slice(0,5).map(mvRow).join('')}</div>`;
   }
   const ranked = lbRank(X.lb, 'profit', false), at = ranked.findIndex(r=>r.me);
@@ -4465,7 +4538,75 @@ function insCashOut(){
 }
 
 // ----- wiring -----
-const XPAGES = { friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
+// ===== achievements: worked out from your own bets on this device; nothing is invented =====
+const achKey = () => 'betsim_ach_'+pid;
+function achMargin(x){
+  // how much a won single spread/total cleared by, from the final score
+  if (x.legs || !['spreads','totals'].includes(x.market_key) || x.status!=='won' || x.cashed) return null;
+  const hs = Number(x.home_score), as = Number(x.away_score), pt = Number(x.sel_point);
+  if (x.home_score==null || x.away_score==null || !Number.isFinite(hs) || !Number.isFinite(as) || !Number.isFinite(pt)) return null;
+  if (x.market_key==='spreads') return (x.sel_label===x.home ? hs - as : as - hs) + pt;
+  return x.sel_label==='Over' ? hs + as - pt : x.sel_label==='Under' ? pt - hs - as : null;
+}
+function achList(prev = {}){
+  const B = S.bets || [], W = B.filter(x=>x.status==='won' && !x.cashed), cnt = f => B.filter(f).length;
+  const settled = B.filter(x=>(x.status==='won' || x.status==='lost') && !x.cashed && x.settled_at).sort((a,b)=>new Date(a.settled_at)-new Date(b.settled_at));
+  let run = 0, best = 0; for (const x of settled){ run = x.status==='won' ? run + 1 : 0; best = Math.max(best, run); }
+  const sports = new Set(B.flatMap(x=>x.legs?.length ? x.legs.map(l=>l.sport) : [x.sport]).filter(Boolean));
+  const start = Number(S.player?.starting_balance ?? 100) || 100, bal = Number(S.player?.balance ?? 0), L = X.limits || {};
+  const sharp = X.close ? B.filter(x=>clv(x)?.r > 0).length : 0;
+  const A = [
+    ['first','1','First bet','Place any bet.', B.length, 1],
+    ['win','W','First win','Win a bet that you let ride to the end.', W.length, 1],
+    ['parlay','+','Parlay builder','Place a parlay.', cnt(x=>x.legs), 1],
+    ['parlay3','3L','Parlay hit','Win a parlay with 3 or more legs.', W.filter(x=>x.legs?.length >= 3).length, 1],
+    ['long','5×','Long shot','Win a bet at decimal odds of 5.0 (+400) or longer.', W.filter(x=>Number(x.odds) >= 5).length, 1],
+    ['dog','UD','Underdog','Win 5 moneyline bets on the underdog (+100 or longer).', W.filter(x=>x.market_key==='h2h' && !x.legs && Number(x.odds) >= 2).length, 5],
+    ['heat','5','Heater','Win 5 bets in a row (cash-outs don’t count either way).', best, 5],
+    ['fire','10','On fire','Win 10 bets in a row.', best, 10],
+    ['props','P','Prop hunter','Win 10 player prop bets.', W.filter(x=>x.sel_player && !x.legs).length, 10],
+    ['live','●','In-game','Place a bet while the game is on.', cnt(x=>isLive(x) || x.legs?.some(isLive)), 1],
+    ['fut','F','Futures','Place a futures bet.', cnt(x=>isFut(x) || x.legs?.some(isFut)), 1],
+    ['cash','$','Took the money','Cash out a bet.', cnt(x=>x.cashed), 1],
+    ['sports','4','All-rounder','Bet on 4 different sports.', sports.size, 4],
+    ['reg','25','Regular','Place 25 bets.', B.length, 25],
+    ['vet','100','Veteran','Place 100 bets.', B.length, 100],
+    ['green','↑','In the green','Get your balance to 1.25× what you started with.', prev.green ? 1 : bal >= start * 1.25 ? 1 : 0, 1],
+    ['double','2×','Double up','Get your balance to 2× what you started with.', prev.double ? 1 : bal >= start * 2 ? 1 : 0, 1],
+    ['hair','½','By a hair','Win a spread or total by half a point.', B.filter(x=>achMargin(x)===0.5).length, 1],
+    ['sharp','CL','Sharp','Beat the closing line on 10 bets.', sharp, 10],
+    ['limits','L','Know your limits','Set a daily, bet or parlay limit.', ['daily_limit','max_bet','max_legs'].some(k=>L[k]!=null) || prev.limits ? 1 : 0, 1],
+  ];
+  return A.map(([k,g,t,d,n,of])=>({ k, g, t, d, n: Math.min(n, of), of, got: n >= of }));
+}
+function achCheck(after = 0){
+  if (!pid || !S.bets) return;
+  const raw = store.get(achKey()), prev = raw ? JSON.parse(raw) : null, list = achList(prev || {}), now = Date.now(), next = {};
+  // sharp and limits need data that loads later (closing lines, limits): the first time that data is seen, record quietly; keep them once earned
+  const late = { sharp: ['_clv', !!X.close], limits: ['_lim', !!X.limits] }, quiet = new Set();
+  for (const [k, [m, ready]] of Object.entries(late)){ if (prev?.[m] || ready) next[m] = 1; if (!prev?.[m]) quiet.add(k); }
+  for (const a of list) if (a.got) next[a.k] = prev?.[a.k] ?? (prev && !quiet.has(a.k) ? now : 0);
+  for (const k of Object.keys(late)) if (prev?.[k] != null && next[k] == null) next[k] = prev[k];
+  store.set(achKey(), JSON.stringify(next));
+  if (!prev) return;   // first look on this device: record what is already earned, quietly
+  const fresh = list.filter(a=>a.got && prev[a.k] == null && !quiet.has(a.k));
+  if (!fresh.length) return;
+  const say = () => { toast(fresh.length === 1 ? `Achievement unlocked: ${fresh[0].t}` : `${fresh.length} achievements unlocked: ${fresh.map(a=>a.t).join(', ')}`); sfx('win'); };
+  after ? setTimeout(say, after) : say();
+}
+function achEarned(){ try { return JSON.parse(store.get(achKey()) || '{}'); } catch { return {}; } }
+async function xLoadAch(){ await Promise.all([xLoadClose(), xLoadLimits()]); achCheck(); }
+function renderAch(){
+  const have = achEarned(), list = achList(have).map(a=>({ ...a, got: a.got || have[a.k] != null })), n = list.filter(a=>a.got).length;
+  const tile = a => `<div class="ach${a.got ? ' got' : ''}"><div class="achg" aria-hidden="true">${esc(a.g)}</div><div class="acht">${esc(a.t)}</div><div class="achd">${esc(a.d)}</div>
+    ${a.got ? `<div class="achw">${have[a.k] ? 'Earned '+new Date(have[a.k]).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'Earned'}</div>`
+      : a.of > 1 ? `<div class="achp"><i style="width:${Math.round(a.n/a.of*100)}%"></i></div><div class="achw">${a.n} / ${a.of}</div>` : `<div class="achw">Locked</div>`}</div>`;
+  return `<button class="back" data-ppage="">‹ Profile</button>
+    <div class="card"><div class="lmh"><span>Achievements</span><span>${n} of ${list.length}</span></div><div class="achp big"><i style="width:${Math.round(n/list.length*100)}%"></i></div></div>
+    <div class="achgrid">${[...list.filter(a=>a.got), ...list.filter(a=>!a.got).sort((a,b)=>b.n/b.of - a.n/a.of)].map(tile).join('')}</div>
+    <p class="disclaimer">Worked out from your own bets. Unlock dates are kept on this device; starting over clears them.</p>`;
+}
+const XPAGES = { ach:[renderAch, xLoadAch, 'ACHIEVEMENTS'], friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
   limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'],
   privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'] };
 function xProfileRows(row){
@@ -4473,7 +4614,7 @@ function xProfileRows(row){
   const nl = ['daily_limit','max_bet','max_legs'].filter(k=>L[k]!=null).length;
   return `<div class="list">${row('friends','Friends & duels', req ? req+' waiting' : live ? live+' live duel'+(live>1?'s':'') : X.fr ? X.fr.friends.length+' friend'+(X.fr.friends.length===1?'':'s') : '')}${row('leagues','Leagues', X.leagues ? (X.leagues.length || 'None')+'' : '')}${row('privacy','Public profile', Y.prefs ? (Y.prefs.is_public ? 'On' : 'Off') : '')}</div>
     <div class="list">${row('limits','Limits', nl ? nl+' set' : 'Off')}${row('break','Take a break', onBreak() ? 'Until '+onBreak().toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '')}${row('check','Reality check','')}</div>
-    <div class="list">${row('calc','Calculator','Payouts and odds')}</div>`;
+    <div class="list">${row('ach','Achievements', (()=>{ const h = achEarned(); return S.bets ? achList(h).filter(a=>a.got || h[a.k] != null).length+' of '+achList().length : ''; })())}${row('calc','Calculator','Payouts and odds')}</div>`;
 }
 
 // ===== sweat screen, closing line, calculator, reactions, league chat =====
@@ -4516,41 +4657,75 @@ const PSTAT = {
   assists:[p=>pv(p,'defensive.totalTackles') - pv(p,'defensive.soloTackles'),'assists'], defensive_interceptions:[p=>pv(p,'interceptions.interceptions'),'INTs'],
   field_goals:[p=>pv(p,'kicking.fieldGoalsMade'),'field goals'], kicking_points:[p=>pv(p,'kicking.totalKickingPoints'),'kicking pts'], pats:[p=>pv(p,'kicking.extraPointsMade'),'extra pts'],
 };
+// basketball and hockey box scores (sportsbook stat name -> how to read it); names differ by sport ("assists" is a tackle in football)
+const dbl = p => ['points','rebounds','assists','steals','blocks'].filter(k=>pv(p,k)>=10).length;
+const BSTAT = {
+  points:[p=>pv(p,'points'),'pts'], rebounds:[p=>pv(p,'rebounds'),'reb'], assists:[p=>pv(p,'assists'),'ast'], threes:[p=>pv(p,'threePointFieldGoalsMade'),'threes'],
+  steals:[p=>pv(p,'steals'),'steals'], blocks:[p=>pv(p,'blocks'),'blocks'], blocks_steals:[p=>pv(p,'blocks','steals'),'blk+stl'],
+  points_rebounds:[p=>pv(p,'points','rebounds'),'pts+reb'], points_assists:[p=>pv(p,'points','assists'),'pts+ast'], rebounds_assists:[p=>pv(p,'rebounds','assists'),'reb+ast'],
+  points_rebounds_assists:[p=>pv(p,'points','rebounds','assists'),'pts+reb+ast'], field_goals:[p=>pv(p,'fieldGoalsMade'),'shots made'], field_goals_attempted:[p=>pv(p,'fieldGoalsAttempted'),'shots taken'],
+  threes_attempts:[p=>pv(p,'threePointFieldGoalsAttempted'),'threes taken'], double_double:[p=>dbl(p)>=2?1:0,'double-double'], triple_double:[p=>dbl(p)>=3?1:0,'triple-double'],
+};
+const HSTAT = {
+  goals:[p=>pv(p,'goals'),'goals'], goal_scorer_anytime:[p=>pv(p,'goals'),'goals'], assists:[p=>pv(p,'assists'),'assists'], points:[p=>pv(p,'goals','assists'),'points'],
+  shots_on_goal:[p=>pv(p,'shotsTotal'),'shots'], blocked_shots:[p=>pv(p,'blockedShots'),'blocks'], total_saves:[p=>pv(p,'saves'),'saves'],
+};
+const fam = sp => ({ nba:'bb', ncaab:'bb', nhl:'hk', mlb:'mlb' })[sp] || 'fb';
+const STATS = { fb:PSTAT, bb:BSTAT, hk:HSTAT, mlb:{} };
+// the plays worth showing: no clock stoppages, period markers or single pitches
+const PBP_SKIP = /timeout|^(end|start) (of )?(period|game|quarter|half|inning|batter)|^(period|game) (start|end)|^end game|^pitch \d|enters the game for|subbing (in|out)/i;
+// one ESPN summary per live game you have a bet on: box score (player props) and play-by-play (the tracker on Sweat).
+// Games with only game-line bets are fetched while Sweat is open; games with a player prop whenever scores refresh.
 async function xLoadBox(){
-  const need = new Set();
-  const pool = [...(S.bets || []), ...(X.feed || [])].filter(x=>x.status==='pending').flatMap(x=>x.legs || [x]);
-  for (const l of pool)
-    if (String(l.market_key || '').startsWith('player_') && started(l)){ const g = S.live?.[l.away+'|'+l.home]; if (g && g.state!=='pre' && g.id && (g.sp || 'nfl')==='nfl') need.add(l.away+'|'+l.home); }
+  const need = new Set(), sweat = S.tab==='bets' && S.bview==='sweat';
+  const legs = list => (list || []).filter(x=>x.status==='pending' && !isFut(x)).flatMap(x=>x.legs || [x]);
+  for (const [l, own] of [...legs(S.bets).map(l=>[l, true]), ...legs(X.feed).map(l=>[l, false])]){
+    if (!started(l)) continue;
+    const k = l.away+'|'+l.home, g = S.live?.[k]; if (!g || g.state==='pre' || !g.id) continue;
+    if (String(l.market_key || '').startsWith('player_') || (sweat && own)) need.add(k);
+  }
   X.box ??= {};
+  const before = Object.fromEntries([...need].map(k=>[k, X.box[k]?.plays?.at(-1)?.id]));
   await Promise.all([...need].map(async k=>{
     const g = S.live[k], c = X.box[k]; if (c && (c.final || Date.now() - c.at < 20000)) return;
     try {
-      const s = await (await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.id)).json();
-      const stats = {}, num = v => parseFloat(String(v)) || 0;
+      const f = fam(g.sp || 'nfl'), s = await espn(`${SPORTS[g.sp || 'nfl'].espn}/summary?event=${g.id}`);
+      const stats = {}, names = {}, ids = {}, num = v => parseFloat(String(v)) || 0;
       for (const team of s.boxscore?.players || []) for (const grp of team.statistics || []) for (const a of grp.athletes || []){
         const name = pnorm(a.athlete?.displayName); if (!name) continue;
-        const p = stats[name] ??= {};
-        (grp.keys || []).forEach((key, i)=>{ const raw = a.stats?.[i] ?? '0';
-          if (key.includes('/')){ const [x, y] = String(raw).split('/').map(Number), [kx, ky] = key.split('/'); p[grp.name+'.'+kx] = x || 0; p[grp.name+'.'+ky] = y || 0; }
-          else p[grp.name+'.'+key] = num(raw); });
+        if (a.athlete.id){ names[a.athlete.id] = a.athlete.displayName; ids[name] = String(a.athlete.id); }
+        const p = stats[name] ??= {}, pre = f==='fb' ? grp.name+'.' : f==='mlb' ? (grp.type || '')+'.' : '';
+        (grp.keys || []).forEach((key, i)=>{ const raw = a.stats?.[i] ?? '0', sep = key.includes('/') ? '/' : key.includes('-') ? '-' : null;
+          if (sep){ const [x, y] = String(raw).split(sep).map(Number), [kx, ky] = key.split(sep); p[pre+kx] = x || 0; p[pre+ky] = y || 0; }
+          else p[pre+key] = num(raw); });
       }
+      const raw = f==='fb' ? [...(s.drives?.previous || []), ...(s.drives?.current ? [s.drives.current] : [])].flatMap(d=>d.plays || []) : s.plays || [];
+      const seen = new Set(), plays = [];
+      for (const q of raw){ const t = String(q.text ?? '').trim(), id = String(q.id ?? plays.length);
+        if (!t || seen.has(id) || (!q.scoringPlay && (PBP_SKIP.test(q.type?.text || '') || PBP_SKIP.test(t)))) continue; seen.add(id);
+        plays.push({ id, t, per:q.period?.number ?? null, clk:q.clock?.displayValue ?? null, hs:Number(q.homeScore), as:Number(q.awayScore), sc:!!q.scoringPlay,
+          ids:(q.participants || []).map(x=>String(x.athlete?.id ?? '')).filter(Boolean) }); }
+      // who scored: football from the scoring summary (touchdowns), basketball from the first made basket
       const scorers = [];
-      for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
-      X.box[k] = { at: Date.now(), final: g.state==='post', stats, scorers };
+      if (f==='fb') for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
+      if (f==='bb'){ const fb = plays.find(q=>q.sc && q.ids[0]); if (fb && names[fb.ids[0]]) scorers.push(pnorm(names[fb.ids[0]])); }
+      X.box[k] = { at: Date.now(), final: g.state==='post', sp: g.sp || 'nfl', stats, scorers, ids, plays: plays.slice(-500) };
     } catch {}
   }));
+  pbpFlips(before);
 }
 function propLive(l, score, clock){
   const mk = String(l.market_key || ''); if (!mk.startsWith('player_') || /_(q[1-4]|h[12])$/.test(mk)) return null;
   const b = X.box?.[l.away+'|'+l.home]; if (!b) return null;
-  const stat = mk.slice(7).replace(/_alternate$/,''), who = pnorm(l.sel_player || l.sel_label);
-  if (stat==='1st_td'){
-    if (!b.scorers.length) return { k:'live', good:false, amber:true, text:'No TD yet', close:1, w:10, score, clock };
+  const stat = mk.slice(7).replace(/_alternate$/,''), who = pnorm(l.sel_player || l.sel_label), f = fam(b.sp || 'nfl'), T = STATS[f];
+  if (stat==='1st_td' || (stat==='first_basket' && f==='bb')){
+    const what = f==='bb' ? 'basket' : 'TD';
+    if (!b.scorers.length) return { k:'live', good:false, amber:true, text:`No ${what} yet`, close:1, w:10, score, clock };
     const hit = b.scorers[0]===who; return { k: hit?'won':'lost', good:hit, text: hit ? 'Scored first' : 'Someone else scored first', close:99, w:100, score, clock };
   }
   let v, unit;
-  if (stat==='anytime_td' || stat==='tds_over'){ v = b.scorers.filter(n=>n===who).length; unit = v===1 ? 'TD' : 'TDs'; }
-  else if (PSTAT[stat]){ v = PSTAT[stat][0](b.stats[who] || {}); unit = PSTAT[stat][1]; }
+  if (f==='fb' && (stat==='anytime_td' || stat==='tds_over')){ v = b.scorers.filter(n=>n===who).length; unit = v===1 ? 'TD' : 'TDs'; }
+  else if (T[stat]){ v = T[stat][0](b.stats[who] || {}); unit = T[stat][1]; }
   else return null;
   const pt = l.sel_point==null ? null : Number(l.sel_point), target = pt==null ? 1 : Math.floor(pt) + 1, against = /^(under|no)$/i.test(l.sel_label);
   const prog = pt==null ? (v ? `${v} ${unit}` : `No ${unit.replace(/s$/,'')} yet`) : `${v} / ${pt} ${unit}`;
@@ -4613,6 +4788,76 @@ function xProjected(){
       more.length ? line(`${more.length} more live bet${more.length===1?'':'s'}`, '+'+m0(more.reduce((a,r)=>a+r.v,0))) : ''}${pre ? line('Bets not started · stake back', '+'+m0(pre)+' back') : ''}</div>
     <p class="muted small" style="margin:8px 0 0">Counts live bets as they stand now and hands back the stake on bets that have not started or cannot be called yet. Not a prediction.</p></div>`;
 }
+// ----- live bet tracker: the plays that moved each open bet (ESPN play-by-play, loaded by xLoadBox) -----
+const perTxt = (sp, n) => { if (n==null) return ''; const f = fam(sp);
+  if (f==='hk') return n<=3 ? `P${n}` : n===4 ? 'OT' : n===5 ? 'SO' : `${n-3}OT`;
+  if (sp==='ncaab') return n<=2 ? `H${n}` : n===3 ? 'OT' : `${n-2}OT`;
+  if (f==='mlb') return `Inning ${n}`;
+  return n<=4 ? `Q${n}` : n===5 ? 'OT' : `${n-4}OT`; };
+// where a full-game pick stands at a given score
+function lineAt(l, as, hs){
+  const mine = l.sel_label===l.home ? hs - as : as - hs, tot = hs + as, pt = Number(l.sel_point), d = n => ptxt(n).replace(/ pts?$/,'');
+  if (l.market_key==='h2h') return { good: mine>0, tie: mine===0, text: mine>0 ? `Winning by ${mine}` : mine<0 ? `Losing by ${-mine}` : 'Tied' };
+  if (l.market_key==='spreads'){ const m = mine + pt; return { good: m>0, tie: m===0, text: m>0 ? `Covering by ${d(m)}` : m<0 ? `Short by ${d(m)}` : 'Push as it stands' }; }
+  if (l.market_key==='totals'){ const over = l.sel_label==='Over', m = tot - pt;
+    return over ? { good: m>0, text: m>0 ? `Over · ${tot} total` : `${tot} of ${pt}` } : { good: m<0, text: m<0 ? `Under · ${tot} of ${pt}` : `Over the line · ${tot}` }; }
+  return null;
+}
+const plain = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/\s+/g,' ').trim();
+// does a play involve the pick's player? Basketball and hockey tag players by id; football names them in the text ("J.Addison pass")
+function playFor(q, l, b){
+  const nm = plain(l.sel_player); if (!nm) return false;
+  const id = b.ids?.[pnorm(l.sel_player)]; if (id && q.ids.includes(id)) return true;
+  const w = nm.split(' '), t = plain(q.t), last = w.at(-1);
+  return t.includes(nm) || (w.length > 1 && (t.includes(`${w[0][0]}.${last}`) || t.includes(`${w[0][0]}. ${last}`)));
+}
+// the plays that matter to one pick, oldest first: scoring plays for game lines (with where the pick stood after each), the player's plays for a prop
+function legPlays(l, b){
+  const mk = String(l.market_key || '');
+  if (l.sel_player) return b.plays.filter(q=>playFor(q, l, b)).map(q=>({ q }));
+  const sc = b.plays.filter(q=>q.sc && Number.isFinite(q.hs) && Number.isFinite(q.as));
+  if (!FULL.has(mk)) return sc.map(q=>({ q }));
+  let prev = lineAt(l, 0, 0);
+  return sc.map(q=>{ const st = lineAt(l, q.as, q.hs), flip = !!prev && st.good!==prev.good && !st.tie; prev = st; return { q, st, flip }; });
+}
+const gameKey = l => l.away+'|'+l.home;
+function pbpBox(x, legs){
+  const L = legs.map(q=>q.l).filter(l=>started(l) && X.box?.[gameKey(l)]?.plays?.length);
+  if (!L.length) return '';
+  const id = String(x.id), open = X.pbpOpen?.has(id), many = (x.legs || []).length > 1;
+  const short = l => fullSel({ market_key:l.market_key, label:l.sel_label, player:l.sel_player, point:l.sel_point });
+  // newest play of the bet's games: the game whose pick is nearest to the edge comes first
+  const b0 = X.box[gameKey(L[0])], last = b0.plays.at(-1), g0 = L[0];
+  const lastRow = last ? `<div class="last"><small>LAST PLAY · ${esc([perTxt(b0.sp, last.per), last.clk].filter(Boolean).join(' '))}${L.length > 1 ? ' · ' + esc(vs(g0)) : ''}</small><span>${esc(last.t)}</span></div>` : '';
+  const items = [];
+  // basketball scores every possession: a game-line pick lists the swings plus the last few baskets
+  for (const l of L){ const b = X.box[gameKey(l)], all = legPlays(l, b), busy = fam(b.sp)==='bb' && !l.sel_player;
+    all.forEach((it, i)=>{ if (!busy || it.flip || i >= all.length - 6) items.push({ ...it, l, b, i }); }); }
+  items.sort((a, c)=>L.indexOf(a.l) - L.indexOf(c.l) || c.i - a.i);
+  const n = items.length;
+  const row = it => { const q = it.q, cls = it.st ? 'sw-' + (it.st.tie ? 'warn' : it.st.good ? 'ok' : 'no') : '';
+    const tag = it.st ? (it.flip ? 'Now ' + it.st.text.charAt(0).toLowerCase() + it.st.text.slice(1) : it.st.text) : many ? short(it.l) : it.l.sel_player ? 'Your player' : '';
+    const sc = Number.isFinite(q.as) && Number.isFinite(q.hs) ? ` · ${nick(it.l.away)} ${q.as}–${q.hs} ${nick(it.l.home)}` : '';
+    return `<li class="${cls} ${it.flip ? 'flip' : ''}"><small>${esc([perTxt(it.b.sp, q.per), q.clk].filter(Boolean).join(' '))}${esc(sc)}</small><span>${esc(q.t)}</span><em>${esc(tag)}</em></li>`; };
+  const list = open ? `<ol class="pbpl">${n ? items.slice(0, 15).map(row).join('') : '<li class="none">No plays for this bet yet.</li>'}</ol>` : '';
+  const flips = items.filter(it=>it.flip).length;
+  return `<div class="pbp">${lastRow}<button class="more" data-pbp="${esc(id)}" aria-expanded="${!!open}"><span>${n ? `${n} play${n===1?'':'s'} for this bet${flips ? ` · ${flips} swing${flips===1?'':'s'}` : ''}` : 'Play by play'}</span><i aria-hidden="true">⌄</i></button>${list}</div>`;
+}
+// a scoring play that flips one of your picks (covering → short, winning → losing) gets a toast, while the app is open
+function pbpFlips(before){
+  if (document.visibilityState!=='visible') return;
+  for (const x of S.bets || []){
+    if (x.status!=='pending' || isFut(x)) continue;
+    for (const l of x.legs || [x]){
+      const k = gameKey(l), b = X.box?.[k]; if (!b?.plays?.length || !FULL.has(l.market_key) || before[k]==null || before[k]===b.plays.at(-1).id) continue;
+      const at = b.plays.findIndex(q=>q.id===before[k]), fresh = new Set(b.plays.slice(at + 1).map(q=>q.id));
+      const hit = legPlays(l, b).filter(it=>it.flip && fresh.has(it.q.id)).at(-1); if (!hit) continue;
+      const sel = fullSel({ market_key:l.market_key, label:l.sel_label, player:l.sel_player, point:l.sel_point });
+      toast(`${sel}: now ${hit.st.text.charAt(0).toLowerCase() + hit.st.text.slice(1)} · ${hit.q.t.length > 60 ? hit.q.t.slice(0, 58) + '…' : hit.q.t}`);
+      sfx(hit.st.good ? 'add' : 'remove'); return;
+    }
+  }
+}
 function renderSweat(){
   const open = S.bets.filter(x=>x.status==='pending' && !isFut(x) && (x.legs ? x.legs.length : x.outcome_id!=null));
   if (!open.length) return '<div class="empty"><b>Nothing to sweat</b>Your open bets show here with the live score once their games kick off.<br><button class="btn ghost" data-tab="games">Today’s games ›</button></div>';
@@ -4632,13 +4877,13 @@ function renderSweat(){
   const cardOf = ({ x, legs, dead, key })=>{
     if (!x.legs){ const s = legs[0].s, t = betTitle(x);
       return `<div class="card swc"><div class="top"><span class="t"><b>${esc(t.sel)}</b><small>${esc(t.market)} · ${esc(vs(x))}</small></span>${ret(x)}</div>
-        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}</div>`; }
+        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}${pbpBox(x, legs)}</div>`; }
     const ok = legs.filter(q=>q.s.k==='won' || (q.s.k==='live' && q.s.good)).length, lost = legs.filter(q=>q.s.k==='lost').length, started1 = legs.some(q=>q.s.k!=='pre');
     const head = dead ? [`${lost} pick${lost===1?'':'s'} already lost`, 'Out'] : !started1 ? ['No picks started yet', 'Not started'] : [`${ok} of ${legs.length} picks on track`, key.s.text];
     return `<div class="card swc ${dead?'dead':''}"><div class="top"><span class="t"><b>${legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i></b><small>${money(x.stake).replace('.00','')} stake</small></span>${ret(x)}</div>
       <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
       ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
-      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}</div>`;
+      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}${pbpBox(x, legs)}</div>`;
   };
   const grpOf = r => { if (r.dead) return 'out'; const lv = r.legs.filter(q=>q.s.k==='live' || q.s.k==='unk'); if (!lv.length) return r.legs.some(q=>q.s.k==='won') ? 'ok' : 'pre';
     return lv.some(q=>isTight(q.s)) ? 'close' : lv.every(q=>q.s.k==='unk') ? 'play' : lv.every(q=>q.s.k==='unk' || q.s.good) ? 'ok' : 'back'; };
