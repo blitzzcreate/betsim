@@ -1,0 +1,8 @@
+-- One pick per game in a parlay (applied as migration "parlay_one_pick_per_game").
+-- Picks from the same game tend to win or lose together, so multiplying their prices overpays. Until same-game parlays
+-- have their own price, place_parlay() rejects two picks with the same match_id (this replaces the narrower pick_groups()
+-- overlap check; pick_groups() is kept for reference). index.html mirrors it in related(). Parlays placed before this stay as placed.
+-- Full function: see the migration; the change is the check below, in place of the pick_groups() overlap test.
+--   select ... from outcomes a join outcomes b on a.match_id = b.match_id and a.id < b.id
+--    where a.id = any(p_outcomes) and b.id = any(p_outcomes) limit 1;
+--   -> raise exception 'A parlay holds one pick per game: % and % are from the same game'

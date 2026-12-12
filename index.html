@@ -2156,7 +2156,9 @@ function pickGroups(key, player){
   if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
 }
-const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && pickGroups(a.market_key,a.player).some(g=>pickGroups(b.market_key,b.player).includes(g));
+// For now a parlay holds one pick per game: same-game picks move together, and multiplying their odds would overpay
+// (mirrors place_parlay() in the database). pickGroups() still names how picks overlap.
+const related = (a, b) => a.id!==b.id && a.match_id===b.match_id;
 const conflictsOf = o => S.slip.filter(x=>related(x,o));
 function syncSlip(){
   const n = S.slip.length, multi = n>1, parlay = multi && S.slipMode==='parlay';
@@ -2165,14 +2167,14 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">Related to ${esc(conflictsOf(o).map(fullSel).join(', '))} — ${isFut(o)?'same futures market':'same game'}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipMode').style.display = multi ? 'flex' : 'none';
   $('#slipMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.mode===S.slipMode));
   $('#stake').setAttribute('aria-label', multi && !parlay ? 'Stake per bet' : 'Stake');
   const gone = S.slip.some(o=>o.gone), chg = S.slip.some(o=>o.was);
   const lv = n===1 && isLive(S.slip[0]);
-  $('#placeBtn').textContent = gone ? 'Remove unavailable picks first' : lv && S.lbet ? `Placing in ${S.lbet.left}s…` : lv ? (chg ? 'Accept new price & bet' : 'Place live bet') : chg && !(parlay && clash) ? 'Accept new odds & place' : !multi ? 'Place bet' : parlay ? (clash ? 'Related picks can’t be parlayed' : 'Place parlay') : `Place ${n} bets`;
+  $('#placeBtn').textContent = gone ? 'Remove unavailable picks first' : lv && S.lbet ? `Placing in ${S.lbet.left}s…` : lv ? (chg ? 'Accept new price & bet' : 'Place live bet') : chg && !(parlay && clash) ? 'Accept new odds & place' : !multi ? 'Place bet' : parlay ? (clash ? 'One pick per game in a parlay' : 'Place parlay') : `Place ${n} bets`;
   $('#placeBtn').disabled = (parlay && clash) || gone || (lv && !!S.lbet);
   $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.'
     : lv && S.lbet ? 'Live delay: the price is checked again 5 seconds after you tap.' : lv && chg ? `The price moved from ${fmtOdds(S.slip[0].was)} to ${fmtOdds(S.slip[0].price)} during the delay. Accept it, or remove the pick.`
@@ -2369,7 +2371,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : 'These picks are from the same game and depend on each other, so a parlay can only hold one of them.'}</p>
+    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : 'A parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
