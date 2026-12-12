@@ -1,6 +1,7 @@
 // BetSim "notify": sends due web-push notifications (kickoff, bet settled, new lines, friends and duels),
 // plus live alerts during games (lead changes, close calls, props hit, parlay down to one pick, parlay out).
-// and injury alerts before games (a player you have an open prop bet on is ruled out, downgraded or cleared; checked every 15 minutes).
+// injury alerts before games (a player you have an open prop bet on is ruled out, downgraded or cleared; checked every 15 minutes),
+// and achievement unlocks.
 // Called every 5 minutes by pg_cron. Live scores come from ESPN's free public feeds (no key, no Odds API credits).
 // The signing key lives in Supabase Vault and is read through a service-role-only database function; nothing secret is in this file.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -120,9 +121,39 @@ async function injuries(tally: Record<string, number>) {
   tally.injury_watched = watch.length; tally.injury_alerts = alerts.length;
 }
 
+// Achievements: the database works out what each player with the alert on has earned (same rules as the app) and returns only new ones.
+const ACH: Record<string, [string, string]> = {
+  first: ["First bet", "You placed your first bet."], win: ["First win", "You won a bet you let ride to the end."],
+  parlay: ["Parlay builder", "You placed your first parlay."], parlay3: ["Parlay hit", "You won a parlay with 3 or more legs."],
+  long: ["Long shot", "You won a bet at +400 or longer."], dog: ["Underdog", "You've won 5 moneyline bets on the underdog."],
+  heat: ["Heater", "You won 5 bets in a row."], fire: ["On fire", "You won 10 bets in a row."],
+  props: ["Prop hunter", "You've won 10 player prop bets."], live: ["In-game", "You placed a bet while the game was on."],
+  fut: ["Futures", "You placed a futures bet."], cash: ["Took the money", "You cashed out a bet."],
+  sports: ["All-rounder", "You've bet on 4 different sports."], reg: ["Regular", "You've placed 25 bets."], vet: ["Veteran", "You've placed 100 bets."],
+  green: ["In the green", "Your balance reached 1.25× what you started with."], double: ["Double up", "Your balance reached 2× what you started with."],
+  hair: ["By a hair", "You won a spread or total by half a point."], sharp: ["Sharp", "You've beaten the closing line on 10 bets."],
+  limits: ["Know your limits", "You set a betting limit."],
+};
+async function achievements(tally: Record<string, number>) {
+  const { data: due, error } = await db.rpc("ach_due");
+  if (error) throw error;
+  if (!due?.length) return;
+  await setup();
+  const { data: subs, error: e2 } = await db.rpc("live_subs", { p_players: due.map((d: any) => d.player_id) });
+  if (e2) throw e2;
+  for (const d of due) {
+    const keys = (d.keys as string[]).filter((k) => ACH[k]);
+    if (!keys.length) continue;
+    const title = keys.length === 1 ? `Achievement unlocked: ${ACH[keys[0]][0]}` : `${keys.length} achievements unlocked`;
+    const body = keys.length === 1 ? ACH[keys[0]][1] : keys.map((k) => ACH[k][0]).join(", ");
+    for (const s of (subs ?? []).filter((s: any) => s.player_id === d.player_id && s.live?.ach !== false)) await push(s, title, body, tally);
+  }
+  tally.achievements = due.length;
+}
+
 Deno.serve(async () => {
   const tally: Record<string, number> = { sent: 0, gone: 0, failed: 0 }, errors: string[] = [];
-  for (const job of [scheduled, live, injuries]) {
+  for (const job of [scheduled, live, injuries, achievements]) {
     try { await job(tally); } catch (e) { errors.push(String((e as Error)?.message ?? e)); }
   }
   return Response.json({ ok: !errors.length, ...tally, ...(errors.length ? { errors } : {}) }, { status: errors.length ? 500 : 200 });

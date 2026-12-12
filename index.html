@@ -755,7 +755,7 @@ if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
 const S = { sport: SPORTS[store.get('betsim_sport')] ? store.get('betsim_sport') : 'nfl', syncs:{}, player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
-  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true}}, pushSub:false, login:null, code:null };
+  gview:'games', dview:'top', fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true,ach:true}}, pushSub:false, login:null, code:null };
 const $ = s => document.querySelector(s);
 const SP = () => SPORTS[S.sport];
 const inSport = m => sportId(m)===S.sport;
@@ -2473,7 +2473,7 @@ async function initPush(){
   const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (!sub) return;
   const { data } = await sb.rpc('get_push_prefs', { p_player: pid, p_endpoint: sub.endpoint });
   S.pushSub = true;
-  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, inj:true, ...(data.live || {}) } }; }
+  if (data){ S.push = { ...data, live:{ lead:true, close:true, prop:true, last:true, out:true, inj:true, ach:true, ...(data.live || {}) } }; }
   if (S.tab==='profile') render();
 }
 async function togglePush(kind){
@@ -2502,6 +2502,7 @@ function pushCard(){
     ${sw('lines','Lines are up','When a new batch of games opens')}
     ${sw('social','Friends and duels','Friend requests, duel challenges and duel results')}
     ${lsw('inj','Injury news on your bets','A player you bet on is ruled out, downgraded or cleared before kickoff')}
+    ${lsw('ach','Achievements','Every time you unlock one')}
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
