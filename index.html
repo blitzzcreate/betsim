@@ -2592,7 +2592,8 @@ function morph(update, from){
   if (!document.startViewTransition || reduced || !S.booted) return update();
   document.querySelectorAll('.vt-hero').forEach(e=>{ if (e!==from && from) e.classList.remove('vt-hero'); });
   from?.classList.add('vt-hero');
-  try { document.startViewTransition(update); } catch { update(); }
+  // the browser aborts a transition when the viewport resizes (the address bar showing or hiding): the update still runs, so its rejections are expected
+  try { const vt = document.startViewTransition(update); vt.updateCallbackDone.catch(e=>setTimeout(()=>{ throw e; })); for (const p of [vt.ready, vt.finished]) p.catch(()=>{}); } catch { update(); }
 }
 function playPlaced(){
   if (reduced) return;
@@ -3717,8 +3718,14 @@ const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, t
 function xCoach(){
   let el = $('#xCoach'); if (X.coach < 0 || X.coach >= COACH.length){ el?.remove(); return; }
   const [q, t, s] = COACH[X.coach], tg = document.querySelector(q); if (!tg){ X.coach++; return xCoach(); }
-  if (!el){ el = document.createElement('div'); el.id = 'xCoach'; el.className = 'coach'; document.body.appendChild(el); }
-  const r = tg.getBoundingClientRect(), below = r.bottom < innerHeight*0.55, pad = 6;
+  if (!el){ el = document.createElement('div'); el.id = 'xCoach'; el.className = 'coach'; document.body.appendChild(el);
+    for (const ev of ['wheel','touchmove']) el.addEventListener(ev, e=>e.preventDefault(), { passive:false }); } // the page holds still under the tip, so the cut-out stays on its target
+  // the target can sit below the fold (the checklist and streaks come first): bring it into view, or the tip and its buttons land off screen
+  let r = tg.getBoundingClientRect();
+  const top = ($('header')?.getBoundingClientRect().bottom || 0) + 8, bot = ($('nav.tabs')?.getBoundingClientRect().top || innerHeight) - 8;
+  if (getComputedStyle(tg.closest('nav') || tg).position !== 'fixed' && (r.top < top || r.bottom > bot)){
+    window.scrollBy(0, r.top - top - Math.max(0, (bot - top - r.height) / 2)); r = tg.getBoundingClientRect(); }
+  const below = r.bottom < innerHeight*0.55, pad = 6;
   el.innerHTML = `<div class="hole" style="top:${r.top-pad}px;left:${Math.max(4, r.left-pad)}px;width:${Math.min(innerWidth-8, r.width+pad*2)}px;height:${r.height+pad*2}px"></div>
     <div class="tip" role="dialog" aria-label="${esc(t)}" style="${below ? `top:${r.bottom+16}px` : `bottom:${innerHeight-r.top+16}px`}"><b>${t}</b><p>${s}</p>
       <div><small>${X.coach+1} of ${COACH.length}</small><span><button class="linkbtn" data-coach="skip">Skip</button><button class="mini dark" data-coach="next">${X.coach===COACH.length-1?'Done':'Got it'}</button></span></div></div>`;

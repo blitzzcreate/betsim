@@ -229,10 +229,14 @@ async function sync() {
     for (const m of mine.filter((x: any) => x.kalshi)) {
       const ts = new Date().toISOString();
       const rows = await gameRows(sp, m, ts);
-      for (let i = 0; i < rows.length; i += 500) {
-        const { error } = await db.from("outcomes").upsert(rows.slice(i, i + 500), { onConflict: "match_id,sel_key" });
+      // a side nobody is selling has no price: it can't be written as one (price is required), so a pick we already
+      // list keeps its last price but stops being offered, and a new one waits until it has a price
+      const priced = rows.filter((r) => r.price != null), bare = rows.filter((r) => r.price == null);
+      for (let i = 0; i < priced.length; i += 500) {
+        const { error } = await db.from("outcomes").upsert(priced.slice(i, i + 500), { onConflict: "match_id,sel_key" });
         if (error) throw new Error(`live upsert: ${error.message}`);
       }
+      for (const r of bare) await db.from("outcomes").update({ bid: r.bid, active: false, updated_at: ts }).eq("match_id", r.match_id).eq("sel_key", r.sel_key);
       // markets Kalshi closed (a quarter that ended, a player ruled out) stop being offered
       await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("market_key", "live").eq("active", true).lt("updated_at", ts);
       markets += rows.length;
@@ -253,9 +257,11 @@ async function refresh(tickers: string[]) {
   for (const t of tickers) {
     const mk = got.get(t);
     for (const side of ["yes", "no"] as const) {
-      const v = mk ? sides(mk)[side] : null;
-      await db.from("outcomes").update(mk ? { price: v!.ask && v!.ask > 0 ? r4(1 / v!.ask) : null, bid: v!.bid, active: tradable(mk, v!.ask), updated_at: ts } : { active: false })
+      const v = mk ? sides(mk)[side] : null, ask = v?.ask && v.ask > 0 ? v.ask : null;
+      // with nobody selling this side there is no price to write (it is required): keep the last one, but stop offering it
+      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
         .eq("market_key", "live").eq("ext", t).eq("side", side);
+      if (error) throw new Error(`live refresh: ${error.message}`);
     }
   }
   return got;
