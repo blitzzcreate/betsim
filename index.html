@@ -2135,7 +2135,7 @@ function render(){
 // ---------- bet slip (single, parlay or several singles) ----------
 const legKey = o => `${o.match_id}|${o.market_key}|${o.player||''}`;
 const matchOf = o => S.matches.find(x=>x.id===o.match_id) || (futOf(o.match_id)?.m || null) || (S.game?.id===o.match_id ? S.game : null);
-// A parlay's price: picks from different games multiply; a same-game group (NBA, college basketball, NHL) uses the BetSim model's quote (sgpQuote)
+// A parlay's price: picks from different games multiply; a same-game group (sports the BetSim model covers) uses the BetSim model's quote (sgpQuote)
 const parlayPrice = () => { let a = 1; const done = new Set();
   for (const L of sgGroups()){ const q = S.sgq[sgKey(L)]; if (q?.price){ a *= q.price; L.forEach(o=>done.add(o.id)); } }
   return S.slip.reduce((x,o)=>done.has(o.id) ? x : x*Number(o.price), a); };
@@ -2187,17 +2187,18 @@ function pickGroups(key, player){
   return [`${b}${per}:${pl}`];
 }
 // Same-game picks win or lose together, so multiplying their odds would overpay. Outside the sports the BetSim model covers
-// (NBA, college basketball, NHL) a parlay holds one pick per game. There, picks the model covers can share a parlay at a
+// Outside the sports the BetSim model covers (SIM_SP) a parlay holds one pick per game. There, picks the model covers can share a parlay at a
 // same-game price (the model's estimate of how they move together, never more than the real prices multiplied); picks that
 // overlap (pickGroups) still can't.
 // Mirrors place_parlay() and the sgp edge function.
 const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
 const SGP_NHL = /^(h2h|spreads|totals|team_totals|player_(points|goals|assists|shots_on_goal|total_saves|goal_scorer_anytime))$/;
+const SGP_FB = /^(h2h|spreads|totals|team_totals|player_(pass_yds|pass_tds|pass_attempts|pass_completions|pass_interceptions|rush_yds|rush_attempts|rush_tds|reception_yds|receptions|reception_tds|rush_reception_yds|pass_rush_yds|pass_rush_reception_yds|rush_reception_tds|tds_over|anytime_td))$/;
 // sports the BetSim model covers, with the markets it can put in a same-game parlay (mirrors sim/sports.js)
-const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL };
+const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL, nfl: SGP_FB, ncaaf: SGP_FB };
 const simOn = sp => !!SIM_SP[sp];
 const sgpBase = k => String(k||'').replace(/_alternate$/,'').replace(/^alternate_/,'');
-const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime/.test(o.market_key) || /^yes$/i.test(o.label));
+const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime|anytime_td/.test(o.market_key) || /^yes$/i.test(o.label));
 const overlaps = (a, b) => { const g = pickGroups(a.market_key, a.player); return pickGroups(b.market_key, b.player).some(x=>g.includes(x)); };
 const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && !(sgpable(a) && sgpable(b) && !overlaps(a, b));
 S.sgq = {};
@@ -2434,7 +2435,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA, college basketball and the NHL a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
+    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA, NFL, NHL and college basketball and football, a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -2571,7 +2572,7 @@ function pushCard(){
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
-    ${lsw('chance','Big swings (NBA, NCAAB, NHL)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
+    ${lsw('chance','Big swings (NBA, NFL, NHL, college)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
     ${lsw('prop','Props hit','A player prop reaches its line')}
     ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
     ${lsw('out','Parlay is out','A pick in your parlay has lost')}
@@ -3323,7 +3324,7 @@ function renderLeagues(){
         : `<div class="muted small" style="margin-top:12px">League name</div><input class="xin" id="lgNameIn" maxlength="24" placeholder="Sunday Crew" aria-label="League name"><button class="btn" id="lgCreate">Create league</button>`}</div>
     <p class="disclaimer">A league is a private leaderboard. Members see your username, record and return — never your PIN.</p>`;
 }
-// BetSim model: what your open bets the model covers (NBA, college basketball, NHL) are worth on average, for the league table (other members' open bets stay private)
+// BetSim model: what your open bets the model covers (SIM_SP) are worth on average, for the league table (other members' open bets stay private)
 function leagueProjCard(){
   const c = X.lproj;
   if (!c || Date.now()-c.at > 60e3){ X.lproj = { ...(c || {}), at: Date.now() };
@@ -3817,6 +3818,8 @@ function slipStk(o, big){
 // BetSim model: how a player's stat could land tonight, from the game model's simulated games, with the pick's line
 const SIM_STAT = { player_points:['pts','points'], player_rebounds:['reb','rebounds'], player_assists:['ast','assists'], player_threes:['tpm','threes'], player_blocks:['blk','blocks'], player_steals:['stl','steals'] };
 const SIM_STAT_BY = { nba: SIM_STAT, ncaab: SIM_STAT, nhl: { player_points:['pts','points'], player_goals:['g','goals'], player_assists:['a','assists'], player_shots_on_goal:['sog','shots on goal'], player_total_saves:['sv','saves'] } };
+SIM_STAT_BY.nfl = SIM_STAT_BY.ncaaf = { player_pass_yds:['pyd','pass yds'], player_pass_attempts:['patt','pass attempts'], player_pass_completions:['pcmp','completions'], player_pass_tds:['ptd','pass TDs'],
+  player_rush_yds:['ryd','rush yds'], player_rush_attempts:['ratt','carries'], player_reception_yds:['reyd','rec yds'], player_receptions:['rec','catches'] };
 function slipSim(o){
   if (!o.player || isLive(o) || isFut(o) || !simOn(sportId(matchOf(o))) || o.point==null) return '';
   const st = SIM_STAT_BY[sportId(matchOf(o))][sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
@@ -3833,14 +3836,18 @@ function distChart(h, line, wins, unit){
   for (let v=0; v<h.length; v++){ acc += h[v]; if (acc/n >= .005){ lo = v; break; } }
   acc = 0; for (let v=h.length-1; v>=0; v--){ acc += h[v]; if (acc/n >= .005){ hi = v; break; } }
   lo = Math.min(lo, Math.floor(line)); hi = Math.max(hi, Math.ceil(line));
-  const W=334, H=130, top=14, bot=22, k = hi-lo+1, slot = W/k, bw = Math.max(1, slot-2), base = H-bot, mx = Math.max(...h.slice(lo, hi+1)) || 1;
+  // wide ranges (football yards) go in 5- or 10-wide bins, with a bin edge right after the line so each bin wins or loses whole
+  const bw0 = hi-lo+1 > 200 ? 10 : hi-lo+1 > 60 ? 5 : 1, edge = Math.floor(line)+1;
+  if (bw0 > 1){ lo = edge - Math.ceil((edge-lo)/bw0)*bw0; hi = edge + Math.ceil((hi+1-edge)/bw0)*bw0 - 1; }
+  const bins = []; for (let v=lo; v<=hi; v+=bw0){ let c = 0; for (let u=v; u<v+bw0; u++) c += h[u]||0; bins.push({ v, c }); }
+  const W=334, H=130, top=14, bot=22, k = bins.length, slot = W/k, bw = Math.max(1, slot-2), base = H-bot, mx = Math.max(...bins.map(x=>x.c)) || 1;
   let bars = '', labs = '';
   const step = k > 40 ? 10 : k > 20 ? 5 : k > 10 ? 2 : 1;
-  for (let v=lo; v<=hi; v++){ const x = (v-lo)*slot+1, y = base-((h[v]||0)/mx)*(base-top), q = Math.min(3, bw/2, base-y);
-    const fill = wins(v) ? 'var(--good)' : 'var(--line)';
-    bars += `<path d="M${x.toFixed(1)},${base} V${(y+q).toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${(x+q).toFixed(1)},${y.toFixed(1)} H${(x+bw-q).toFixed(1)} Q${(x+bw).toFixed(1)},${y.toFixed(1)} ${(x+bw).toFixed(1)},${(y+q).toFixed(1)} V${base} Z" style="fill:${fill}"><title>${v} ${esc(unit)}: ${((h[v]||0)/n*100).toFixed(1)}%</title></path>`;
-    if (v % step === 0) labs += `<text x="${Math.min(x+bw/2, W-1).toFixed(1)}" y="${H-6}" text-anchor="${x+bw/2 > W-10 ? 'end' : 'middle'}" font-size="10" font-weight="600" style="fill:var(--muted)">${v}</text>`; }
-  const lx = ((line-lo)+.5)*slot;
+  bins.forEach(({ v, c }, i)=>{ const x = i*slot+1, y = base-(c/mx)*(base-top), q = Math.min(3, bw/2, base-y);
+    const fill = wins(v) ? 'var(--good)' : 'var(--line)', name = bw0 > 1 ? `${v}–${v+bw0-1}` : v;
+    bars += `<path d="M${x.toFixed(1)},${base} V${(y+q).toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${(x+q).toFixed(1)},${y.toFixed(1)} H${(x+bw-q).toFixed(1)} Q${(x+bw).toFixed(1)},${y.toFixed(1)} ${(x+bw).toFixed(1)},${(y+q).toFixed(1)} V${base} Z" style="fill:${fill}"><title>${name} ${esc(unit)}: ${(c/n*100).toFixed(1)}%</title></path>`;
+    if (bw0 > 1 ? i % (k > 20 ? 4 : 2) === 0 : v % step === 0) labs += `<text x="${Math.min(x+bw/2, W-1).toFixed(1)}" y="${H-6}" text-anchor="${x+bw/2 > W-10 ? 'end' : 'middle'}" font-size="10" font-weight="600" style="fill:var(--muted)">${v}</text>`; });
+  const lx = bw0 > 1 ? ((edge-lo)/bw0)*slot : ((line-lo)+.5)*slot;
   return `<svg class="plchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated ${esc(unit)}, from ${lo} to ${hi}. Line ${num(line)}.">
     <line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--line)"/>${bars}
     <line x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="${top-6}" y2="${base}" style="stroke:var(--text);stroke-width:2;stroke-dasharray:4 3"/>
@@ -5008,7 +5015,7 @@ function pbpFlips(before){
     }
   }
 }
-// ----- BetSim model (NBA, college basketball, NHL): chance to hit, worked out in the browser -----
+// ----- BetSim model (NBA, NFL, NHL, college basketball and football): chance to hit, worked out in the browser -----
 // The model for each NBA game (sim_models, tuned before tip-off to the real spread, total and player prop lines) plays the
 // rest of the game out from the live score and box score 1,500 times. It's an estimate, labelled as one; it never sets a price.
 const SIM = { mods:{}, res:{}, ch:{}, lib:null };

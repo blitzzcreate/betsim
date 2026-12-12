@@ -12,11 +12,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SPORTS } from "./sports.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean };
+type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean };
 const CFG: Record<string, Cfg> = {
   basketball_nba: { id: "nba", espn: "basketball/nba", sbq: "", nbaTable: true, step: 120, college: false },
   basketball_ncaab: { id: "ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", nbaTable: false, step: 120, college: true },
   icehockey_nhl: { id: "nhl", espn: "hockey/nhl", sbq: "", nbaTable: false, step: 180, college: false },
+  americanfootball_nfl: { id: "nfl", espn: "football/nfl", sbq: "", nbaTable: false, step: 300, college: false, fb: true },
+  americanfootball_ncaaf: { id: "ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=400", nbaTable: false, step: 300, college: true, fb: true },
 };
 async function espn(c: Cfg, path: string) {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${c.espn}${path}`, { headers: { "User-Agent": "BetSim/1.0 (play-money simulator)", Accept: "application/json" } });
@@ -27,6 +29,7 @@ const etDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America
 const seasonOf = (iso: string) => { const d = new Date(iso); return String(d.getUTCMonth() >= 7 ? d.getUTCFullYear() + 1 : d.getUTCFullYear()); };
 const n = (v: any) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const split = (s: any) => { const [a, b] = String(s ?? "0-0").split("-"); return [n(a), n(b)]; };
+const slash = (s: any) => { const [a, b] = String(s ?? "0/0").split(/[/-]/); return [n(a), n(b)]; };
 const mins = (t: any) => { const [m, s] = String(t ?? "0:0").split(":"); return n(m) + n(s) / 60; };
 const norm = (s: string) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 // ESPN and the Odds API name most teams the same way; the books shorten "State" in college ("Kansas St Wildcats")
@@ -41,6 +44,7 @@ const sameTeam = (t: any, name: string) => {
 function boxRows(c: Cfg, d: any, id: string) {
   const comp = d.header?.competitions?.[0]; if (!comp?.status?.type?.completed) return [];
   const names: Record<string, string> = {}; for (const t of comp.competitors) names[t.team.id] = t.team.displayName;
+  if (c.fb) return footballRows(c, d, id, comp, names);
   const rows: any[] = [], base = (t: any, a: any) => ({ game_id: id, played_at: comp.date, season: seasonOf(comp.date), team_id: t.team.id, team: names[t.team.id] ?? t.team.displayName,
     player_id: a.athlete.id, name: a.athlete.displayName, starter: !!a.starter });
   for (const t of d.boxscore?.players ?? []) for (const g of t.statistics ?? []) {
@@ -61,6 +65,24 @@ function boxRows(c: Cfg, d: any, id: string) {
     }
   }
   return c.nbaTable ? rows : rows.map(r => ({ sport: c.id, ...r }));
+}
+// football: one row per player per game, his passing, rushing, receiving and kicking lines merged
+function footballRows(c: Cfg, d: any, id: string, comp: any, names: Record<string, string>) {
+  const by: Record<string, any> = {};
+  for (const t of d.boxscore?.players ?? []) for (const g of t.statistics ?? []) {
+    const keys: string[] = g.keys ?? [];
+    for (const a of g.athletes ?? []) {
+      if (!a.athlete?.id || !a.stats?.length) continue;
+      const s: Record<string, string> = Object.fromEntries(keys.map((k, i) => [k, a.stats[i]]));
+      const r = (by[a.athlete.id] ||= { sport: c.id, game_id: id, played_at: comp.date, season: seasonOf(comp.date), team_id: t.team.id, team: names[t.team.id] ?? t.team.displayName,
+        player_id: a.athlete.id, name: a.athlete.displayName, pos: a.athlete.position?.abbreviation ?? null, starter: false, stats: {} as Record<string, number> }).stats;
+      if (g.name === "passing") { const [cmp, att] = slash(s["completions/passingAttempts"]); Object.assign(r, { pcmp: cmp, patt: att, pyd: n(s.passingYards), ptd: n(s.passingTouchdowns), pint: n(s.interceptions), sk: slash(s["sacks-sackYardsLost"])[0] }); }
+      else if (g.name === "rushing") Object.assign(r, { ratt: n(s.rushingAttempts), ryd: n(s.rushingYards), rtd: n(s.rushingTouchdowns) });
+      else if (g.name === "receiving") Object.assign(r, { rec: n(s.receptions), reyd: n(s.receivingYards), retd: n(s.receivingTouchdowns), tgt: n(s.receivingTargets) });
+      else if (g.name === "kicking") { const [m, a2] = slash(s["fieldGoalsMade/fieldGoalAttempts"]); Object.assign(r, { fgm: m, fga: a2 }); }
+    }
+  }
+  return Object.values(by).filter((r: any) => Object.keys(r.stats).length);
 }
 async function ingest(c: Cfg, days: string[], cap = 30) {
   let added = 0;
@@ -128,7 +150,7 @@ async function build(key: string, matchId: number) {
   const sum = await espn(c, `/summary?event=${ev.id}`);
   const out = new Set<string>();
   for (const t of sum.injuries ?? []) for (const i of t.injuries ?? []) if (OUT_STATUS.test(i.status ?? "")) out.add(A.pnorm(i.athlete?.displayName));
-  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.id, p_teams: [ev.home, ev.away] });
+  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.id, p_teams: [ev.home, ev.away], p_n: c.fb ? 8 : 20 });
   if (error) throw error;
   const game: any = A.buildModel(form ?? [], { home: ev.home, away: ev.away, playoff: sum.header?.season?.type === 3 }, out, Date.now(), outs ?? []);
   if (!game) return { skipped: "not enough player data" };
@@ -171,7 +193,58 @@ async function buildNext(key: string, budget: number) {
 }
 
 // ---------- live states from ESPN play-by-play: score and running box (by ESPN athlete id) after each play ----------
+// football: ESPN's play-by-play names players only in the text ("J.Allen pass short right to K.Shakir for 12 yards"), so each
+// play is read against the box score's roster. The last state takes the real box score.
+const FB_ZERO = { pyd: 0, ptd: 0, pint: 0, patt: 0, pcmp: 0, ryd: 0, rtd: 0, ratt: 0, rec: 0, reyd: 0, retd: 0, tgt: 0, td: 0 };
+const abbr = (full: string) => { const w = String(full ?? "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(" "); return w.length > 1 ? `${w[0][0]}.${w.slice(1).join(" ")}` : w[0]; };
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function fbStates(key: string, sum: any) {
+  const A = (SPORTS as any)[key], playoff = sum.header?.season?.type === 3, comp = sum.header?.competitions?.[0];
+  const homeId = String(comp?.competitors?.find((x: any) => x.homeAway === "home")?.team?.id ?? "");
+  const roster: Record<string, Record<string, string>> = {}, real: Record<string, any> = {};
+  for (const t of sum.boxscore?.players ?? []) for (const g of t.statistics ?? []) for (const a of g.athletes ?? []) {
+    if (!a.athlete?.id) continue;
+    (roster[String(t.team.id)] ||= {})[abbr(a.athlete.displayName)] = String(a.athlete.id);
+    const st: Record<string, number> = (real[a.athlete.id] ||= {}), keys: string[] = g.keys ?? [];
+    keys.forEach((k, i) => { const v = String(a.stats?.[i] ?? "0"); if (/[/-]/.test(k)) { const ks = k.split(/[/-]/), vs = v.split(/[/-]/); ks.forEach((kk, j) => { st[`${g.name}.${kk}`] = n(vs[j]); }); } else st[`${g.name}.${k}`] = n(v); });
+  }
+  const res: Record<string, RegExp> = {};
+  for (const [tid, r] of Object.entries(roster)) { const names = Object.keys(r).sort((a, b) => b.length - a.length).map(esc); if (names.length) res[tid] = new RegExp(`(?:^|[\\s(])(${names.join("|")})(?=[\\s,.;)]|$)`, "g"); }
+  const box: Record<string, any> = {}, out: any[] = [];
+  const add = (id: any, k: string, v = 1) => { if (!id) return; const b = (box[id] ||= { ...FB_ZERO }); b[k] += v; };
+  const plays = [...(sum.drives?.previous ?? []), ...(sum.drives?.current ? [sum.drives.current] : [])].flatMap((d: any) => d.plays ?? []);
+  const seen = new Set<string>();
+  for (const p of plays) {
+    const pid = String(p.id ?? ""); if (pid && seen.has(pid)) continue; seen.add(pid);
+    const ty = String(p.type?.text ?? ""), tid = String(p.start?.team?.id ?? ""), r = roster[tid] ?? {}, rx = res[tid];
+    let txt = String(p.text ?? "").replace(/\S+ reported in as eligible\.\s*/gi, "");
+    const yds = n(p.statYardage), noPlay = /no play/i.test(txt) || /two-point|conversion attempt/i.test(txt);
+    if (rx && !noPlay) {
+      const hits = [...txt.matchAll(rx)].map(x => ({ name: x[1], at: (x.index ?? 0) + x[0].indexOf(x[1]) }));
+      const passAt = txt.search(/ pass /), qb = passAt >= 0 ? hits.filter(h => h.at < passAt).pop() : undefined;
+      const tgt = passAt >= 0 ? hits.find(h => h.at > passAt && /\bto\s+$/.test(txt.slice(Math.max(0, h.at - 4), h.at))) : undefined;
+      if (/pass/i.test(ty) || /interception/i.test(ty)) {
+        const q = qb && r[qb.name], w = tgt && r[tgt.name];
+        if (q && !/sack/i.test(ty)) {
+          add(q, "patt"); if (w) add(w, "tgt");
+          if (/intercept/i.test(ty) || /INTERCEPTED/.test(txt)) add(q, "pint");
+          else if (!/incomplet/i.test(ty) && w) { add(q, "pcmp"); add(q, "pyd", yds); add(w, "rec"); add(w, "reyd", yds); if (/touchdown/i.test(ty)) { add(q, "ptd"); add(w, "retd"); add(w, "td"); } }
+        }
+      } else if (/^rush/i.test(ty) || /rushing touchdown/i.test(ty)) {
+        const who = hits[0] && r[hits[0].name];
+        if (who) { add(who, "ratt"); add(who, "ryd", yds); if (/touchdown/i.test(ty)) { add(who, "rtd"); add(who, "td"); } }
+      }
+    }
+    const e = p.end ?? {}, poss = e.team?.id ? (String(e.team.id) === homeId ? "home" : "away") : undefined;
+    out.push({ sec: A.secs(p.period?.number ?? 1, p.clock?.displayValue, playoff), hs: n(p.homeScore), as: n(p.awayScore), box: JSON.parse(JSON.stringify(box)),
+      ...(poss && e.yardsToEndzone > 0 && e.down > 0 ? { poss, ytg: n(e.yardsToEndzone), down: n(e.down), dist: Math.max(1, n(e.distance)) } : {}) });
+  }
+  // the latest state uses the real box score
+  if (out.length) { const lb: Record<string, any> = {}; for (const [id, st] of Object.entries(real)) lb[id] = A.liveBox(st); out[out.length - 1].box = lb; }
+  return out;
+}
 function states(key: string, sum: any) {
+  if (CFG[key]?.fb) return fbStates(key, sum);
   const A = (SPORTS as any)[key], plays = sum.plays ?? [], box: Record<string, any> = {}, out: any[] = [];
   const playoff = sum.header?.season?.type === 3;
   const zero = key === "icehockey_nhl" ? { g: 0, a: 0, sog: 0, sv: 0 } : { pts: 0, reb: 0, ast: 0, tpm: 0, stl: 0, blk: 0, tov: 0 };

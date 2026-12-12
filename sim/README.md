@@ -1,9 +1,11 @@
-# BetSim model (NBA, college basketball, NHL)
+# BetSim model (NBA, NFL, NHL, college basketball and football)
 
 - `nba.js` plays a basketball game out possession by possession (NBA, and men's college basketball with its own constants: two 20-minute halves, ~68 possessions);
   `nbaprep.js` turns BetSim's data into its input and its results into prices and charts.
 - `nhl.js` plays a hockey game out shot by shot (penalties and power plays, a pulled goalie late, empty-net goals, 3-on-3 overtime and the shootout,
   playoff overtime); `nhlprep.js` is its glue.
+- `nfl.js` plays a football game out snap by snap (run or pass by down, distance and score, sacks, interceptions, fumbles, fourth-down
+  choices, field goals by distance, punts, the clock, two-point tries, overtime), for the NFL and college football; `nflprep.js` is its glue.
 - `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
 
 The same files run in the browser (Sweat, slip chart, duels) and in the `game-sim` and `sgp` edge functions (copies sit next to each function).
@@ -11,9 +13,11 @@ The same files run in the browser (Sweat, slip chart, duels) and in the `game-si
 ## What goes in
 
 - Players' form: the last 20 games this season from ESPN box scores (NBA: `nba_box`; others: `sim_box`, filled by `game-sim`). Basketball: top 5 by starts
-  and minutes start, up to 13 players a side. Hockey: the 18 skaters with the most ice time, and the goalie the books post a saves line for (else the team's busiest lately).
+  and minutes start, up to 13 players a side. Football: the last 8 games; the quarterback the books post a passing line for
+  (else the one who threw in the team's latest game), and every runner, receiver and kicker with recent touches. Hockey: the 18 skaters with the most ice time, and the goalie the books post a saves line for (else the team's busiest lately).
 - Players ESPN lists as out, doubtful or suspended are left out.
-- The real lines. Basketball: the main spread and total and the four main player prop markets (points, rebounds, assists, threes). Hockey: the moneyline,
+- The real lines. Basketball: the main spread and total and the four main player prop markets (points, rebounds, assists, threes). Football: the main spread and total and the players' passing yards, rushing yards, receiving yards and catches lines
+  (a quarterback's passing line moves his team's pass/run mix, a runner's line his share of carries, a receiver's his share of targets). Hockey: the moneyline,
   the main total and the players' shots on goal, points, goals, assists and goalie saves lines. `calibrate()` tunes team strength, pace and each
   player's share until the simulated chance of every one of those lines matches the market's no-vig chance. Player tuning moves shares only, so the
   team-level lines stay matched.
@@ -78,8 +82,27 @@ tuned chances within 0.02–0.04 of the target. How picks move together:
 
 Live (150 games, home win, Brier score): 0.196 after the 1st period, 0.135 after the 2nd, 0.113 at 50 minutes, 0.085 at 58.
 
+## NFL backtest (2025-26 and this season, ESPN data with DraftKings closing lines)
+
+120 games. The spread and total are tuned: the home cover chance is within 0.024 of the no-vig spread price on average and the over within 0.026
+(football scores bunch on 3 and 7, so the simulated chance moves in steps); home win chance within 0.026 of the no-vig moneyline, which it isn't tuned to.
+Spread of results around the line: margin 11.6 points (actual 11.6), total 13.0 (actual 12.3); 7.9% of games go to overtime.
+
+Player lines, with stand-in lines (each player's own hit rate over a line near his median, as real prop lines aren't in ESPN's history): tuned chances
+within 0.03–0.05 of the target for rushing yards, receiving yards and catches, 0.10–0.12 for passing yards (the stand-in lines for a quarterback and
+his receivers often disagree with each other; real books' lines agree more). How picks move together (chance both hit ÷ product of each):
+
+| | Model | Actual |
+|---|---|---|
+| QB passing yards over & his top receiver's yards over | 1.34 | 1.40 |
+| QB passing yards over & his running back's rushing yards over | 0.90 | 0.89 |
+| Two teammates' receiving yards over | 0.95 | 0.97 |
+| QB passing yards over & an opponent receiver's yards over | 1.04 | 1.22 |
+
+The model has shootouts (both passing games going over together) less often than they happen, so it prices those parlays a little high (less lift).
+
 ## Cost
 
 About 53 µs per simulated game. Building a game's model takes about 0.6 s; a same-game quote simulates 6,000 games (about 0.3 s).
 Edge functions get about 2 s of CPU a call, so `game-sim` builds one basketball game per run (college basketball runs every minute) or up to
-three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s).
+three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s), or one football game (tuning about 0.8 s, 5,000 games about 0.35 s).
