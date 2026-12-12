@@ -89,28 +89,31 @@ and 0.022 of the no-vig prices on average.
 
 ## NFL backtest (2025-26 and this season, ESPN data with DraftKings closing lines)
 
-100 games. The spread and total are tuned: the home cover chance is within 0.013 of the no-vig spread price on average and the over within 0.014;
-home win chance within 0.022 of the no-vig moneyline, which it isn't tuned to. Spread of results around the line: margin 11.7 points (actual 11.8),
-total 12.9 (actual 12.2); 7.8% of games go to overtime.
+194 games. The spread and total are tuned: the home cover chance is within 0.014 of the no-vig spread price on average and the over within 0.012;
+home win chance within 0.018 of the no-vig moneyline, which it isn't tuned to. Spread of results around the line: margin 11.8 points (actual 11.6),
+total 13.2 (actual 13.3); 7.6% of games go to overtime.
+
+Each simulated game draws the night's passing for each offense and one both offenses share (defenses, conditions), applied to yards per catch
+between the 20s: a big passing day moves the ball and wins games, and both passing games can go big together, without every yard turning into points.
 
 Player lines, with stand-in lines (each player's own hit rate over a line near his median, as real prop lines aren't in ESPN's history): tuned chances
-within 0.03–0.06 of the target for rushing yards, receiving yards and catches, about 0.11 for passing yards (the stand-in lines for a quarterback and
-his receivers often disagree with each other; real books' lines agree more). How picks move together (chance both hit ÷ product of each):
+within 0.04–0.06 of the target. How picks move together (chance both hit ÷ product of each):
 
 | | Model | Actual |
 |---|---|---|
-| QB passing yards over & his top receiver's yards over | 1.34 | 1.45 |
-| QB passing yards over & his running back's rushing yards over | 0.90 | 0.97 |
-| Two teammates' receiving yards over | 0.95 | 1.00 |
-| Running back's rushing yards over & his team wins | 1.37 | 1.34 |
-| QB passing yards over & his team wins | 0.95 | 1.14 |
-| QB passing yards over & an opponent receiver's yards over | 1.04 | 1.20 |
+| QB passing yards over & his team wins | 1.10 | 1.11 |
+| QB passing yards over & an opponent receiver's yards over | 1.09 | 1.11 |
+| QB passing yards over & his top receiver's yards over | 1.42 | 1.38 |
+| QB passing yards over & his running back's rushing yards over | 0.93 | 0.95 |
+| Two teammates' receiving yards over | 0.97 | 0.95 |
+| Running back's rushing yards over & his team wins | 1.27 | 1.27 |
+| Receiver's catches over & his team wins | 0.96 | 1.00 |
+| QB passing yards over & the game total over | 1.38 | 1.21 |
 
-The model ties a quarterback's yards to his team trailing (passing to catch up) more than real games do, and has shootouts (both passing games going
-over together) less often, so it prices those parlays a little high (less lift).
+The model still ties a quarterback's yards to the game total going over more than real games do, so it prices that parlay a little low (more lift).
 
 ## Cost
 
 About 53 µs per simulated game. Building a game's model takes about 0.6 s; a same-game quote simulates 6,000 games (about 0.3 s).
 Edge functions get about 2 s of CPU a call, so `game-sim` builds one basketball game per run (college basketball runs every minute) or up to
-three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s), or one football game (tuning about 0.8 s, 5,000 games about 0.35 s).
+three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s), or one football game (tuning about 0.6 s, 5,000 games about 0.25 s).

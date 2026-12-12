@@ -16,8 +16,11 @@ export const NFL = {
   pat: 0.95, fum: 0.009, sackYds: 7, intRet: 10,
   passRate: 0.58, cmp: 0.65, ypc: 4.3, ypr: 10.8, sack: 0.065, int: 0.023,
   yacShape: 1.6, runShape: 1.15,                      // gamma shapes for pass and run yards (heavier tails for runs)
-  formSd: 0.06, paceSd: 0.03, roleSd: 0.18,
-  script: 0.02,                                       // pass rate shift per point of lead/deficit in the 2nd half
+  formSd: 0, paceSd: 0, roleSd: 0.18,
+  script: 0.015,                                      // pass rate shift per point of lead/deficit in the 2nd half
+  // the night's passing: each offense's own and one both share (defenses, conditions), on yards per catch between the 20s, so a
+  // big passing day moves the ball (and wins games) without every yard turning into points. finSd: red-zone finishing (off)
+  passSd: 0.12, gamePassSd: 0.1, finSd: 0, pfRz: 0, pfCmp: 0,
 };
 export const NCAAF = { ...NFL, college: true, playSec: 23, start: 70, passRate: 0.52, ypc: 4.8, ypr: 12.2, cmp: 0.62, fgRange: 33, fg: [0.97, 0.9, 0.78, 0.62, 0.45], pat: 0.97 };
 export const LEAGUES = { nfl: NFL, ncaaf: NCAAF };
@@ -62,6 +65,7 @@ export function simulate(game, n = 10000, opts = {}) {
   const pick = (w, tot) => { let x = r() * tot, i = 0; for (; i < w.length - 1; i++) { x -= w[i]; if (x <= 0) break; } return i; };
   for (let g = 0; g < n; g++) {
     const pace = (game.pace || 1) * Math.exp(C.paceSd * gauss(r)), form = [Math.exp(C.formSd * gauss(r)), Math.exp(C.formSd * gauss(r))];
+    const gp = C.gamePassSd * gauss(r), pf = [Math.exp(gp + C.passSd * gauss(r)), Math.exp(gp + C.passSd * gauss(r))], fin = [Math.exp(C.finSd * gauss(r)), Math.exp(C.finSd * gauss(r))];
     for (let s = 0; s < 2; s++) {
       const t = T[s], w = W[s]; let a = 0, b = 0, c = 0, d = 0;
       for (let i = 0; i < t.R.length; i++) { const p = t.R[i]; w.rw[i] = p.w * (t.tilt.carry[p.id] || 1) * Math.exp(C.roleSd * gauss(r)); w.rtd[i] = w.rw[i] * 0.6 + p.tdw * 0.4; a += w.rw[i]; c += w.rtd[i]; }
@@ -126,9 +130,9 @@ export function simulate(game, n = 10000, opts = {}) {
         else {
           const i = pick(w.tw, w.st), p = t.T[i], j = w.tix[i];
           add('patt', w.qix); add('tgt', j);
-          if (r() < tm.int / Math.sqrt(k)) { turnover = true; clock = 8; add('pint', w.qix); }
-          else if (r() < Math.min(0.92, p.cr * (t.tilt.cr[p.id] || 1) * (t.tilt.cmp || 1) * (tm.cmp / C.cmp) * Math.sqrt(k))) {
-            const mean = p.ypr * (t.tilt.ypr[p.id] || 1) * (t.tilt.py || 1) * k * pace;
+          if (r() < tm.int / Math.sqrt(k * pf[off])) { turnover = true; clock = 8; add('pint', w.qix); }
+          else if (r() < Math.min(0.92, p.cr * (t.tilt.cr[p.id] || 1) * (t.tilt.cmp || 1) * (tm.cmp / C.cmp) * Math.sqrt(k * (C.pfCmp ? pf[off] : 1)))) {
+            const mean = p.ypr * (t.tilt.ypr[p.id] || 1) * (t.tilt.py || 1) * k * pace * (ytg <= 20 ? fin[off] * (C.pfRz ? pf[off] : 1) : pf[off]);
             gain = Math.max(-3, Math.round(gam(r, C.yacShape) * mean / C.yacShape));
             who = j; kind = 1; add('pcmp', w.qix); add('rec', j);
           } else { clock = C.incSec; }
@@ -136,7 +140,7 @@ export function simulate(game, n = 10000, opts = {}) {
       } else {
         const i = pick(w.rw, w.sr), p = t.R[i], j = w.rix[i];
         add('ratt', j);
-        const mean = p.ypc * (t.tilt.ypc[p.id] || 1) * k * t.run * pace;
+        const mean = p.ypc * (t.tilt.ypc[p.id] || 1) * k * t.run * pace * (ytg <= 20 ? fin[off] : 1);
         gain = Math.round(gam(r, C.runShape) * (mean + 1.5) / C.runShape) - 2;
         who = j; kind = 2;
         if (r() < C.fum) { turnover = true; }
