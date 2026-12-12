@@ -107,13 +107,13 @@ function dayRange(from: string, to: string) {
   for (; d <= e && out.length < 40; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10).replaceAll("-", ""));
   return out;
 }
-async function ingestRecent(c: Cfg) {
+async function ingestRecent(c: Cfg, cap?: number) {
   let q = db.from(c.nbaTable ? "nba_box" : "sim_box").select("played_at").order("played_at", { ascending: false }).limit(1);
   if (!c.nbaTable) q = q.eq("sport", c.id);
   const { data } = await q;
   const last = data?.[0]?.played_at ? new Date(data[0].played_at) : new Date(Date.now() - 3 * 864e5);
   const from = etDay(new Date(Math.max(last.getTime() - 864e5, Date.now() - 6 * 864e5)));
-  return ingest(c, dayRange(from, etDay(new Date())), c.college ? 25 : 12);
+  return ingest(c, dayRange(from, etDay(new Date())), cap ?? (c.college ? 25 : 12));
 }
 
 // ---------- 2. models ----------
@@ -313,6 +313,7 @@ async function swings(key: string, limit = 1) {
 // ---------- 4. live chances of open bets (for the "now 71% to hit" alerts sent by notify) ----------
 const ptxt = (v: any) => v == null ? "" : " " + (Number(v) > 0 ? "+" : "") + Number(v);
 const legLabel = (l: any) => `${l.sel_player ? l.sel_player + " " : ""}${l.sel_label}${l.market_key?.includes("spread") ? ptxt(l.sel_point) : l.sel_point != null ? " " + Number(l.sel_point) : ""}`;
+let liveGames = 0;
 async function liveChances(key: string) {
   const c = CFG[key], A = (SPORTS as any)[key];
   const since = new Date(Date.now() - 4 * 3600e3).toISOString(), now = new Date().toISOString();
@@ -340,7 +341,7 @@ async function liveChances(key: string) {
     if (st?.state !== "in") continue;
     const S = states(key, sum), last = S[S.length - 1]; if (!last) continue;
     const game = A.fromJSON(mod.model);
-    sims.set(mid, { res: A.simulate(game, 800, { seed: 3, from: last }), ix: A.playerIndex(game) });
+    sims.set(mid, { res: A.simulate(game, 800, { seed: 3, from: last }), ix: A.playerIndex(game) }); liveGames++;
   }
   const rows: any[] = [];
   for (const b of bets) {
@@ -400,8 +401,13 @@ Deno.serve(async (req) => {
   else if (body.action === "bot") await run("bot", simBot);
   else {
     // edge functions get ~2 s of CPU per call: basketball builds one model a call, hockey (cheaper) up to three
-    await run("live", () => liveChances(key)); await run("ingested", () => ingestRecent(c)); await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : 1));
-    const builtAny = Array.isArray(out.model);
+    // edge functions get ~2 s of CPU a call: with several live games simulated, this call skips the model build and ingests less
+    liveGames = 0;
+    await run("live", () => liveChances(key));
+    const busy = liveGames >= 3;
+    await run("ingested", () => ingestRecent(c, busy ? 4 : undefined));
+    if (busy) out.model = "skipped: live games"; else await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : 1));
+    const builtAny = Array.isArray(out.model) || busy;
     if (!builtAny) await run("swings", () => swings(key, 1));
     if (key === "basketball_nba" && !builtAny && !out.swings) await run("bot", simBot);
   }
