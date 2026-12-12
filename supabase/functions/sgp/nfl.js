@@ -29,6 +29,8 @@ function gam(r, k) { const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { l
 // players: per-game averages { id, name, pos, gp, patt, pcmp, pyd, ptd, pint, sk, ratt, ryd, rtd, tgt, rec, reyd, retd, fga, fgm }
 export function teamModel(players, C = NFL) {
   const P = players.map(p => ({ id: String(p.id), name: p.name, pos: p.pos || '', gp: p.gp || 1, ...Object.fromEntries(['patt', 'pcmp', 'pyd', 'ptd', 'pint', 'sk', 'ratt', 'ryd', 'rtd', 'tgt', 'rec', 'reyd', 'retd', 'fga', 'fgm'].map(k => [k, Number(p[k]) || 0])) }));
+  // college box scores have no targets: estimate them from catches
+  for (const p of P) if (!p.tgt && p.rec) p.tgt = p.rec / C.cmp;
   const qb = P.filter(p => p.patt > 0).sort((a, b) => b.patt - a.patt)[0] || null;
   const sum = k => P.reduce((s, p) => s + p[k], 0);
   const att = qb ? qb.patt : C.passRate * 34, runs = Math.max(sum('ratt'), 18), tg = Math.max(sum('tgt'), 1);
@@ -110,21 +112,23 @@ export function simulate(game, n = 10000, opts = {}) {
         }
       }
       // run or pass
-      let pr = tm.passRate * (t.tilt.pr || 1);
-      if (down === 3 && dist >= 7) pr = Math.max(pr, 0.88); else if (down === 3 && dist <= 2) pr *= 0.65; else if (down >= 2 && dist >= 10) pr = Math.min(0.9, pr * 1.15);
-      if (half2) { pr += C.script * Math.max(-10, Math.min(14, -lead)) * (left < 600 ? 1.8 : 1); }
-      if (half2 && left < 150 && lead < 0) pr = 0.92;
-      pr = Math.min(0.95, Math.max(0.2, pr));
+      // situations move the pass rate relative to the team's own (a run-first option offense still mostly runs on 3rd and long)
+      const base = Math.min(0.9, tm.passRate * (t.tilt.pr || 1)), rel = base / C.passRate;
+      let pr = base;
+      if (down === 3 && dist >= 7) pr = base + (1 - base) * 0.72; else if (down === 3 && dist <= 2) pr *= 0.65; else if (down >= 2 && dist >= 10) pr = Math.min(0.9, pr * 1.15);
+      if (half2) { pr += C.script * Math.min(1, rel) * Math.max(-10, Math.min(14, -lead)) * (left < 600 ? 1.8 : 1); }
+      if (half2 && left < 150 && lead < 0) pr = base + (1 - base) * 0.8;
+      pr = Math.min(0.95, Math.max(0.05, pr));
       const hurry = (half2 && lead < 0 && left < 360) || (!half2 && left < 120);
-      let gain = 0, clock = hurry ? C.hurrySec : C.playSec, td = false, turnover = false, who = -1, kind = 0;
+      let gain = 0, clock = hurry ? C.hurrySec : C.playSec / (t.tilt.vol || 1), td = false, turnover = false, who = -1, kind = 0;
       if (r() < pr) {
         if (r() < tm.sack) { gain = -C.sackYds; clock = hurry ? 8 : 30; add('pyd', -1, 0); }
         else {
           const i = pick(w.tw, w.st), p = t.T[i], j = w.tix[i];
           add('patt', w.qix); add('tgt', j);
           if (r() < tm.int / Math.sqrt(k)) { turnover = true; clock = 8; add('pint', w.qix); }
-          else if (r() < Math.min(0.92, p.cr * (t.tilt.cr[p.id] || 1) * (tm.cmp / C.cmp) * Math.sqrt(k))) {
-            const mean = p.ypr * (t.tilt.ypr[p.id] || 1) * k * pace;
+          else if (r() < Math.min(0.92, p.cr * (t.tilt.cr[p.id] || 1) * (t.tilt.cmp || 1) * (tm.cmp / C.cmp) * Math.sqrt(k))) {
+            const mean = p.ypr * (t.tilt.ypr[p.id] || 1) * (t.tilt.py || 1) * k * pace;
             gain = Math.max(-3, Math.round(gam(r, C.yacShape) * mean / C.yacShape));
             who = j; kind = 1; add('pcmp', w.qix); add('rec', j);
           } else { clock = C.incSec; }
@@ -183,21 +187,41 @@ export function calibrate(game, { spread, total, pCover = null, pOver = null, pr
     const wantM = spread == null ? mm : pCover != null ? mm + (qnorm(cl(pCover)) - qnorm(cl(cv / Math.max(cv + ls, 1)))) * sdM : -spread;
     // points per team: split the wanted total by the wanted margin, and move each offense toward its share
     const hw = (wantT + wantM) / 2, aw = (wantT - wantM) / 2, hm = (mt + mm) / 2, am = (mt - mm) / 2;
-    game.home.k *= Math.pow(Math.max(hw, 3) / Math.max(hm, 3), 0.55); game.away.k *= Math.pow(Math.max(aw, 3) / Math.max(am, 3), 0.55);
+    // the last steps move less, so the levers settle instead of swinging around the target
+    const damp = s >= steps - 3 ? 0.5 : 1;
+    game.home.k *= Math.pow(Math.max(hw, 3) / Math.max(hm, 3), 0.55 * damp); game.away.k *= Math.pow(Math.max(aw, 3) / Math.max(am, 3), 0.55 * damp);
     const ti = res.index.size;
+    // which lines each player has: with both a volume line (attempts, carries, catches) and a yardage line, volume sets his share and
+    // yardage his yards per play; with only one, it sets both
+    const has = new Set(props.map(q => q.stat + '|' + q.player)), vol = { home: [0, 0], away: [0, 0] };
     for (const pr of props) {
       const t = game[pr.team], j = res.index.get(String(pr.player)); if (j == null) continue;
       let m1 = 0, m2 = 0, o = 0, u = 0; for (let g = 0; g < n; g++) { const v = res.stat[pr.stat][g * ti + j]; m1 += v; m2 += v * v; if (v > pr.point) o++; else if (v < pr.point) u++; }
       const mu = m1 / n, sd = Math.sqrt(Math.max(m2 / n - mu * mu, 0.25)), want = cl(pr.pOver ?? 0.5), p = cl(o / Math.max(o + u, 1));
       // where his mean should be for the line to split as priced, as a ratio (damped)
-      const goal = Math.max(0.3, mu + (qnorm(want) - qnorm(p)) * sd), f = Math.pow(goal / Math.max(mu, 0.3), 0.7);
+      const goal = Math.max(0.3, mu + (qnorm(want) - qnorm(p)) * sd), f = Math.pow(goal / Math.max(mu, 0.3), 0.7 * damp);
       const id = String(pr.player);
+      // attempts and carries lines together say how many plays the team runs
+      if (pr.stat === 'patt' || pr.stat === 'ratt') { vol[pr.team][0] += goal; vol[pr.team][1] += mu; }
       // passing lines move the team's pass/run mix (its points stay matched through k)
-      if (pr.stat === 'pyd' || pr.stat === 'patt' || pr.stat === 'pcmp') t.tilt.pr = Math.min(1.6, Math.max(0.55, (t.tilt.pr || 1) * f));
-      else if (pr.stat === 'ryd' || pr.stat === 'ratt') t.tilt.carry[id] = (t.tilt.carry[id] || 1) * f;
-      else if (pr.stat === 'reyd') { t.tilt.tgt[id] = (t.tilt.tgt[id] || 1) * Math.pow(f, 0.6); t.tilt.ypr[id] = (t.tilt.ypr[id] || 1) * Math.pow(f, 0.4); }
+      const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+      if (pr.stat === 'patt') t.tilt.pr = clamp((t.tilt.pr || 1) * f, 0.3, 1.6);
+      else if (pr.stat === 'pyd') { if (has.has('patt|' + id)) t.tilt.py = clamp((t.tilt.py || 1) * Math.pow(f, 0.35), 0.7, 1.4); else t.tilt.pr = clamp((t.tilt.pr || 1) * f, 0.3, 1.6); }
+      else if (pr.stat === 'pcmp') t.tilt.cmp = clamp((t.tilt.cmp || 1) * f, 0.75, 1.3);
+      else if (pr.stat === 'ratt') t.tilt.carry[id] = (t.tilt.carry[id] || 1) * f;
+      else if (pr.stat === 'ryd') { if (has.has('ratt|' + id)) t.tilt.ypc[id] = clamp((t.tilt.ypc[id] || 1) * f, 0.4, 2.5); else t.tilt.carry[id] = (t.tilt.carry[id] || 1) * f; }
       else if (pr.stat === 'rec') t.tilt.tgt[id] = (t.tilt.tgt[id] || 1) * f;
+      else if (pr.stat === 'reyd') { if (has.has('rec|' + id)) t.tilt.ypr[id] = clamp((t.tilt.ypr[id] || 1) * f, 0.4, 2.5);
+        else { t.tilt.tgt[id] = (t.tilt.tgt[id] || 1) * Math.pow(f, 0.6); t.tilt.ypr[id] = (t.tilt.ypr[id] || 1) * Math.pow(f, 0.4); } }
       void logit;
+    }
+    for (const side of ['home', 'away']) { const [g2, m2] = vol[side]; if (m2 > 5) game[side].tilt.vol = Math.min(1.3, Math.max(0.75, (game[side].tilt.vol || 1) * Math.pow(g2 / m2, 0.6 * damp))); }
+    // yards per play by player only move yards between teammates (the team's yards stay with k, which matches its points)
+    for (const t of [game.home, game.away]) {
+      let a = 0, b = 0; for (const p of t.T) { const w = p.w * (t.tilt.tgt[p.id] || 1); a += w * (t.tilt.ypr[p.id] || 1); b += w; }
+      if (b > 0 && a > 0) for (const p of t.T) if (t.tilt.ypr[p.id]) t.tilt.ypr[p.id] /= a / b;
+      a = 0; b = 0; for (const p of t.R) { const w = p.w * (t.tilt.carry[p.id] || 1); a += w * (t.tilt.ypc[p.id] || 1); b += w; }
+      if (b > 0 && a > 0) for (const p of t.R) if (t.tilt.ypc[p.id]) t.tilt.ypc[p.id] /= a / b;
     }
   }
   return game;

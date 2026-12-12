@@ -16,8 +16,10 @@ The same files run in the browser (Sweat, slip chart, duels) and in the `game-si
   and minutes start, up to 13 players a side. Football: the last 8 games; the quarterback the books post a passing line for
   (else the one who threw in the team's latest game), and every runner, receiver and kicker with recent touches. Hockey: the 18 skaters with the most ice time, and the goalie the books post a saves line for (else the team's busiest lately).
 - Players ESPN lists as out, doubtful or suspended are left out.
-- The real lines. Basketball: the main spread and total and the four main player prop markets (points, rebounds, assists, threes). Football: the main spread and total and the players' passing yards, rushing yards, receiving yards and catches lines
-  (a quarterback's passing line moves his team's pass/run mix, a runner's line his share of carries, a receiver's his share of targets). Hockey: the moneyline,
+- The real lines. Basketball: the main spread and total and the four main player prop markets (points, rebounds, assists, threes). Football: the main spread and total and the players' passing yards, attempts and completions, rushing yards and attempts,
+  receiving yards and catches lines (a quarterback's attempts set his team's pass/run mix and his yards its yards per catch; a runner's carries set
+  his share of runs and his yards his yards per carry; a receiver's catches his share of targets; attempts and carries together the team's plays).
+  Yards-per-play levers only move yards between teammates, so the team's yards stay tied to the points the spread and total call for. Hockey: the moneyline,
   the main total and the players' shots on goal, points, goals, assists and goalie saves lines. `calibrate()` tunes team strength, pace and each
   player's share until the simulated chance of every one of those lines matches the market's no-vig chance. Player tuning moves shares only, so the
   team-level lines stay matched.
@@ -81,6 +83,9 @@ tuned chances within 0.02–0.04 of the target. How picks move together:
 | Two opponents each 1+ point | 0.163 | 0.163 | 0.153 |
 
 Live (150 games, home win, Brier score): 0.196 after the 1st period, 0.135 after the 2nd, 0.113 at 50 minutes, 0.085 at 58.
+
+On this week's real NFL lines (two games, 34 and 35 two-way lines each, players' lines included) the tuned model's chances were within 0.019
+and 0.022 of the no-vig prices on average.
 
 ## NFL backtest (2025-26 and this season, ESPN data with DraftKings closing lines)
 

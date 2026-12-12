@@ -15,9 +15,10 @@ const PROP = {
   player_rush_reception_yds: ['ryd', 'reyd'], player_pass_rush_yds: ['pyd', 'ryd'], player_pass_rush_reception_yds: ['pyd', 'ryd', 'reyd'],
   player_rush_reception_tds: ['td'], player_tds_over: ['td'],
 };
-// main lines the model is tuned to (and whose changes trigger a rebuild). One line per lever: a quarterback's passing yards move
-// his team's pass/run mix, a runner's rushing yards his share of carries, a receiver's yards and catches his share of targets.
-export const MAIN_PROPS = { player_pass_yds: 'pyd', player_rush_yds: 'ryd', player_reception_yds: 'reyd', player_receptions: 'rec' };
+// main lines the model is tuned to (and whose changes trigger a rebuild): a quarterback's attempts set his team's pass/run mix, his
+// yards its yards per catch, his completions its catch rate; a runner's carries his share of runs, his yards his yards per carry;
+// a receiver's catches his share of targets, his yards his yards per catch. Attempts and carries together set the team's plays.
+export const MAIN_PROPS = { player_pass_yds: 'pyd', player_pass_attempts: 'patt', player_pass_completions: 'pcmp', player_rush_yds: 'ryd', player_rush_attempts: 'ratt', player_reception_yds: 'reyd', player_receptions: 'rec' };
 export const MARKETS = ['spreads', 'totals', ...Object.keys(MAIN_PROPS)];
 export const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(pass_yds|pass_tds|pass_attempts|pass_completions|pass_interceptions|rush_yds|rush_attempts|rush_tds|reception_yds|receptions|reception_tds|rush_reception_yds|pass_rush_yds|pass_rush_reception_yds|rush_reception_tds|tds_over|anytime_td))$/;
 // chart stat per market: [stat in dists, label]
@@ -57,16 +58,18 @@ export function buildModel(form, m, out = new Set(), now = Date.now(), outs = []
   const C = F.LEAGUES[league] || F.NFL;
   const side = name => {
     const rows = form.filter(p => p.team === name && fresh(p)).map(p => ({ ...p, ...(p.avg || {}), gp: Number(p.gp) }))
-      .filter(p => (p.patt || 0) + (p.ratt || 0) + (p.tgt || 0) + (p.fga || 0) > 0);
+      .filter(p => (p.patt || 0) + (p.ratt || 0) + (p.tgt || 0) + (p.rec || 0) + (p.fga || 0) > 0);
     const qbs = rows.filter(p => p.patt >= 5).sort((a, b) => (lines.has(pnorm(b.name)) - lines.has(pnorm(a.name))) || (new Date(b.last_played) - new Date(a.last_played)) || b.patt - a.patt);
     const qb = qbs[0];
     // backups keep their runs, not their throws
     return { qb, rows: rows.map(p => (qb && p !== qb && p.patt > 0 ? { ...p, patt: 0, pcmp: 0, pyd: 0, ptd: 0, pint: 0, sk: 0 } : p)) };
   };
   const h = side(m.home), a = side(m.away);
-  const skill = s => s.rows.filter(p => p.tgt > 0.5 || p.ratt > 0.5).length;
+  const skill = s => s.rows.filter(p => p.tgt > 0.5 || p.rec > 0.3 || p.ratt > 0.5).length;
   if (!h.qb || !a.qb || skill(h) < 5 || skill(a) < 5) return null;
-  return { league, home: F.teamModel(h.rows, C), away: F.teamModel(a.rows, C), pace: 1, playoff: !!m.playoff };
+  const home = F.teamModel(h.rows, C), away = F.teamModel(a.rows, C);
+  if (!home.T.length || !away.T.length || !home.R.length || !away.R.length) return null;
+  return { league, home, away, pace: 1, playoff: !!m.playoff };
 }
 
 const nv = (a, b) => (a && b ? M.noVig(Number(a), Number(b)) : null);
@@ -87,7 +90,7 @@ export function targets(outs, m, ix) {
   return t;
 }
 export const ready = t => t.spread != null && !!t.total;
-export const tune = (game, t) => F.calibrate(game, t, { n: 1000, steps: 8 });
+export const tune = (game, t) => F.calibrate(game, t, { n: 800, steps: 10 });
 export const describe = t => ({ spread: t.spread, total: t.total, props: t.props.length });
 
 // stat spreads per player for charts (yards below zero count as zero)
