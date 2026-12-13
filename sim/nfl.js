@@ -17,12 +17,15 @@ export const NFL = {
   passRate: 0.58, cmp: 0.65, ypc: 4.3, ypr: 10.8, sack: 0.065, int: 0.023,
   yacShape: 1.6, runShape: 1.15,                      // gamma shapes for pass and run yards (heavier tails for runs)
   formSd: 0, paceSd: 0, roleSd: 0.18,
-  script: 0.015,                                      // pass rate shift per point of lead/deficit in the 2nd half
+  script: 0.01,                                       // pass rate shift per point of lead/deficit in the 2nd half
   // the night's passing: each offense's own and one both share (defenses, conditions), on yards per catch between the 20s, so a
-  // big passing day moves the ball (and wins games) without every yard turning into points. finSd: red-zone finishing (off)
-  passSd: 0.12, gamePassSd: 0.1, finSd: 0, pfRz: 0, pfCmp: 0,
+  // big passing day moves the ball (and wins games) without every yard turning into points. finSd: each offense's red-zone
+  // finishing that night (yards inside the 20), so drives that move the same distance don't all end in the same points
+  passSd: 0.09, gamePassSd: 0.085, finSd: 0.4, pfRz: 0, pfCmp: 0,
+  prSd: 0, gamePrSd: 0, pick6: 0, fumTD: 0, retTD: 0,       // off: pass-rate noise; interception/fumble return and kick/punt return scores
 };
-export const NCAAF = { ...NFL, college: true, playSec: 23, start: 70, passRate: 0.52, ypc: 4.8, ypr: 12.2, cmp: 0.62, fgRange: 33, fg: [0.97, 0.9, 0.78, 0.62, 0.45], pat: 0.97 };
+// college keeps the passing/script values from before the NFL total-correlation fix (that fix was measured on NFL games only)
+export const NCAAF = { ...NFL, script: 0.015, passSd: 0.12, gamePassSd: 0.1, finSd: 0, college: true, playSec: 23, start: 70, passRate: 0.52, ypc: 4.8, ypr: 12.2, cmp: 0.62, fgRange: 33, fg: [0.97, 0.9, 0.78, 0.62, 0.45], pat: 0.97 };
 export const LEAGUES = { nfl: NFL, ncaaf: NCAAF };
 export const STATS = ['pyd', 'ptd', 'pint', 'patt', 'pcmp', 'ryd', 'rtd', 'ratt', 'rec', 'reyd', 'retd', 'tgt', 'td'];
 const gauss = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
@@ -65,7 +68,7 @@ export function simulate(game, n = 10000, opts = {}) {
   const pick = (w, tot) => { let x = r() * tot, i = 0; for (; i < w.length - 1; i++) { x -= w[i]; if (x <= 0) break; } return i; };
   for (let g = 0; g < n; g++) {
     const pace = (game.pace || 1) * Math.exp(C.paceSd * gauss(r)), form = [Math.exp(C.formSd * gauss(r)), Math.exp(C.formSd * gauss(r))];
-    const gp = C.gamePassSd * gauss(r), pf = [Math.exp(gp + C.passSd * gauss(r)), Math.exp(gp + C.passSd * gauss(r))], fin = [Math.exp(C.finSd * gauss(r)), Math.exp(C.finSd * gauss(r))];
+    const gp = C.gamePassSd * gauss(r), pf = [Math.exp(gp + C.passSd * gauss(r)), Math.exp(gp + C.passSd * gauss(r))], fin = [Math.exp(C.finSd * gauss(r)), Math.exp(C.finSd * gauss(r))], gpr = C.gamePrSd * gauss(r), prm = [Math.exp(gpr + C.prSd * gauss(r)), Math.exp(gpr + C.prSd * gauss(r))];
     for (let s = 0; s < 2; s++) {
       const t = T[s], w = W[s]; let a = 0, b = 0, c = 0, d = 0;
       for (let i = 0; i < t.R.length; i++) { const p = t.R[i]; w.rw[i] = p.w * (t.tilt.carry[p.id] || 1) * Math.exp(C.roleSd * gauss(r)); w.rtd[i] = w.rw[i] * 0.6 + p.tdw * 0.4; a += w.rw[i]; c += w.rtd[i]; }
@@ -82,7 +85,9 @@ export function simulate(game, n = 10000, opts = {}) {
     let half2 = sec >= C.half, end = sec >= C.len ? C.len + C.otLen : sec >= C.half ? C.len : C.half;
     let otPoss = [0, 0];
     const score = (s, pts) => { sc[s] += pts; };
-    const kickoff = to => { off = to; ytg = Math.max(55, Math.min(80, C.start + Math.round(gauss(r) * 4))); down = 1; dist = 10; };
+    const kickoff = to => { off = to; ytg = Math.max(55, Math.min(80, C.start + Math.round(gauss(r) * 4))); down = 1; dist = 10;
+      // a kick returned all the way: the receiving team scores and kicks off back (once)
+      if (C.retTD && r() < C.retTD) { score(to, 6 + (r() < C.pat ? 1 : 0)); off = 1 - to; ytg = Math.max(55, Math.min(80, C.start + Math.round(gauss(r) * 4))); } };
     const add = (k, j, v = 1) => { if (j >= 0) S[k][row + j] += v; };
     for (let guard = 0; guard < 400; guard++) {
       if (sec >= end) {
@@ -111,13 +116,14 @@ export function simulate(game, n = 10000, opts = {}) {
           sec += 7; if (ot) otPoss[off]++;
           const net = C.punt + Math.round(gauss(r) * 7); let land = ytg - net; if (land < 10) land = 20; // touchback
           off = o; ytg = 100 - land; down = 1; dist = 10;
+          if (C.retTD && r() < C.retTD) { score(off, 6 + (r() < C.pat ? 1 : 0)); kickoff(1 - off); } // punt returned for a score
           if (ot && otPoss[0] && otPoss[1] && sc[0] !== sc[1]) break;
           continue;
         }
       }
       // run or pass
       // situations move the pass rate relative to the team's own (a run-first option offense still mostly runs on 3rd and long)
-      const base = Math.min(0.9, tm.passRate * (t.tilt.pr || 1)), rel = base / C.passRate;
+      const base = Math.min(0.9, tm.passRate * (t.tilt.pr || 1) * prm[off]), rel = base / C.passRate;
       let pr = base;
       if (down === 3 && dist >= 7) pr = base + (1 - base) * 0.72; else if (down === 3 && dist <= 2) pr *= 0.65; else if (down >= 2 && dist >= 10) pr = Math.min(0.9, pr * 1.15);
       if (half2) { pr += C.script * Math.min(1, rel) * Math.max(-10, Math.min(14, -lead)) * (left < 600 ? 1.8 : 1); }
@@ -150,6 +156,8 @@ export function simulate(game, n = 10000, opts = {}) {
       if (who >= 0 && kind === 1) { add('reyd', who, gain); add('pyd', w.qix, gain); }
       if (who >= 0 && kind === 2) add('ryd', who, gain);
       sec += clock;
+      if (turnover && r() < (kind === 1 ? C.pick6 : C.fumTD)) { // returned for a score
+        if (ot) otPoss[off]++; score(o, 6 + (r() < C.pat ? 1 : 0)); if (ot) break; kickoff(off); continue; }
       if (turnover) { if (ot) otPoss[off]++; const at = Math.min(99, Math.max(1, ytg - gain + (kind === 1 ? C.intRet : 0))); off = o; ytg = 100 - at; down = 1; dist = 10;
         if (ot && otPoss[0] && otPoss[1] && sc[0] !== sc[1]) break; continue; }
       if (td) {

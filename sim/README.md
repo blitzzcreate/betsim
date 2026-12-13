@@ -89,28 +89,36 @@ and 0.022 of the no-vig prices on average.
 
 ## NFL backtest (2025-26 and this season, ESPN data with DraftKings closing lines)
 
-194 games. The spread and total are tuned: the home cover chance is within 0.014 of the no-vig spread price on average and the over within 0.012;
-home win chance within 0.018 of the no-vig moneyline, which it isn't tuned to. Spread of results around the line: margin 11.8 points (actual 11.6),
-total 13.2 (actual 13.3); 7.6% of games go to overtime.
+194 games. The spread and total are tuned: the home cover chance is within 0.014 of the no-vig spread price on average and the over within 0.013;
+home win chance within 0.019 of the no-vig moneyline, which it isn't tuned to. Spread of results around the line: margin 12.2 points (actual 11.6),
+total 13.2 (actual 13.3); 7.3% of games go to overtime.
 
 Each simulated game draws the night's passing for each offense and one both offenses share (defenses, conditions), applied to yards per catch
 between the 20s: a big passing day moves the ball and wins games, and both passing games can go big together, without every yard turning into points.
+Each offense also draws its red-zone finishing for the night (yards inside the 20), so two teams that move the ball equally well can still
+score differently, and the second-half shift toward running when ahead (and passing when behind) is mild.
 
 Player lines, with stand-in lines (each player's own hit rate over a line near his median, as real prop lines aren't in ESPN's history): tuned chances
 within 0.04–0.06 of the target. How picks move together (chance both hit ÷ product of each):
 
 | | Model | Actual |
 |---|---|---|
-| QB passing yards over & his team wins | 1.10 | 1.11 |
-| QB passing yards over & an opponent receiver's yards over | 1.09 | 1.11 |
-| QB passing yards over & his top receiver's yards over | 1.42 | 1.38 |
+| QB passing yards over & his team wins | 1.14 | 1.11 |
+| QB passing yards over & an opponent receiver's yards over | 1.06 | 1.11 |
+| QB passing yards over & his top receiver's yards over | 1.41 | 1.38 |
 | QB passing yards over & his running back's rushing yards over | 0.93 | 0.95 |
-| Two teammates' receiving yards over | 0.97 | 0.95 |
-| Running back's rushing yards over & his team wins | 1.27 | 1.27 |
-| Receiver's catches over & his team wins | 0.96 | 1.00 |
-| QB passing yards over & the game total over | 1.38 | 1.21 |
+| Two teammates' receiving yards over | 0.96 | 0.95 |
+| Running back's rushing yards over & his team wins | 1.25 | 1.27 |
+| Receiver's catches over & his team wins | 1.00 | 1.00 |
+| QB passing yards over & the game total over | 1.35 | 1.21 |
+| Running back's rushing yards over & the game total over | 1.07 | 1.11 |
+| Receiver's yards over & the game total over | 1.16 | 1.13 |
+| Receiver's catches over & the game total over | 1.09 | 1.12 |
 
-The model still ties a quarterback's yards to the game total going over more than real games do, so it prices that parlay a little low (more lift).
+The model still ties a quarterback's yards to the game total going over more than real games do (correlation of passing yards with the
+total, both measured from the line: 0.44 in the model, 0.39 in 582 real team-games), so it prices that parlay somewhat low (more lift).
+Settings that close the rest of the gap break the other pairs: they cut the link between the two passing games, or widen the margin too far.
+College football keeps the earlier passing settings; this change was measured on NFL games only.
 
 ## Cost
 
