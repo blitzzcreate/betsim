@@ -1298,7 +1298,8 @@ function yourFutures(){
       + `<span class="p"><b>Got ${fmtOdds(got)}<i>·</i>now ${now == null ? '—' : fmtOdds(now)}</b><small class="${cls}">${tag}</small></span></button>`; }).join('');
   return `<div class="yfut"><div class="yfh"><b class="cond">YOUR FUTURES</b><small>${list.length} open</small></div>${rows}</div>`;
 }
-async function loadBets(){
+function loadBets(){ return S.betsP ||= loadBets1().finally(()=>{ S.betsP = null; }); }
+async function loadBets1(){
   const [b, p, cv, , sw] = await Promise.all([sb.rpc('get_my_bets', { p_player: pid }), sb.rpc('get_my_parlays', { p_player: pid }), sb.rpc('get_cash_values', { p_player: pid }), loadBots(), sb.rpc('get_my_swings', { p_player: pid })]);
   if (b.error) return toast(b.error.message);
   if (!sw.error) X.sw = Object.fromEntries((sw.data || []).map(v=>[(v.kind==='p' ? 'p' : '')+v.id, v]));
@@ -2128,8 +2129,33 @@ function render(){
   const nMsg = Number(X.inbox?.unread || 0), mb = $('#msgBadge'); mb.textContent = nMsg; mb.classList.toggle('show', nMsg>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
+  const vkey = viewKey(), same = vkey === S.lastView, keep = same ? keepRows() : null, y0 = scrollY; S.lastView = vkey;
   $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
-  if (focused) { const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (keep) keepRows(keep);
+  if (same && Math.abs(scrollY - y0) > 1) window.scrollTo(0, y0);
+  if (focused) { const q=$('#q'); q.focus({ preventScroll:true }); q.setSelectionRange(q.value.length, q.value.length); }
+}
+// which screen is showing: a redraw of the same screen keeps its scroll positions, a new screen starts at the top
+function viewKey(){ return [S.tab, S.game?.id, S.ppage, S.gview, S.futOpen, S.dview, S.bview, X.dmWith, X.lgTab].join('|'); }
+// sideways-scrolling rows inside the view are rebuilt on each redraw; note where each was scrolled to, then put it back
+function keepRows(saved){
+  const v = $('#view'), rows = [...v.querySelectorAll('.ichips,.lstrip,.dmq,.fgrp,.tagrow,.plchips,.plladder,.stkscroll,[data-keepx]')];
+  const key = (el, i) => el.id || el.className + '#' + rows.filter(r => r.className === el.className).indexOf(el);
+  if (!saved) return rows.filter(el => el.scrollLeft > 0).map(el => [key(el), el.scrollLeft]);
+  const m = new Map(saved); rows.forEach(el => { const x = m.get(key(el)); if (x) el.scrollLeft = x; });
+}
+// redraws that come from timers and background loads wait until the finger is off the screen and scrolling has stopped,
+// so the page doesn't move under the player; they also skip if the player has moved to another screen meanwhile
+S.touchAt = 0; S.touching = false;
+addEventListener('touchstart', ()=>{ S.touching = true; S.touchAt = Date.now(); }, { passive:true });
+addEventListener('touchend', ()=>{ S.touching = false; S.touchAt = Date.now(); }, { passive:true });
+addEventListener('touchcancel', ()=>{ S.touching = false; S.touchAt = Date.now(); }, { passive:true });
+addEventListener('scroll', ()=>{ S.touchAt = Date.now(); }, { passive:true });
+function softRender(onlyFor){
+  if (onlyFor != null && onlyFor !== viewKey()) return;
+  clearTimeout(S.softT);
+  if (S.touching || Date.now() - S.touchAt < 700){ S.softT = setTimeout(()=>softRender(onlyFor), 400); return; }
+  render();
 }
 
 // ---------- bet slip (single, parlay or several singles) ----------
@@ -2780,7 +2806,10 @@ document.addEventListener('click', async e=>{
   if (t.dataset.why){ const k = t.dataset.why; X.whyOpen ??= new Set(); X.whyOpen.has(k) ? X.whyOpen.delete(k) : X.whyOpen.add(k); render(); return; }
   if (t.dataset.pbp){ const k = t.dataset.pbp; X.pbpOpen ??= new Set(); X.pbpOpen.has(k) ? X.pbpOpen.delete(k) : X.pbpOpen.add(k); render(); return; }
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
-  else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; if (S.tab==='bets') await loadBets(); render(); window.scrollTo(0,0); if (S.tab==='discover'){ await discLoad(); discSeen(); render(); } }
+  else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; render(); window.scrollTo(0,0);
+    const vk = viewKey();
+    if (S.tab==='bets') loadBets().then(()=>softRender(vk)).catch(e=>console.warn(e));
+    if (S.tab==='discover') discLoad().then(()=>{ if (viewKey()===vk){ discSeen(); softRender(vk); } }).catch(e=>console.warn(e)); }
   else if (t.dataset.bet){ const k=t.dataset.bet; S.openBets.has(k) ? S.openBets.delete(k) : S.openBets.add(k); render();
     const x = S.bets.find(b=>String(b.id)===k); if (x && isLive(x) && x.status==='pending' && S.openBets.has(k)){ await loadBetChart(x); render(); } }
   else if (t.dataset.ladteam){ S.ladTeam=t.dataset.ladteam; render(); }
@@ -2968,26 +2997,28 @@ async function minuteTick(){
   S.ticking = true; S.lastTick = Date.now();
   try {
     const changed = await refreshAll(true);
-    if ((changed || ++S.idle >= 5) && !S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){ S.idle = 0; render(); }
+    if ((changed || ++S.idle >= 5) && !S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){ S.idle = 0; softRender(); }
   } finally { S.ticking = false; }
 }
 S.idle = 0;
 setInterval(minuteTick, 60000);
 // 6. coming back to the app after a while refreshes at once instead of waiting for the next minute
 document.addEventListener('visibilitychange', ()=>{
-  if (document.hidden) return;
-  if (S.newVer && !$('#slip').classList.contains('open') && !document.querySelector('.dlg.open')) return location.reload();
+  if (document.hidden){ S.hiddenAt = Date.now(); return; }
+  // a new version loads only after the app has been away 10+ minutes, so a quick look at another app never restarts it mid-use
+  if (S.newVer && Date.now() - (S.hiddenAt || Date.now()) > 600e3 && !$('#slip').classList.contains('open') && !document.querySelector('.dlg.open')) return location.reload();
   if (S.booted && Date.now() - (S.lastTick || 0) > 45e3) minuteTick();
 });
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
 // a live game page refreshes its prices every 10 seconds (Kalshi's are copied every 30), the score and stats every 20
 setInterval(async ()=>{
   const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || S.dragging) return;
+  const vk = viewKey();
   S.ltick = (S.ltick || 0) + 1;
   const [outs] = await Promise.all([loadLive(m.id), S.ltick % 2 ? null : loadScores(), S.ltick % 2 ? null : liveBox(m), liveChartLoad()]);
   if (S.game?.id!==m.id) return;
   S.outs = outs;
-  if (!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !document.querySelector('#lchart:hover')) render();
+  if (!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !document.querySelector('#lchart:hover')) softRender(vk);
 }, 10000);
 // refresh live scores every 30 seconds on the screens that show them, while something is in play
 setInterval(async ()=>{
@@ -2998,8 +3029,8 @@ setInterval(async ()=>{
   const onDuel = S.tab==='profile' && S.ppage==='duel' && X.duel?.status==='active';
   const onGames = S.tab==='games' && !S.game && S.gview!=='futures' && Object.values(S.live || {}).some(g=>g.state==='in');
   if (!onBets && !onDuel && !onGames) return;
-  const tab = S.tab; await Promise.all([loadScores(), onGames ? loadLiveLines() : null, onBets ? loadBets() : null]);
-  if (S.tab===tab && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !S.dragging) render();
+  const vk = viewKey(); await Promise.all([loadScores(), onGames ? loadLiveLines() : null, onBets ? loadBets() : null]);
+  if (!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !S.dragging) softRender(vk);
 }, 30000);
 function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); clearTimeout(v._f); v._f=setTimeout(()=>v.classList.remove('fade'), 700); }
 // header collapses with the scroll (see the header CSS); where the browser can't drive that itself, --p follows the scroll each frame
@@ -5282,7 +5313,7 @@ function renderDm(){
 async function dmPoll(){
   if (document.hidden || !S.login) return;
   if (S.tab==='messages' && X.dmWith){ if (await mLoadDm()){ const el = $('#dmIn'), v = el?.value, f = document.activeElement===el; render(); const n = $('#dmIn'); if (n && v!=null){ n.value = v; if (f) n.focus(); } } return; }
-  if ((X.dmTick = (X.dmTick || 0) + 1) % 8 === 0 || S.tab==='messages'){ if (await mLoadInbox() && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) render(); }
+  if ((X.dmTick = (X.dmTick || 0) + 1) % 8 === 0 || S.tab==='messages'){ if (await mLoadInbox() && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) softRender(); }
 }
 async function dmSend(body, bet){
   if (await rpc('send_dm', { p_player: pid, p_name: X.dmWith, p_body: body, p_bet: bet ?? null }) === undefined) return false;
