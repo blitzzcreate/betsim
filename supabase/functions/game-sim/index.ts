@@ -279,11 +279,16 @@ async function swings(key: string, limit = 1) {
   const c = CFG[key], A = (SPORTS as any)[key];
   const since = new Date(Date.now() - 4 * 864e5).toISOString();
   const { data: singles } = await db.from("bets").select("id,player_id,match_id,market_key,sel_label,sel_player,sel_point,status,matches!inner(home,away,sport_key)")
-    .in("status", ["won", "lost"]).gt("settled_at", since).eq("matches.sport_key", key).limit(200);
+    .in("status", ["won", "lost"]).gt("settled_at", since).eq("matches.sport_key", key).order("settled_at", { ascending: false }).limit(1000);
   const { data: parl } = await db.from("parlays").select("id,player_id,status,parlay_legs(match_id,market_key,sel_label,sel_player,sel_point,matches(home,away,sport_key))")
-    .in("status", ["won", "lost"]).gt("settled_at", since).limit(200);
-  const { data: done } = await db.from("bet_swings").select("kind,bet_id").gt("computed_at", new Date(Date.now() - 10 * 864e5).toISOString());
-  const have = new Set((done ?? []).map((d: any) => d.kind + d.bet_id));
+    .in("status", ["won", "lost"]).gt("settled_at", since).order("settled_at", { ascending: false }).limit(1000);
+  // which of these already have a chart: asked by id, a few hundred at a time (a plain read stops at 1,000 rows)
+  const have = new Set<string>();
+  for (const [kind, ids] of [["b", (singles ?? []).map((b: any) => b.id)], ["p", (parl ?? []).map((p: any) => p.id)]] as [string, number[]][])
+    for (let i = 0; i < ids.length; i += 300) {
+      const { data: done } = await db.from("bet_swings").select("bet_id").eq("kind", kind).in("bet_id", ids.slice(i, i + 300));
+      for (const d of done ?? []) have.add(kind + d.bet_id);
+    }
   const jobs = new Map<number, any[]>();
   for (const b of singles ?? []) if (!have.has("b" + b.id)) (jobs.get(b.match_id) ?? jobs.set(b.match_id, []).get(b.match_id))!.push({ kind: "b", id: b.id, player: b.player_id, legs: [b], m: b.matches, won: b.status === "won" });
   for (const p of parl ?? []) {
@@ -410,6 +415,8 @@ Deno.serve(async (req) => {
   if (body.action === "ingest") await run("ingested", () => ingest(c, dayRange(String(body.from), String(body.to ?? body.from)), Number(body.cap ?? 30)));
   else if (body.action === "build") await run("build", () => build(key, Number(body.match_id)));
   else if (body.action === "bot") await run("bot", simBot);
+  // its own call for sports where a model is built on nearly every regular call (college basketball), so swings still get a turn
+  else if (body.action === "swings") await run("swings", () => swings(key, 1));
   else {
     // edge functions get ~2 s of CPU per call: basketball builds one model a call, hockey (cheaper) up to three
     // edge functions get ~2 s of CPU a call: with several live games simulated, this call skips the model build and ingests less
