@@ -243,7 +243,15 @@ function fbStates(key: string, sum: any) {
   if (out.length) { const lb: Record<string, any> = {}; for (const [id, st] of Object.entries(real)) lb[id] = A.liveBox(st); out[out.length - 1].box = lb; }
   return out;
 }
-function states(key: string, sum: any) {
+// ESPN sometimes lists the teams the other way round from the odds feed (neutral sites, feed errors): the model's "home" is
+// our match's home team, so ESPN's scores (and possession) are swapped to match it
+function states(key: string, sum: any, ourHome?: string) {
+  const cs = sum.header?.competitions?.[0]?.competitors ?? [];
+  const flip = !!ourHome && cs.find((x: any) => x.team?.displayName === ourHome)?.homeAway === "away";
+  const st = states0(key, sum);
+  return flip ? st.map((x: any) => ({ ...x, hs: x.as, as: x.hs, ...(x.poss ? { poss: x.poss === "home" ? "away" : "home" } : {}) })) : st;
+}
+function states0(key: string, sum: any) {
   if (CFG[key]?.fb) return fbStates(key, sum);
   const A = (SPORTS as any)[key], plays = sum.plays ?? [], box: Record<string, any> = {}, out: any[] = [];
   const playoff = sum.header?.season?.type === 3;
@@ -277,10 +285,10 @@ async function swings(key: string, limit = 1) {
   const { data: done } = await db.from("bet_swings").select("kind,bet_id").gt("computed_at", new Date(Date.now() - 10 * 864e5).toISOString());
   const have = new Set((done ?? []).map((d: any) => d.kind + d.bet_id));
   const jobs = new Map<number, any[]>();
-  for (const b of singles ?? []) if (!have.has("b" + b.id)) (jobs.get(b.match_id) ?? jobs.set(b.match_id, []).get(b.match_id))!.push({ kind: "b", id: b.id, player: b.player_id, legs: [b], m: b.matches });
+  for (const b of singles ?? []) if (!have.has("b" + b.id)) (jobs.get(b.match_id) ?? jobs.set(b.match_id, []).get(b.match_id))!.push({ kind: "b", id: b.id, player: b.player_id, legs: [b], m: b.matches, won: b.status === "won" });
   for (const p of parl ?? []) {
     const L = p.parlay_legs ?? []; if (have.has("p" + p.id) || !L.length || new Set(L.map((l: any) => l.match_id)).size !== 1 || (L[0] as any).matches?.sport_key !== key) continue;
-    (jobs.get(L[0].match_id) ?? jobs.set(L[0].match_id, []).get(L[0].match_id))!.push({ kind: "p", id: p.id, player: p.player_id, legs: L, m: L[0].matches });
+    (jobs.get(L[0].match_id) ?? jobs.set(L[0].match_id, []).get(L[0].match_id))!.push({ kind: "p", id: p.id, player: p.player_id, legs: L, m: L[0].matches, won: p.status === "won" });
   }
   let doneN = 0;
   for (const [mid, list] of jobs) {
@@ -293,13 +301,16 @@ async function swings(key: string, limit = 1) {
     if (!bets.length) continue;
     const sum = await espn(c, `/summary?event=${mod.model.meta.espn_event}`);
     if (!sum.header?.competitions?.[0]?.status?.type?.completed) continue;
-    const st = states(key, sum), end = st.length ? st[st.length - 1].sec : 0;
+    const st = states(key, sum, mod.model.meta.espn_home), end = st.length ? st[st.length - 1].sec : 0;
     const series = bets.map(() => [] as number[][]);
     for (let sec = 0; sec <= end; sec += c.step) {
       let s = { sec: 0, hs: 0, as: 0, box: {} as any }; for (const x of st) { if (x.sec <= sec) s = x; else break; }
       const res = A.simulate(game, 300, { seed: 9 + sec, from: { ...s, sec } });
       bets.forEach((b, i) => series[i].push([Math.round(sec / 60), Math.round(A.jointChance(b.legs.map((l: any) => A.legHits(res, l))) * 1000) / 1000]));
     }
+    // the last point is the settled result (overtime and shootouts can run past the last play-by-play state)
+    bets.forEach((b, i) => { const pts = series[i], fin = [Math.max(Math.ceil(end / 60), pts.length ? pts[pts.length - 1][0] : 0), b.won ? 1 : 0];
+      if (pts.length && pts[pts.length - 1][0] === fin[0]) pts[pts.length - 1] = fin; else pts.push(fin); });
     const rows = bets.map((b, i) => {
       const pts = series[i], body = pts.slice(0, -1), hi = body.reduce((a, p) => (p[1] > a[1] ? p : a), [0, 0]), lo = body.reduce((a, p) => (p[1] < a[1] ? p : a), [0, 1]);
       return { kind: b.kind, bet_id: b.id, player_id: b.player, hi: hi[1], lo: lo[1], hi_at: hi[0], lo_at: lo[0], series: pts };
@@ -339,7 +350,7 @@ async function liveChances(key: string) {
     if (!mod?.model?.meta?.espn_event) continue;
     const sum = await espn(c, `/summary?event=${mod.model.meta.espn_event}`), st = sum.header?.competitions?.[0]?.status?.type;
     if (st?.state !== "in") continue;
-    const S = states(key, sum), last = S[S.length - 1]; if (!last) continue;
+    const S = states(key, sum, mod.model.meta.espn_home), last = S[S.length - 1]; if (!last) continue;
     const game = A.fromJSON(mod.model);
     sims.set(mid, { res: A.simulate(game, 800, { seed: 3, from: last }), ix: A.playerIndex(game) }); liveGames++;
   }
