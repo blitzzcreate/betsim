@@ -100,6 +100,12 @@ export function fits(kal: string, ours: string) {
   const k = norm(kal);
   return variants(norm(ours)).some((o) => o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k)));
 }
+const QUAL = ["state", "a&m", "a&t", "central", "baptist", "christian", "southern", "tech", "international", "atlantic", "gulf", "wesleyan", "northern", "eastern", "western", "upstate"];
+// Out of season a sport may have no games on the board yet: MLB's teams, as the sportsbooks name them
+const MLB_TEAMS = ["Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles", "Boston Red Sox", "Chicago Cubs", "Chicago White Sox", "Cincinnati Reds", "Cleveland Guardians",
+  "Colorado Rockies", "Detroit Tigers", "Houston Astros", "Kansas City Royals", "Los Angeles Angels", "Los Angeles Dodgers", "Miami Marlins", "Milwaukee Brewers", "Minnesota Twins",
+  "New York Mets", "New York Yankees", "Athletics", "Philadelphia Phillies", "Pittsburgh Pirates", "San Diego Padres", "San Francisco Giants", "Seattle Mariners", "St. Louis Cardinals",
+  "Tampa Bay Rays", "Texas Rangers", "Toronto Blue Jays", "Washington Nationals"];
 // A Kalshi name maps to one of our teams when exactly one fits; when several do ("Alabama": Crimson Tide and Alabama St),
 // the one named exactly, else not a "State" school, else the one with the shortest name ("Florida Gators")
 export function teamName(kal: string, teams: string[]) {
@@ -108,7 +114,8 @@ export function teamName(kal: string, teams: string[]) {
     let hit = teams.filter((t) => fits(k, t));
     if (hit.length > 1) {
       const exact = hit.filter((t) => norm(t) === norm(k)); if (exact.length === 1) return exact[0];
-      const nk = norm(k), notState = hit.filter((t) => !variants(norm(t)).some((o) => o.startsWith(nk + " state ")));
+      // a bare name ("North Carolina") is never the school Kalshi would name in full ("North Carolina A&T", "Alabama St.")
+      const nk = norm(k), notState = hit.filter((t) => !variants(norm(t)).some((o) => QUAL.some((q) => o.startsWith(`${nk} ${q} `))));
       if (notState.length) hit = notState;
       const w = Math.min(...hit.map((t) => norm(t).split(" ").length));
       hit = hit.filter((t) => norm(t).split(" ").length === w);
@@ -229,7 +236,8 @@ async function run(only: string | null) {
   for (const sp of [...new Set(all.map((s) => s.sport))]) {
     // the names from the sport's latest games (last season's, out of season)
     const { data: ms } = await db.from("matches").select("home,away,commence_time,status").eq("source", "odds_api").eq("sport_key", SPORT[sp].key).order("commence_time", { ascending: false }).limit(5000);
-    teams.set(sp, [...new Set<string>((ms ?? []).flatMap((m: any) => [String(m.home), String(m.away)]))]);
+    const got = [...new Set<string>((ms ?? []).flatMap((m: any) => [String(m.home), String(m.away)]))];
+    teams.set(sp, got.length ? got : sp === "mlb" ? MLB_TEAMS : []);
     const now = Date.now(), on = new Set<string>();
     for (const m of ms ?? []) { const t = Date.parse(m.commence_time); if (m.status === "open" && t <= now && now - t < GAME_HOURS[sp] * 3600e3) { on.add(m.home); on.add(m.away); } }
     playing.set(sp, on);
