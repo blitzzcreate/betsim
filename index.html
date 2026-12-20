@@ -606,7 +606,7 @@
   .gdm{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:4px 0 12px;min-height:44px}.gdm b{font-size:24px;text-transform:uppercase}.gdm i{font-style:normal;color:var(--muted);font-size:13px}
   .gdmod{background:var(--bg);border-radius:14px;padding:12px}.gdt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--accent-ink)}
   .gdest{font-style:normal;font-size:10px;border:1px solid var(--accent-ink);border-radius:6px;padding:1px 5px;white-space:nowrap}
-  .gdhero{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.gdhero>b{flex:none;font-size:60px;line-height:.9;color:var(--good)}.gdhero h3{margin:0;font-size:23px;line-height:1.05;text-transform:uppercase}.gdhero h3 span{color:var(--muted)}
+  .gdhero{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.gdhero>b{flex:none;font-size:60px;line-height:.9;color:var(--good)}.gdhero h3{margin:0;font-size:28px;line-height:1.05;text-transform:uppercase}.gdhero h3 span{color:var(--muted)}
   .gdk{fill:var(--text);font-weight:700}.gdw{fill:var(--warn);font-weight:700}
   .gdleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin-top:4px}.gdleg span{display:inline-flex;align-items:center;gap:5px}.gdleg i{width:10px;height:10px;border-radius:3px}
   .gdmk{margin-top:12px}.gdmk>div{display:flex;justify-content:space-between;gap:10px;margin-top:4px}.gdmk b{display:block;font-size:17px}.gdmk small{font-size:11px;color:var(--muted)}
@@ -3171,7 +3171,7 @@ function gameOfDay(){
   return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
     <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>
     <div class="gdmod"><div class="gdt"><span>WE PLAYED THIS GAME ${s.n.toLocaleString()} TIMES</span><i class="gdest">BETSIM MODEL · ESTIMATE</i></div>
-      <div class="gdhero"><b class="cond">${pct}%</b><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
+      <div class="gdhero"><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
       ${gdCurve(M, c, avg, W, sportId(m)==='nhl' ? 'goals' : 'points')}
       <div class="gdleg">${leg.map(([col, t, p])=>`<span><i style="background:${col}"></i>${esc(t)} · ${p}%</span>`).join('')}</div>
       <p class="cis">Average simulated score: ${esc(nick(m.away))} ${as}, ${esc(nick(m.home))} ${hs}. The margin is shown from the ${esc(nick(T))}’ side.</p></div>
