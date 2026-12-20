@@ -119,6 +119,14 @@ async function runOne(c: Champ, ts: string) {
     return { ok: true, closed: true };
   }
 
+  // Championship prices now come from Kalshi (sync-kalshi-futures), free. These sportsbook markets only finish grading the
+  // bets already on them; set app_config futures_odds_api = 1 to buy their prices again.
+  const { data: fo } = await db.from("app_config").select("value").eq("key", "futures_odds_api").maybeSingle();
+  if (!fo || Number(fo.value) !== 1) {
+    for (const m of open ?? []) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true);
+    await db.from("sync_state").upsert({ key: c.key, last_ok_at: ts, last_error: espnError ? `ESPN: ${espnError}` : null });
+    return { ok: true, priced: false, reason: "prices come from Kalshi" };
+  }
   // 2) refresh prices: for the market, use the first preferred book that lists it
   const qs = new URLSearchParams({ apiKey, bookmakers: BOOKS.join(","), markets: "outrights", oddsFormat: "decimal", dateFormat: "iso" });
   const res = await fetch(`${API}/sports/${c.key}/odds?${qs}`);

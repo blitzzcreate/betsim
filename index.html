@@ -1196,13 +1196,13 @@ const isLiveGame = m => !!m && m.status==='open' && started(m) && gameState(m).s
 // Loaded only while they are on screen: the Futures tab, or My Bets with an open futures bet (see needFut).
 async function loadFutures(){
   return S.futBusy ||= (async ()=>{
-    const m = await sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(80);
+    const m = await sb.from('matches').select('*').eq('source','futures').eq('status','open').order('commence_time').limit(400);
     if (m.error) return;
     if (!m.data?.length){ S.fut = null; return; }
     const { data: outs } = await pages(()=>sb.from('outcomes').select(OUT_COLS).in('match_id', m.data.map(x=>x.id)).eq('market_key','outrights').eq('active', true).order('id'), 6);
     index(outs);
     const by = new Map(); for (const o of outs) (by.get(o.match_id) || by.set(o.match_id, []).get(o.match_id)).push(o);
-    // NFL season markets stay listed while paused (no prices during games); a championship with no prices is dropped
+    // season markets stay listed while paused (no prices during games); a sportsbook championship with no prices is dropped
     const fut = m.data.map(x=>({ m: x, outs: (by.get(x.id) || []).sort((a,b)=>a.price-b.price || a.label.localeCompare(b.label)) })).filter(f=>f.outs.length || futNfl(f.m));
     S.fut = fut.some(f=>f.outs.length) ? fut : null;
     if (S.futOpen && !fut.some(f=>f.m.id===S.futOpen)) S.futOpen = null;
@@ -1212,18 +1212,19 @@ const needFut = () => S.tab==='games' ? !S.game && S.gview==='futures' : S.tab==
 // called by render: fetch futures the first time they are needed, or when the copy is over a minute old
 function wantFut(){ if (needFut() && !S.futBusy && (!S.futAt || Date.now()-S.futAt > 60e3)) loadFutures().then(()=>{ if (needFut()) render(); }); }
 const futOf = id => (S.fut || []).find(f=>f.m.id===id);
-// NFL season markets carry "nflx:<type>:<name>" as their sport key
-const futNfl = m => String(m?.sport_key || '').startsWith('nflx:');
+// season markets (prediction-market prices) carry "<sport>x:<type>:<name>" as their sport key: nflx:div:afc-east, nbax:award:mvp
+const futNfl = m => /^[a-z]+x:/.test(String(m?.sport_key || ''));
+const futSport = m => futNfl(m) ? m.sport_key.split(':')[0].slice(0, -1) : null;
 const futType = m => futNfl(m) ? m.sport_key.split(':')[1] : 'champ';
 const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes' })[futType(m)] || 'one';
 const futPerson = m => ['award','leader','mile'].includes(futType(m));
-const FGROUPS = [['champ','Champions'], ['race','Playoff race'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones']];
-const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile' })[futType(m)] || 'race';
-const FORDER = ['conf','seed','playoffs','div','award','leader','mile','wins'];
+const FGROUPS = [['champ','Champions'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones']];
+const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm' })[futType(m)] || 'race';
+const FORDER = ['champ','conf','seed','playoffs','div','mm','round','award','leader','mile','wins'];
 const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'], MILES = ['pass-yds','pass-tds','rush-yds','rush-tds','rec-yds','receptions'];
 const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2]), MILES.indexOf(m.sport_key.split(':')[2])) : 0;
 // what a line counts: wins for a team, yards, touchdowns or catches for a player's milestone
-const futUnit = m => { const k = String(m?.sport_key || '').split(':')[2] || ''; return futType(m)!=='mile' ? 'wins' : k==='receptions' ? 'catches' : k.endsWith('-tds') ? 'TDs' : 'yards'; };
+const futUnit = m => { const k = String(m?.sport_key || '').split(':')[2] || ''; return futType(m)!=='mile' ? 'wins' : k==='receptions' ? 'catches' : k.endsWith('-tds') ? 'TDs' : k==='goals' || k==='points' ? k : 'yards'; };
 const futMarket = m => ['Kalshi','Polymarket'].includes(m.bookmaker);
 const futSrc = m => futMarket(m) ? `Live prices from ${esc(m.bookmaker)}, a prediction market` : `Real odds from ${esc(m.bookmaker || 'a US sportsbook')}`;
 const futCount = f => futKind(f.m)==='ou' ? new Set(f.outs.map(o=>o.player)).size : f.outs.length + futHeld(f, true).length;
@@ -1258,28 +1259,29 @@ function futWins(F, closed, lim){
 // Picks still alive that have no price someone is offering. Shown, never priced.
 const futHeld = (F, all) => (F.m.futures_held || []).filter(h=>all || h.why==='sure');
 const futHeldRow = (h, person) => `<div class="frow held">${futBadge(h.label, person)}<span class="cond">${esc(h.label)}<small>${h.why==='sure'
-    ? `About ${Math.floor(Number(h.chance)*100)}% · no one is selling it` : 'Too little trading for a fair price'}</small></span><span class="fna" aria-label="Not available">—</span></div>`;
+    ? `About ${Math.floor(Number(h.chance)*100)}% · no one is selling it` : h.why==='live' ? 'Paused while they’re playing' : 'Too little trading for a fair price'}</small></span><span class="fna" aria-label="Not available">—</span></div>`;
 const futList = (F, closed, top) => { const held = futHeld(F, !top);
-  if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. Betting pauses while NFL games are being played, and a pick is only shown while it is being quoted.</p>';
+  if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. Betting pauses while games that move this market are being played, and a pick is only shown while it is being quoted.</p>';
   if (futKind(F.m)==='ou') return futWins(F, closed, top ? 3 : 0);
   const row = h=>futHeldRow(h, futPerson(F.m));
   // near-certain picks lead (they are the favourites); thin ones go last
   return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
 function renderFutures(){
   if (!S.futAt) return '<div class="empty"><b>Loading futures…</b>Getting the latest prices.</div>';
-  const L = S.fut?.filter(f=>S.sport==='nfl' || !futNfl(f.m));
+  // this sport's season markets; champions of every sport (this one first)
+  const L = S.fut?.filter(f=>!futNfl(f.m) || futType(f.m)==='champ' || futSport(f.m)===S.sport);
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
   const F = S.futOpen ? futOf(S.futOpen) : null;
   const groups = FGROUPS.filter(g=>L.some(f=>futGroup(f.m)===g[0]));
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
   const note = `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
-    + (G==='champ' ? 'Futures settle when the champion is decided: that team’s bets win, every other team’s lose. Teams the sportsbook stops listing can no longer be picked.'
-      : 'Prices come from Kalshi, and the stat leaders from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. Betting pauses while NFL games are being played.')
+    + (G==='champ' ? 'Champion prices come from Kalshi, a prediction market: the price is what a winning share costs there right now. Futures settle when the champion is decided: that team’s bets win, every other team’s lose. A team’s picks pause while it’s playing.'
+      : 'Prices come from Kalshi, and a few markets it doesn’t list from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. A team’s picks pause while it’s playing (NFL futures pause during NFL games).')
     + ' Play money only.</p>';
   const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
   const chips = groups.length > 1 ? `<div class="fgrp">${groups.map(g=>`<button class="chip ${g[0]===G?'on':''}" data-fgroup="${g[0]}">${g[1]}</button>`).join('')}</div>` : '';
-  const mine = f => String(f.m.sport_key || '').startsWith(SP().key) ? 0 : 1;
-  const list = L.filter(f=>futGroup(f.m)===G).sort((a,b)=>futRank(a.m)-futRank(b.m) || mine(a)-mine(b));
+  const mine = f => (futSport(f.m) || '') === S.sport || String(f.m.sport_key || '').startsWith(SP().key) ? 0 : 1;
+  const list = L.filter(f=>futGroup(f.m)===G).sort((a,b)=>mine(a)-mine(b) || futRank(a.m)-futRank(b.m) || a.m.commence_time.localeCompare(b.m.commence_time));
   if (F && list.length > 1)
     return `<button class="back" data-futback="1">‹ ${esc(groups.find(g=>g[0]===G)[1])}</button>
       <div class="src">${futSrc(F.m)} · updated ${ago(F.m.odds_updated_at)}</div>` + head(F) + futList(F, started(F.m)) + note;

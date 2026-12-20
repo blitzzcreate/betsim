@@ -1,0 +1,342 @@
+// BetSim season futures for the NBA, NHL, MLB, college football, college basketball (and the Super Bowl): champions,
+// conference and division winners, playoff qualifiers, win totals, awards, players' season milestones, March Madness.
+// Run by cron every 5 minutes. None of these feeds needs a key or costs API credits.
+// Every price is what a winning share costs right now on a prediction market: a Yes share at 40 cents pays 1 dollar, so the
+// odds are 1 / 0.40 = 2.50. An Under (on a win total or a milestone) is the No share.
+//  - Kalshi: every market it lists (one event per market; win totals and milestones one event per team or player).
+//  - Polymarket: only markets Kalshi doesn't list (e.g. NBA Most Improved Player, stat leaders, NHL Selke).
+// A pick is only priced when someone sells it for less than a dollar and buyers and sellers are within 10 cents. A pick still
+// alive without such a price is listed as not bettable (futures_held), never with a made-up price. While a team is playing,
+// its picks are held too (the price is moving faster than this sync), and milestones are held while any game of the sport is on.
+// Every pick is graded from the official settlement of its own market (outcomes.ext names it).
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
+const POLY = "https://gamma-api.polymarket.com";
+const MAX_SPREAD = 0.10;
+const MIN_INTERVAL_MS = 3 * 60 * 1000;
+const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6 };
+
+// type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm)
+// kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
+// each: every open event in the series is its own market (March Madness rounds)
+export type Spec = {
+  sport: string; type: string; name: string; title: string; kind: "one" | "yes" | "ou"; who: "team" | "person";
+  src: "kalshi" | "poly"; series?: string; each?: boolean; poly?: { tag: string; title: RegExp }; unit?: string;
+};
+const SPORT: Record<string, { key: string; sport: string; league: string }> = {
+  nfl: { key: "americanfootball_nfl", sport: "American Football", league: "NFL" },
+  nba: { key: "basketball_nba", sport: "Basketball", league: "NBA" },
+  nhl: { key: "icehockey_nhl", sport: "Ice Hockey", league: "NHL" },
+  mlb: { key: "baseball_mlb", sport: "Baseball", league: "MLB" },
+  ncaaf: { key: "americanfootball_ncaaf", sport: "American Football", league: "College football" },
+  ncaab: { key: "basketball_ncaab", sport: "College Basketball", league: "College basketball" },
+};
+export function specs(): Spec[] {
+  const out: Spec[] = [];
+  const k = (sport: string, type: string, name: string, title: string, series: string, kind: Spec["kind"] = "one", who: Spec["who"] = "team", extra: Partial<Spec> = {}) =>
+    out.push({ sport, type, name, title, kind, who, src: "kalshi", series, ...extra });
+  const p = (sport: string, type: string, name: string, title: string, tag: string, re: RegExp, kind: Spec["kind"] = "one", who: Spec["who"] = "person") =>
+    out.push({ sport, type, name, title, kind, who, src: "poly", poly: { tag, title: re } });
+  // NFL: only the Super Bowl here (sync-nfl-futures has the rest of the NFL season)
+  k("nfl", "champ", "sb", "Super Bowl winner", "KXSB");
+  // NBA
+  k("nba", "champ", "title", "NBA champion", "KXNBA");
+  k("nba", "conf", "east", "Eastern Conference champion", "KXNBAEAST"); k("nba", "conf", "west", "Western Conference champion", "KXNBAWEST");
+  for (const d of ["Atlantic", "Central", "Southeast", "Northwest", "Pacific", "Southwest"]) k("nba", "div", d.toLowerCase(), `${d} Division winner`, `KXNBA${d.toUpperCase()}`);
+  k("nba", "playoffs", "all", "To make the playoffs", "KXNBAPLAYOFF", "yes");
+  k("nba", "wins", "all", "Regular season wins", "KXNBAWINS", "ou", "team", { unit: "wins" });
+  for (const [n, t, s] of [["mvp", "MVP", "KXNBAMVP"], ["roy", "Rookie of the Year", "KXNBAROY"], ["dpoy", "Defensive Player of the Year", "KXNBADPOY"],
+    ["sixth", "Sixth Man of the Year", "KXNBASIXTH"], ["clutch", "Clutch Player of the Year", "KXNBACLUTCH"], ["coy", "Coach of the Year", "KXNBACOY"]]) k("nba", "award", n, t, s, "one", "person");
+  p("nba", "award", "mip", "Most Improved Player", "nba", /^NBA: \d{4}-\d{2} Most Improved Player$/);
+  p("nba", "seed", "east1", "Eastern Conference #1 seed", "nba", /^NBA: \d{4}-\d{2} Eastern Conference #1 Seed$/, "one", "team");
+  p("nba", "seed", "west1", "Western Conference #1 seed", "nba", /^NBA: \d{4}-\d{2} Western Conference #1 Seed$/, "one", "team");
+  for (const [n, t, re] of [["ppg", "Points per game leader", /Points Per Game Leader$/], ["rpg", "Rebounds per game leader", /Rebounds Per Game Leader$/],
+    ["apg", "Assists per game leader", /Assists Per Game Leader$/], ["3pm", "Threes per game leader", /Three-Pointers Made Per Game Leader$/]] as [string, string, RegExp][])
+    p("nba", "leader", n, t, "nba", new RegExp(`^NBA: \\d{4}-\\d{2} ${re.source}`));
+  // NHL
+  k("nhl", "champ", "cup", "Stanley Cup winner", "KXNHL");
+  k("nhl", "conf", "east", "Eastern Conference champion", "KXNHLEAST"); k("nhl", "conf", "west", "Western Conference champion", "KXNHLWEST");
+  for (const d of ["Atlantic", "Central", "Pacific"]) k("nhl", "div", d.toLowerCase(), `${d} Division winner`, `KXNHL${d.toUpperCase()}`);
+  p("nhl", "div", "metropolitan", "Metropolitan Division winner", "nhl", /^NHL: \d{4}-\d{2} Metropolitan Division Winner$/, "one", "team");
+  k("nhl", "seed", "pres", "Presidents' Trophy", "KXNHLPRES");
+  k("nhl", "playoffs", "all", "To make the playoffs", "KXNHLPLAYOFF", "yes");
+  for (const [n, t, s] of [["hart", "Hart Trophy (MVP)", "KXNHLHART"], ["vezina", "Vezina Trophy", "KXNHLVEZINA"], ["norris", "Norris Trophy", "KXNHLNORRIS"],
+    ["calder", "Calder Trophy", "KXNHLCALDER"], ["ross", "Art Ross Trophy (points leader)", "KXNHLROSS"], ["richard", "Rocket Richard Trophy (goals leader)", "KXNHLRICHARD"]]) k("nhl", "award", n, t, s, "one", "person");
+  p("nhl", "award", "selke", "Selke Trophy", "nhl", /^NHL Frank J\. Selke Trophy Winner/);
+  p("nhl", "award", "lindsay", "Ted Lindsay Award", "nhl", /^NHL Ted Lindsay Award Winner/);
+  k("nhl", "mile", "goals", "Season goals", "KXNHLPSEASONGOALS", "ou", "person", { unit: "goals" });
+  k("nhl", "mile", "points", "Season points", "KXNHLPSEASONPOINTS", "ou", "person", { unit: "points" });
+  // MLB
+  k("mlb", "champ", "ws", "World Series winner", "KXMLB");
+  k("mlb", "conf", "al", "American League pennant", "KXWSAL"); k("mlb", "conf", "nl", "National League pennant", "KXWSNL");
+  for (const [n, t, s] of [["almvp", "AL MVP", "KXMLBALMVP"], ["nlmvp", "NL MVP", "KXMLBNLMVP"], ["alcy", "AL Cy Young", "KXMLBALCY"], ["nlcy", "NL Cy Young", "KXMLBNLCY"],
+    ["alroy", "AL Rookie of the Year", "KXMLBALROY"], ["nlroy", "NL Rookie of the Year", "KXMLBNLROY"]]) k("mlb", "award", n, t, s, "one", "person");
+  // College football
+  k("ncaaf", "champ", "title", "National champion", "KXNCAAF");
+  k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");
+  k("ncaaf", "award", "heisman", "Heisman Trophy", "KXHEISMAN", "one", "person");
+  // College basketball
+  k("ncaab", "champ", "title", "National champion", "KXMARMAD");
+  k("ncaab", "mm", "seed1", "To be a #1 seed", "KXMARMAD1SEED", "yes");
+  k("ncaab", "round", "round", "March Madness", "KXMARMADROUND", "yes", "team", { each: true });
+  for (const c of ["ACC", "SEC", "BIG10", "BIG12", "BIGEAST"]) k("ncaab", "conf", c.toLowerCase(), `${c.replace("BIG10", "Big Ten").replace("BIG12", "Big 12").replace("BIGEAST", "Big East")} tournament champion`, `KXNCAAMB${c}`);
+  return out;
+}
+
+// ---------- names ----------
+export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+// Kalshi names teams by place ("Boston", "Los Angeles L", "Ohio St."); our board uses the sportsbooks' full names, which carry
+// the colours and short names in the app. A Kalshi name maps to ours only when exactly one of our teams fits it.
+export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\((chi|md|oh|fl)\)/g, (_, x) => " " + ({ chi: "chicago", md: "maryland", oh: "ohio", fl: "florida" } as any)[x] + " ")
+  .replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim();
+export function fits(kal: string, ours: string) {
+  const k = norm(kal), o = norm(ours);
+  return o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k));
+}
+export function teamName(kal: string, teams: string[]) {
+  const hit = teams.filter((t) => fits(kal, t));
+  return hit.length === 1 ? hit[0] : hit.find((t) => norm(t) === norm(kal)) ?? kal;
+}
+
+// ---------- markets ----------
+// One tradable share: key is the market's id at its exchange (outcomes.ext), name what the share is on.
+export type Share = { key: string; name: string; state: "open" | "yes" | "no" | "void" | "other"; ask: number | null; bid: number | null; askSize: number; bidSize: number; point: number | null; who: string };
+const n = (v: unknown) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+// whom a per-team or per-player event is about: "Alex Ovechkin: Regular Season Goals", "Pro Basketball: Atlanta Total Wins"
+export function whoOf(title: string) {
+  const [a, b] = title.split(/:\s*/);
+  return (b && /^(Pro |NBA|NHL|MLB|NFL|College)/.test(a) ? b.replace(/\s*(Total|Regular Season)\s+\w+$/i, "") : a).trim();
+}
+export function kalshiShare(x: any, ev: any): Share {
+  const final = ["finalized", "settled"].includes(x.status), res = String(x.result ?? "");
+  // a win total or milestone: "20+ wins" is Over 19.5; "15+ goals" (strike 14.5, greater) is Over 14.5
+  const strike = n(x.floor_strike), point = strike == null ? null : x.strike_type === "greater_or_equal" ? strike - 0.5 : strike;
+  return { key: String(x.ticker), name: String(x.yes_sub_title ?? ""), state: x.status === "active" ? "open" : final ? (res === "yes" || res === "no" ? res : "void") : "other",
+    ask: n(x.yes_ask_dollars), bid: n(x.yes_bid_dollars), askSize: Number(x.yes_ask_size_fp ?? 1), bidSize: Number(x.yes_bid_size_fp ?? 1), point,
+    who: whoOf(String(ev?.title ?? "")) };
+}
+export function polyShare(x: any): Share | null {
+  if (x.active !== true) return null; // placeholder rows ("Player A")
+  let prices: number[] = []; try { prices = JSON.parse(x.outcomePrices ?? "[]").map(Number); } catch (_) { /* not final */ }
+  const final = x.closed === true && x.umaResolutionStatus === "resolved" && prices.length === 2;
+  const state = final && prices[0] === 1 && prices[1] === 0 ? "yes" : final && prices[0] === 0 && prices[1] === 1 ? "no" : x.closed !== true && x.acceptingOrders === true ? "open" : "other";
+  const p = (v: unknown) => (typeof v === "number" && v > 0 && v < 1 ? v : null);
+  return { key: "pm:" + String(x.conditionId ?? x.id), name: String(x.groupItemTitle ?? ""), state, ask: p(x.bestAsk), bid: p(x.bestBid), askSize: 1, bidSize: 1, point: null, who: "" };
+}
+
+// ---------- pricing ----------
+const r4 = (x: number) => Math.floor(x * 10000 + 1e-6) / 10000; // never round a payout up
+export const sharePrice = (ask: number | null) => (ask != null && ask > 0 && ask < 1 && r4(1 / ask) > 1 ? r4(1 / ask) : null);
+export type Row = { label: string; player: string | null; point: number | null; price: number; ext: string };
+export type Held = { label: string; chance: number | null; why: "sure" | "thin" | "live" };
+// shares: one entry per tradable market; label(s) gives the pick's name. paused(name): that team is playing right now.
+export function price(spec: Spec, shares: Share[], label: (s: Share) => string, paused: (name: string) => boolean) {
+  const rows: Row[] = [], held: Held[] = [];
+  for (const s of shares) {
+    if (s.state !== "open") continue;
+    const tight = s.ask != null && s.ask - (s.bid ?? 0) <= MAX_SPREAD + 1e-9, name = label(s);
+    if (spec.kind === "ou") {
+      if (!tight || s.point == null || paused(name)) continue;
+      const over = s.askSize > 0 ? sharePrice(s.ask) : null, under = s.bid != null && s.bidSize > 0 ? sharePrice(Math.round((1 - s.bid) * 10000) / 10000) : null;
+      if (over) rows.push({ label: "Over", player: name, point: s.point, price: over, ext: s.key });
+      if (under) rows.push({ label: "Under", player: name, point: s.point, price: under, ext: s.key });
+      continue;
+    }
+    if (paused(name)) { held.push({ label: name, chance: s.bid, why: "live" }); continue; }
+    const p = tight && s.askSize > 0 ? sharePrice(s.ask) : null;
+    if (p) { rows.push(spec.kind === "yes" ? { label: "Yes", player: name, point: null, price: p, ext: s.key } : { label: name, player: null, point: null, price: p, ext: s.key }); continue; }
+    const sure = s.bid != null && s.bid >= 0.9 && (s.ask == null || s.ask >= 1);
+    held.push({ label: name, chance: sure || tight ? s.bid : null, why: sure ? "sure" : "thin" });
+  }
+  // two picks under one name (sel_key): keep neither
+  const seen = new Map<string, number>();
+  for (const r of rows) { const k = `${r.label}|${r.player ?? ""}|${r.point ?? ""}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
+  held.sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || a.label.localeCompare(b.label));
+  return { rows: rows.filter((r) => seen.get(`${r.label}|${r.player ?? ""}|${r.point ?? ""}`) === 1), held };
+}
+// Each pick settles on its own market: a Yes (or the winner, or an Over) wins when the share settles yes, an Under when no.
+export function result(o: { label: string }, s: Share | undefined): string | null {
+  if (!s || !["yes", "no", "void"].includes(s.state)) return null;
+  if (s.state === "void") return "void";
+  return (s.state === "yes") === (o.label !== "Under") ? "won" : "lost";
+}
+
+// ---------- run ----------
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const msg = (e: unknown) => String(e instanceof Error ? e.message : e).slice(0, 200);
+async function get(url: string) {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, { headers: { "User-Agent": "BetSim/1.0 (play-money sports simulator)", Accept: "application/json" } });
+    if (res.ok) return await res.json();
+    if (res.status === 404) return null;
+    if (i >= 3 || (res.status !== 429 && res.status < 500)) throw new Error(`${new URL(url).hostname} ${res.status}`);
+    await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+  }
+}
+async function kalshiEvents(series: string, status: string) {
+  const out: any[] = [];
+  for (let cur = "", i = 0; i < 10; i++) {
+    const d = await get(`${KALSHI}/events?series_ticker=${series}&status=${status}&with_nested_markets=true&limit=200${cur ? "&cursor=" + cur : ""}`);
+    out.push(...(d?.events ?? [])); cur = d?.cursor;
+    if (!cur || !d?.events?.length) break;
+  }
+  return out;
+}
+const chunks = <T>(a: T[], k: number) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
+// "KXNBAWINS-27ATL" -> "27": the season a per-team or per-player event belongs to
+const season = (series: string, ev: string) => (/^(\d{2})/.exec(ev.slice(series.length + 1)) ?? [])[1] ?? "";
+// The day the market is decided: Kalshi's expected settlement, or the last trading day
+const decided = (ms: any[]) => ms.map((x) => x.expected_expiration_time ?? x.close_time).filter(Boolean).sort().pop() ?? null;
+const titleOf = (spec: Spec, ev: any) => {
+  if (!spec.each) return spec.title;
+  const t = String(ev.title ?? "").replace(/^Men'?s\s*/i, "").replace(/\s*Qualifiers?$/i, "");
+  return `March Madness: reach the ${t}`;
+};
+
+async function run(only: string | null) {
+  const ts = new Date().toISOString();
+  const { data: st } = await db.from("sync_state").select("*").eq("key", "kxfut").maybeSingle();
+  if (!only && st?.last_run_at && Date.now() - new Date(st.last_run_at).getTime() < MIN_INTERVAL_MS) return { skipped: true, reason: "refreshed recently" };
+  await db.from("sync_state").upsert({ key: "kxfut", last_run_at: ts });
+  const { data: cfg } = await db.from("app_config").select("key,value").eq("key", "futures_kalshi").maybeSingle();
+  if (cfg && Number(cfg.value) === 0) return { ok: true, off: true };
+
+  const all = specs().filter((s) => !only || s.sport === only);
+  // our team names per sport (the sportsbooks' names), and the teams playing right now
+  const since = new Date(Date.now() - 120 * 86400e3).toISOString();
+  const teams = new Map<string, string[]>(), playing = new Map<string, Set<string>>();
+  for (const sp of [...new Set(all.map((s) => s.sport))]) {
+    const { data: ms } = await db.from("matches").select("home,away,commence_time,status").eq("source", "odds_api").eq("sport_key", SPORT[sp].key).gte("commence_time", since).limit(5000);
+    teams.set(sp, [...new Set<string>((ms ?? []).flatMap((m: any) => [String(m.home), String(m.away)]))]);
+    const now = Date.now(), on = new Set<string>();
+    for (const m of ms ?? []) { const t = Date.parse(m.commence_time); if (m.status === "open" && t <= now && now - t < GAME_HOURS[sp] * 3600e3) { on.add(m.home); on.add(m.away); } }
+    playing.set(sp, on);
+  }
+  // what's on the board now
+  const { data: have } = await db.from("matches").select("id,external_id,status,sport_key").eq("source", "futures").like("external_id", "kx:%").eq("status", "open");
+  const haveBy = new Map<string, any>((have ?? []).map((m: any) => [String(m.external_id), m]));
+  const polyTags = [...new Set(all.filter((s) => s.src === "poly").map((s) => s.poly!.tag))];
+  const polyBy = new Map<string, any[]>();
+  for (const t of polyTags) polyBy.set(t, (await get(`${POLY}/events?tag_slug=${t}&closed=false&limit=500`).catch(() => null)) ?? []);
+
+  const out: Record<string, unknown> = {}, errors: string[] = [];
+  let quoted = 0, graded = 0;
+  const seenExt = new Set<string>();
+  for (const spec of all) {
+    const tag = `${spec.sport}:${spec.type}:${spec.name}`;
+    try {
+      // the markets of this spec: [external id, title, decided by, shares]
+      const markets: { ext: string; name: string; title: string; closes: string | null; shares: Share[] }[] = [];
+      if (spec.src === "kalshi") {
+        const evs = await kalshiEvents(spec.series!, "open");
+        if (spec.kind === "ou") {
+          // one event per team or player: grouped by season into one market
+          const by = new Map<string, any[]>();
+          for (const e of evs) { const s = season(spec.series!, e.event_ticker); if (s) (by.get(s) ?? by.set(s, []).get(s)!).push(e); }
+          for (const [s, list] of by) markets.push({ ext: `kx:${spec.series}-${s}`, name: spec.name, title: spec.title, closes: decided(list.flatMap((e) => e.markets ?? [])),
+            shares: list.flatMap((e) => (e.markets ?? []).map((x: any) => kalshiShare(x, e))) });
+        } else {
+          for (const e of evs) {
+            const ms = e.markets ?? [];
+            if (!ms.length) continue;
+            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: titleOf(spec, e), closes: decided(ms),
+              shares: ms.map((x: any) => kalshiShare(x, e)) });
+          }
+          // one market per spec unless each: the latest season
+          if (!spec.each && markets.length > 1) { markets.sort((a, b) => String(b.closes).localeCompare(String(a.closes))); markets.splice(1); }
+        }
+      } else {
+        const ev = (polyBy.get(spec.poly!.tag) ?? []).find((e: any) => spec.poly!.title.test(String(e.title ?? "")));
+        if (ev) markets.push({ ext: `kx:pm:${ev.slug}`, name: spec.name, title: spec.title, closes: ev.endDate ?? null,
+          shares: (ev.markets ?? []).map(polyShare).filter(Boolean) as Share[] });
+      }
+      // markets already on the board that are no longer open at the exchange: read them to grade
+      for (const [ext, m] of haveBy) {
+        if (!String(m.sport_key).startsWith(`${spec.sport}x:${spec.type}:`) || markets.some((x) => x.ext === ext)) continue;
+        if (!spec.each && m.sport_key !== `${spec.sport}x:${spec.type}:${spec.name}`) continue;
+        let shares: Share[] = [];
+        if (ext.startsWith("kx:pm:")) {
+          const ev = (await get(`${POLY}/events?slug=${ext.slice(6)}`))?.[0];
+          shares = (ev?.markets ?? []).map(polyShare).filter(Boolean) as Share[];
+        } else if (spec.kind === "ou") {
+          const evs = [...(await kalshiEvents(spec.series!, "closed")), ...(await kalshiEvents(spec.series!, "settled"))].filter((e) => `kx:${spec.series}-${season(spec.series!, e.event_ticker)}` === ext);
+          shares = evs.flatMap((e) => (e.markets ?? []).map((x: any) => kalshiShare(x, e)));
+        } else {
+          const e = (await get(`${KALSHI}/events/${ext.slice(3)}?with_nested_markets=true`))?.event;
+          shares = (e?.markets ?? []).map((x: any) => kalshiShare(x, e));
+        }
+        markets.push({ ext, name: String(m.sport_key).split(":")[2], title: "", closes: null, shares });
+      }
+      const res: Record<string, unknown> = {};
+      for (const mk of markets) {
+        seenExt.add(mk.ext);
+        const byKey = new Map(mk.shares.map((s) => [s.key, s]));
+        let m: any = haveBy.get(mk.ext) ?? null;
+        // 1) grade what is official
+        if (m) {
+          const { data: outs } = await db.from("outcomes").select("id,label,ext,result").eq("match_id", m.id).range(0, 9999);
+          const results = (outs ?? []).filter((o: any) => !o.result && o.ext).map((o: any) => ({ id: o.id, result: result(o, byKey.get(o.ext)) })).filter((r: any) => r.result) as { id: number; result: string }[];
+          if (results.length) {
+            for (const c of chunks(results.map((r) => r.id), 200)) await db.from("outcomes").update({ active: false }).in("id", c);
+            const { error } = await db.rpc("set_outcome_results", { p_results: results });
+            if (error) throw new Error(`set results: ${error.message}`);
+            await db.rpc("apply_outcome_results", { p_match: m.id });
+            graded += results.length;
+          }
+          const got = new Set(results.map((r) => r.id));
+          const left = (outs ?? []).filter((o: any) => !o.result && !got.has(o.id));
+          // every market settled and every pick graded: the market is finished
+          const over = mk.shares.length > 0 && mk.shares.every((s) => s.state !== "open" && s.state !== "other");
+          if (over && !left.length) {
+            await db.from("outcomes").update({ active: false }).eq("match_id", m.id);
+            await db.from("matches").update({ status: "settled", settled_at: ts, futures_held: null }).eq("id", m.id);
+            res[mk.ext] = "settled"; continue;
+          }
+          if (!mk.title) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); res[mk.ext] = "closed"; continue; }
+        }
+        if (!mk.title) continue;
+        // 2) prices
+        const names = teams.get(spec.sport) ?? [], on = playing.get(spec.sport) ?? new Set<string>();
+        const label = (s: Share) => spec.kind === "ou" ? (spec.who === "team" ? teamName(s.who, names) : s.who) : spec.who === "team" ? teamName(s.name, names) : s.name;
+        const anyGame = on.size > 0;
+        const paused = (name: string) => spec.who === "team" ? on.has(name) : spec.type === "mile" && anyGame;
+        const priced = price(spec, mk.shares, label, paused);
+        const closes = mk.closes && Date.parse(mk.closes) > Date.now() ? mk.closes : null;
+        if (!closes || (!priced.rows.length && !priced.held.length)) {
+          if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); }
+          res[mk.ext] = closes ? 0 : "closed"; continue;
+        }
+        const S = SPORT[spec.sport], book = spec.src === "kalshi" ? "Kalshi" : "Polymarket";
+        const up = await db.from("matches").upsert({
+          source: "futures", external_id: mk.ext, sport_key: `${spec.sport}x:${spec.type}:${mk.name}`, sport: S.sport, league: S.league,
+          home: mk.title, away: `${S.league} futures`, commence_time: closes, odds_home: 1.01, odds_away: 1.01, odds_draw: null, bookmaker: book, odds_updated_at: ts,
+          futures_held: priced.held,
+        }, { onConflict: "external_id" }).select("id,status").single();
+        if (up.error) throw new Error(`match upsert: ${up.error.message}`);
+        m = up.data; if (m.status !== "open") continue;
+        const rows = priced.rows.map((r) => ({ ...r, match_id: m.id, market_key: "outrights", book, sel_key: `outrights|${r.label}|${r.player ?? ""}|${r.point ?? ""}`, active: true, updated_at: ts }));
+        for (const c of chunks(rows, 500)) {
+          const { error } = await db.from("outcomes").upsert(c, { onConflict: "match_id,sel_key" });
+          if (error) throw new Error(`outcomes upsert: ${error.message}`);
+        }
+        await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true).lt("updated_at", ts);
+        quoted += rows.length; res[mk.ext] = rows.length;
+      }
+      out[tag] = Object.keys(res).length ? res : "nothing listed";
+    } catch (e) { errors.push(`${tag}: ${msg(e)}`); out[tag] = { error: msg(e) }; }
+  }
+  await db.from("sync_state").upsert({ key: "kxfut", last_ok_at: ts, last_error: errors.length ? errors.join(" | ").slice(0, 900) : null, games_upserted: quoted });
+  return { ok: true, quoted, graded, errors: errors.length, markets: out };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  let body: any = {};
+  try { body = await req.json(); } catch (_) { /* cron sends {} */ }
+  try { return json(await run(typeof body.sport === "string" && SPORT[body.sport] ? body.sport : null)); }
+  catch (e) { await db.from("sync_state").upsert({ key: "kxfut", last_error: msg(e) }); return json({ error: msg(e) }, 502); }
+});
