@@ -605,6 +605,7 @@
   .gdh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.gdh b{font-size:12px;letter-spacing:1px;color:var(--accent-ink)}.gdh small{font-size:12px;color:var(--muted)}
   .gdm{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:4px 0 12px;min-height:44px}.gdm b{font-size:24px;text-transform:uppercase}.gdm i{font-style:normal;color:var(--muted);font-size:13px}
   .gdwhy{margin:-6px 0 12px;text-align:center;font-size:13px;font-weight:600;color:var(--muted)}
+  .gdrec{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 8px;margin:-4px 0 12px;text-align:center}.gdrec b{font-size:17px;color:var(--accent-ink)}.gdrec span{font-size:12px;color:var(--muted)}.gdrec small{flex:1 1 100%;font-size:12px;color:var(--muted)}
   .gdmod{background:var(--bg);border-radius:14px;padding:12px}.gdt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--accent-ink)}
   .gdest{font-style:normal;font-size:10px;border:1px solid var(--accent-ink);border-radius:6px;padding:1px 5px;white-space:nowrap}
   .gdhero{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.gdhero>b{flex:none;font-size:60px;line-height:.9;color:var(--good)}.gdhero h3{margin:0;font-size:28px;line-height:1.05;text-transform:uppercase}.gdhero h3 span{color:var(--muted)}
@@ -3099,6 +3100,7 @@ async function gdLoad(){
   try {
     // the server picks one game a day for everyone (get_game_of_day): the biggest game on the slate
     const { data: pick } = await sb.rpc('get_game_of_day');
+    g.rec = pick?.record || null; g.last = pick?.last || null;
     const m = pick?.match_id && S.matches.find(x=>x.id===pick.match_id);
     const d = m && !started(m) ? await simModel(m.id) : null;
     if (m && !started(m) && !d){ g.st = 'wait'; g.mid = m.id; g.why = pick.reason || ''; setTimeout(()=>{ if (GD[key]===g) delete GD[key]; }, 5*60e3); }
@@ -3138,6 +3140,12 @@ function gdCurve(M, c, avg, W, unit){
     <line x1="${X(avg).toFixed(1)}" x2="${X(avg).toFixed(1)}" y1="${T - 6}" y2="${Y(0).toFixed(1)}" stroke="var(--warn)" stroke-width="2"/>${lab(avg, `MODEL AVG ${signed(Math.round(avg*10)/10)}`, !mkLeft, 'gdw')}
     <text x="${((L + W - R)/2).toFixed(0)}" y="${H - 1}" text-anchor="middle" class="cil">Final margin (${unit})</text><text transform="translate(9 ${((T + H - B)/2).toFixed(0)}) rotate(-90)" text-anchor="middle" class="cil">Share of games</text></svg>`;
 }
+// the model's public record on games of the day this month, and yesterday's call (from get_game_of_day; calls are saved before tip-off)
+function gdRecord(g){
+  const r = g.rec, l = g.last, n = r ? Number(r.w) + Number(r.l) : 0;
+  const yest = l ? (()=>{ const team = l.side==='home' ? l.home : l.away; return `<span class="${l.won ? 'sw-ok' : 'sw-no'}">${l.won ? '✓' : '✗'}</span> Last time: picked ${esc(nick(team))} (${Number(l.pct)}%), final ${esc(nick(l.away))} ${l.as}–${esc(nick(l.home))} ${l.hs}`; })() : '';
+  return `<div class="gdrec"><b class="cond">BETSIM MODEL ${n ? `${r.w}–${r.l}` : '0–0'}</b><span>on Games of the day in ${esc(r?.month || new Date().toLocaleDateString('en-US', { month:'long', timeZone:'America/New_York' }))}${n ? '' : ' · the record starts with today’s game'}</span>${yest ? `<small>${yest}</small>` : ''}</div>`;
+}
 function gameOfDay(){
   const g = GD[gdKey()];
   if (!g){ setTimeout(gdLoad, 0); return ''; }
@@ -3146,7 +3154,7 @@ function gameOfDay(){
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
   if (g.st==='wait'){ const sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over'), ha = f('h2h', m.away), hh = f('h2h', m.home);
     return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
-      <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}
+      <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}${gdRecord(g)}
       <div class="gdmod"><div class="gdt"><span>THE BETSIM MODEL PLAYS THIS GAME 10,000 TIMES</span></div><p class="cis" style="margin:6px 0 0">The simulation appears here once the game’s main lines and player props are posted, usually several hours before ${esc(SPORTS[sportId(m)].start)}.</p></div>
       ${ha && hh ? `<div class="gdmk"><span class="gcap">THE MARKET · REAL PRICES</span><div><span><b class="cond">${esc(tAbbr(m.away))} ${Math.round((1/ha.price)/((1/ha.price) + (1/hh.price))*100)}%</b><small>to win · ${fmtOdds(ha.price)}</small></span><span><b class="cond">${esc(tAbbr(m.home))} ${Math.round((1/hh.price)/((1/ha.price) + (1/hh.price))*100)}%</b><small>to win · ${fmtOdds(hh.price)}</small></span>${ov ? `<span><b class="cond">${num(ov.point)}</b><small>total</small></span>` : ''}</div></div>` : ''}
       ${sa && sh ? `<div class="gdb">${homeBtn(sa, `${tAbbr(m.away)} ${signed(Number(sa.point))}`, fullSel(sa))}${homeBtn(sh, `${tAbbr(m.home)} ${signed(Number(sh.point))}`, fullSel(sh))}${ov ? homeBtn(ov, `O ${num(ov.point)}`, fullSel(ov)) : ''}</div>` : ''}
@@ -3167,7 +3175,7 @@ function gameOfDay(){
     : a ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>The spread hasn’t moved since it opened at ${signed(Number(a.point))}.</p></div>` : '';
   const sa = f('spreads', m.away), sh = f('spreads', m.home);
   return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
-    <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}
+    <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}${gdRecord(g)}
     <div class="gdmod"><div class="gdt"><span>WE PLAYED THIS GAME ${s.n.toLocaleString()} TIMES</span><i class="gdest">BETSIM MODEL · ESTIMATE</i></div>
       <div class="gdhero"><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
       ${gdCurve(M, c, avg, W, sportId(m)==='nhl' ? 'goals' : 'points')}

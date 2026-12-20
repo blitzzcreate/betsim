@@ -196,6 +196,26 @@ async function buildNext(key: string, budget: number) {
   return built.length ? built : skipped.length ? { skipped } : null;
 }
 
+// ---------- the game of the day: the model's call, saved before tip-off for its public record ----------
+// Played exactly as the app plays it (the stored model, 5 x 2,000 games, seeds 7 to 11), so the record matches the card people saw.
+async function gotdCall() {
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const { data: gd } = await db.from("game_of_day").select("match_id,model_built_at").eq("day", day).maybeSingle();
+  if (!gd) return "no pick";
+  const { data: m } = await db.from("matches").select("sport_key,commence_time").eq("id", gd.match_id).maybeSingle();
+  if (!m || new Date(m.commence_time).getTime() <= Date.now()) return "started";
+  const A = (SPORTS as any)[m.sport_key]; if (!A) return "no model for this sport";
+  const { data: sm } = await db.from("sim_models").select("model,built_at").eq("match_id", gd.match_id).maybeSingle();
+  if (!sm?.model?.home) return "model not built yet";
+  if (gd.model_built_at && new Date(gd.model_built_at).getTime() >= new Date(sm.built_at).getTime()) return "up to date";
+  const game = A.fromJSON(sm.model); let hw = 0, aw = 0, n = 0;
+  for (let k = 0; k < 5; k++) { const r = A.simulate(game, 2000, { seed: 7 + k, track: [] }); for (let i = 0; i < r.n; i++) { if (r.hs[i] > r.as[i]) hw++; else if (r.hs[i] < r.as[i]) aw++; } n += r.n; }
+  const side = hw >= aw ? "home" : "away";
+  const { error } = await db.from("game_of_day").update({ model_side: side, model_wins: side === "home" ? hw : aw, model_n: n, model_built_at: sm.built_at, model_at: new Date().toISOString() }).eq("day", day);
+  if (error) throw error;
+  return { match: gd.match_id, side, wins: side === "home" ? hw : aw, n };
+}
+
 // ---------- live states from ESPN play-by-play: score and running box (by ESPN athlete id) after each play ----------
 // football: ESPN's play-by-play names players only in the text ("J.Allen pass short right to K.Shakir for 12 yards"), so each
 // play is read against the box score's roster. The last state takes the real box score.
@@ -423,6 +443,7 @@ Deno.serve(async (req) => {
   if (body.action === "ingest") await run("ingested", () => ingest(c, dayRange(String(body.from), String(body.to ?? body.from)), Number(body.cap ?? 30)));
   else if (body.action === "build") await run("build", () => build(key, Number(body.match_id)));
   else if (body.action === "bot") await run("bot", simBot);
+  else if (body.action === "gotd") await run("gotd", gotdCall);
   // its own call for sports where a model is built on nearly every regular call (college basketball), so swings still get a turn
   else if (body.action === "swings") await run("swings", () => swings(key, 1));
   else {
