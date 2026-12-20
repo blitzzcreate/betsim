@@ -1,7 +1,7 @@
 // BetSim "notify": sends due web-push notifications (kickoff, bet settled, new lines, friends and duels),
 // plus live alerts during games (lead changes, close calls, props hit, parlay down to one pick, parlay out).
 // injury alerts before games (a player you have an open prop bet on is ruled out, downgraded or cleared; checked every 15 minutes),
-// achievement unlocks, and NBA swings in a bet's chance to hit (BetSim model).
+// achievement unlocks, NBA swings in a bet's chance to hit (BetSim model), and moves in futures picks a player follows (Kalshi).
 // Called every 5 minutes by pg_cron. Live scores come from ESPN's free public feeds (no key, no Odds API credits).
 // The signing key lives in Supabase Vault and is read through a service-role-only database function; nothing secret is in this file.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -178,9 +178,51 @@ async function achievements(tally: Record<string, number>) {
   tally.achievements = due.length;
 }
 
+// Futures a player follows: an alert when the pick's chance has moved by their threshold (2, 5 or 10 points) since the
+// last alert, or reaches a new season high or low; at most once a day when they ask for that. The chance is Kalshi's price
+// now (midpoint of buy and sell), read for the followed markets only.
+async function futures(tally: Record<string, number>) {
+  const { data: rows, error } = await db.rpc("fut_follow_watch");
+  if (error) throw error;
+  if (!rows?.length) return;
+  const exts = [...new Set(rows.map((r: any) => String(r.ext)))], now = new Map<string, number>();
+  for (let i = 0; i < exts.length; i += 100) {
+    const r = await fetch(`https://api.elections.kalshi.com/trade-api/v2/markets?tickers=${exts.slice(i, i + 100).map(encodeURIComponent).join(",")}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) continue;
+    for (const m of (await r.json()).markets ?? []) {
+      const b = Number(m.yes_bid_dollars), a = Number(m.yes_ask_dollars);
+      if (m.status === "active" && a > 0 && b >= 0 && a - b <= 0.2) now.set(m.ticker, Math.round((a + b) / 2 * 1000) / 10);
+    }
+  }
+  const due: any[] = [];
+  for (const r of rows as any[]) {
+    let c = now.get(r.ext); if (c == null) continue;
+    const under = r.label === "Under"; if (under) c = Math.round((100 - c) * 10) / 10;
+    const key = { player_id: r.player_id, outcome_id: r.outcome_id };
+    if (r.base == null) { await db.from("fut_follows").update({ base: c }).match(key); continue; }
+    if (r.daily && r.last_at && Date.now() - Date.parse(r.last_at) < 20 * 3600e3) continue;
+    const base = Number(r.base), lo = r.lo == null ? null : under ? 100 - Number(r.hi) : Number(r.lo), hi = r.hi == null ? null : under ? 100 - Number(r.lo) : Number(r.hi);
+    const high = r.hilo && hi != null && c > hi && base <= hi, low = r.hilo && lo != null && c < lo && base >= lo;
+    if (Math.abs(c - base) >= Number(r.threshold) || high || low) due.push({ ...r, c, base, why: high ? "high" : low ? "low" : "move" });
+  }
+  if (!due.length) return;
+  await setup();
+  const { data: subs, error: e2 } = await db.rpc("live_subs", { p_players: [...new Set(due.map((d) => d.player_id))] });
+  if (e2) throw e2;
+  const f = (x: number) => (Math.round(x * 10) / 10).toString();
+  for (const d of due) {
+    const pts = Math.abs(d.c - d.base), up = d.c > d.base;
+    const title = d.why === "high" ? `${d.name}: season high, ${f(d.c)}%` : d.why === "low" ? `${d.name}: season low, ${f(d.c)}%` : `${d.name}: ${up ? "up" : "down"} ${f(pts)} pts`;
+    for (const s of (subs ?? []).filter((s: any) => s.player_id === d.player_id && s.live?.futures !== false))
+      await push(s, title, `Now ${f(d.c)}% chance (was ${f(d.base)}% at your last alert). Kalshi's price.`, tally);
+    await db.from("fut_follows").update({ base: d.c, last_at: new Date().toISOString() }).match({ player_id: d.player_id, outcome_id: d.outcome_id });
+  }
+  tally.futures_alerts = due.length;
+}
+
 Deno.serve(async () => {
   const tally: Record<string, number> = { sent: 0, gone: 0, failed: 0 }, errors: string[] = [];
-  for (const job of [scheduled, live, injuries, achievements, chances]) {
+  for (const job of [scheduled, live, injuries, achievements, chances, futures]) {
     try { await job(tally); } catch (e) { errors.push(String((e as Error)?.message ?? e)); }
   }
   return Response.json({ ok: !errors.length, ...tally, ...(errors.length ? { errors } : {}) }, { status: errors.length ? 500 : 200 });

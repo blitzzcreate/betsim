@@ -403,10 +403,11 @@ async function history(exts: string[], ttlMs = HIST_TTL_MS) {
   }));
   return { ok: true, asked: want.length, cached: fresh.size, fetched: done };
 }
-// Keep the charts of a sport's markets ready: every Kalshi pick on the board with at least a 2% chance
+// Keep the charts of a sport's markets ready: every Kalshi pick on the board with at least a 2% chance (win totals and
+// milestones too: each line's market is one chart, shared by its Over and Under)
 async function warm(sport: string) {
   const { data: ms } = await db.from("matches").select("id,sport_key").eq("source", "futures").eq("status", "open").like("sport_key", `${sport}x:%`);
-  const ids = (ms ?? []).filter((m: any) => !["wins", "mile"].includes(String(m.sport_key).split(":")[1])).map((m: any) => m.id);
+  const ids = (ms ?? []).map((m: any) => m.id);
   const exts: string[] = [];
   for (const c of chunks(ids, 100)) {
     const { data } = await db.from("outcomes").select("ext,price").in("match_id", c).eq("active", true).lte("price", 50).not("ext", "is", null).range(0, 4999);
