@@ -592,7 +592,7 @@
   .fpx{display:flex;justify-content:space-between;margin:6px 36px 0 0;font-size:11px;color:var(--muted)}.fphint{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
   .fplh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}.fplh>span{background:var(--card);border-radius:12px;padding:10px 12px}.fplh small{display:block;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--muted)}.fplh b{font:700 19px var(--num)}
   .fpbet .odd{width:100%;min-height:54px}
-  .futch{margin-top:8px}.futch>div{display:flex;gap:8px}.futch>div>span{flex:1;background:var(--card2);border-radius:10px;padding:7px 10px}.futch>div small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.3px}.futch>div b{font:700 20px var(--num)}
+  .futc>.futch{display:block;margin-top:8px}.futch>div{display:flex;gap:8px}.futch>div>span{flex:1;background:var(--card2);border-radius:10px;padding:7px 10px}.futch>div small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.3px}.futch>div b{font:700 20px var(--num)}
   .futch svg{display:block;width:100%;height:70px;margin-top:8px}.futch>small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
   .yfut{background:var(--card);border-radius:16px;padding:4px 14px;margin:0 0 10px}.yfh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px}.yfh b{font-size:17px;letter-spacing:.5px}.yfh small{font-size:12px;color:var(--muted)}
   .yfr{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left}.yfr .t{flex:1;min-width:0}.yfr .t b,.yfr .t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.yfr .t b{font-weight:600}.yfr small{font-size:12px;color:var(--muted)}.yfr .p{text-align:right;flex:none}.yfr .p b{display:block;font:700 17px var(--num);white-space:nowrap}.yfr .p i{font-style:normal;color:var(--muted);margin:0 5px}.yfr .p small.sw-ok{color:var(--accent-ink)}.yfr .p small.sw-no{color:var(--danger)}
@@ -1259,9 +1259,9 @@ const futBadge = (t, person) => { const c=teamColor(t); return `<i class="bdg" s
 // Loaded for the picks on screen from fut_history; anything missing or over 6 hours old is fetched by sync-kalshi-futures.
 // Polymarket's history can't be read, so its picks have no chart.
 const fhOk = e => !!e && !String(e).startsWith('pm:');
-async function loadFutHist(exts, ttlMin = 360){
-  S.fh ??= new Map();
-  const want = [...new Set(exts.filter(e=>fhOk(e) && !S.fh.has(e)))];
+async function loadFutHist(exts, ttlMin = 360, force = false){
+  S.fh ??= new Map(); S.fhAt ??= new Map();
+  const want = [...new Set(exts.filter(e=>fhOk(e) && (force || !S.fh.has(e))))];
   if (!want.length) return false;
   for (const e of want) S.fh.set(e, null); // asked for: don't ask again while this runs
   const got = new Map(), read = async list => { for (let i = 0; i < list.length; i += 100){
@@ -1271,12 +1271,17 @@ async function loadFutHist(exts, ttlMin = 360){
     const stale = want.filter(e=>{ const r = got.get(e); return !r || Date.now() - new Date(r.at) > ttlMin*60e3; });
     if (stale.length){ try { await sb.functions.invoke('sync-kalshi-futures', { body: { action:'history', exts: stale.slice(0, 150), ttl_min: ttlMin } }); } catch {} await read(stale); }
   } catch {}
-  for (const e of want) S.fh.set(e, got.get(e)?.days || []);
+  for (const e of want){ S.fh.set(e, got.get(e)?.days || []); S.fhAt.set(e, got.get(e)?.at || 0); }
   return true;
 }
 // one pick on its own (its page, an open bet) is read again when over an hour old, a list when over 6 hours
-function wantFutHist(exts){ const need = exts.filter(e=>fhOk(e) && !S.fh?.has(e)); if (!need.length) return; const vk = viewKey();
-  setTimeout(()=>loadFutHist(need, need.length <= 3 ? 60 : 360).then(ch=>{ if (ch) softRender(vk); }), 0); }
+function wantFutHist(exts){
+  const one = exts.length <= 3; S.fhTry ??= new Set();
+  // a list's copy may be up to 6 hours old: one pick on its own gets a fresh read once
+  const old = e => one && !S.fhTry.has(e) && S.fh?.get(e) && Date.now() - new Date(S.fhAt?.get(e) || 0) > 3600e3;
+  const need = exts.filter(e=>fhOk(e) && (!S.fh?.has(e) || old(e))); if (!need.length) return;
+  if (one) need.forEach(e=>S.fhTry.add(e));
+  const vk = viewKey(); setTimeout(()=>loadFutHist(need, one ? 60 : 360, one).then(ch=>{ if (ch) softRender(vk); }), 0); }
 // a pick's chance each day: an Under is the No side
 const futSeries = o => (S.fh?.get(o?.ext) || []).map(([d, v])=>[d, o.label==='Under' ? Math.round((100 - v)*10)/10 : v]);
 const fhDay = d => new Date(d*86400e3).toLocaleDateString(undefined, { month:'short', day:'numeric', timeZone:'UTC' });
@@ -1389,13 +1394,17 @@ function renderFutures(){
 }
 // The pick's chance every day since the bet, against the chance its price gave when you bet (dashed)
 function futBetChart(x, o){
+  // the futures list's copy of the pick carries its Kalshi market id (other loads of it may not)
+  o = (S.fut || []).find(f=>f.m.id===o?.match_id)?.outs.find(z=>z.id===x.outcome_id) || o;
   if (!o || !fhOk(o.ext)) return '';
   wantFutHist([o.ext]);
-  const day0 = Math.floor((new Date(x.created_at).getTime() - 5*3600e3)/86400e3), v = futSeries(o).filter(p=>p[0] >= day0 - 1); // Kalshi's days are US Eastern
-  const then = 100/Number(x.odds); if (v.length < 2) return '';
+  const all = futSeries(o), day0 = Math.floor((new Date(x.created_at).getTime() - 5*3600e3)/86400e3); // Kalshi's days are US Eastern
+  let v = all.filter(p=>p[0] >= day0 - 1); if (v.length < 2) v = all.slice(-3); // a bet from today: the last few days
+  // the chance then: Kalshi's price on the day of the bet, the same measure as now (not the price paid, which includes the spread)
+  const then = all.filter(p=>p[0] <= day0).at(-1)?.[1] ?? 100/Number(x.odds); if (v.length < 2) return '';
   const vals = v.map(p=>p[1]), top = Math.max(...vals, then)*1.15, W = 300, H = 70, Y = c => H - 4 - c/top*(H - 10), up = vals.at(-1) >= then;
-  return `<div class="futch"><div><span><small>CHANCE THEN</small><b>${Math.round(then)}%</b></span><span><small>CHANCE NOW</small><b style="color:${up ? 'var(--good)' : 'var(--danger)'}">${vals.at(-1)}%</b></span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Chance this pick wins: ${Math.round(then)}% when you bet, ${vals.at(-1)}% now">
+  return `<div class="futch"><div><span><small>CHANCE THEN</small><b>${then}%</b></span><span><small>CHANCE NOW</small><b style="color:${up ? 'var(--good)' : 'var(--danger)'}">${vals.at(-1)}%</b></span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Chance this pick wins: ${then}% when you bet, ${vals.at(-1)}% now">
     <line x1="0" x2="${W}" y1="${Y(then).toFixed(1)}" y2="${Y(then).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
     <polyline points="${vals.map((c, i)=>`${(i/(vals.length-1)*W).toFixed(1)},${Y(c).toFixed(1)}`).join(' ')}" fill="none" stroke="var(${up ? '--good' : '--danger'})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <small>${fhDay(v[0][0])} · dashed: the chance when you bet · Kalshi’s daily price</small></div>`;
