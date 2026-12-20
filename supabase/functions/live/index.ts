@@ -514,7 +514,8 @@ async function pregame(body: any) {
     h2hOf.set(m.id, rows.filter((r) => r.market_key === "h2h"));
     for (const r of rows) {
       const k = `${m.id}|${r.sel_key}`, o = old.get(k); keep.add(k);
-      if (!o || !o.active || Number(o.price) !== r.price) write.push(r);
+      // prices are stored to 3 decimals
+      if (!o || !o.active || Math.round(Number(o.price) * 1000) !== Math.round(r.price * 1000)) write.push(r);
     }
   }
   for (const c of chunks(write, 500)) {
