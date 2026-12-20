@@ -615,6 +615,7 @@ async function sync(sp: Sport) {
   const need = [...new Set(ahead.flatMap(({ m }) => FEATURED.filter((k) => !covered(m).includes(k))))];
   const want = ahead.filter(({ m }) => covered(m).length < FEATURED.length);
   let bookGames = 0;
+  const alsoListed: string[] = [];
   if (need.length && want.length) {
     const ev: Record<string, string> = want.length <= 80 ? { eventIds: want.map(({ g }) => g.id).join(",") } : {};
     const { data: lines } = await oddsGet(`/sports/${SPORT}/odds`, {
@@ -623,6 +624,7 @@ async function sync(sp: Sport) {
     const mOf = new Map(want.map(({ g, m }) => [g.id, m]));
     const allRows: Row[] = [];
     for (const g of lines ?? []) {
+      alsoListed.push(g.id);
       const m = mOf.get(g.id); if (!m) continue;
       const cov = covered(m);
       const rows0 = outcomeRows(m.id, g.bookmakers, (k) => need.includes(k) && !cov.includes(k), ts);
@@ -643,7 +645,7 @@ async function sync(sp: Sport) {
   // Games the books stopped listing before they started (a playoff matchup that didn't happen, a postponed game):
   // their lines come off the board. One still unlisted a day after its start time with no line left isn't being
   // played, so bets on it are refunded. A game that was on the board at its start keeps waiting for its score.
-  const listed = new Set(games.map((g: any) => g.id));
+  const listed = new Set([...games.map((g: any) => g.id), ...alsoListed]);
   const { data: openRows } = await db.from("matches").select("id, external_id, commence_time").eq("source", "odds_api").eq("sport_key", SPORT).eq("status", "open");
   const nowMs = Date.now();
   const unlisted = (openRows ?? []).filter((r: any) => !listed.has(r.external_id));

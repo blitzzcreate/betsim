@@ -483,7 +483,7 @@ async function pregame(body: any) {
   const gate = { line: conf.kalshi_max_overround || 1.10, prop: conf.kalshi_prop_overround || 1.15 };
   const { data: games } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,kalshi_keys,props_updated_at")
     .eq("source", "odds_api").eq("sport_key", sp.key).eq("status", "open").gt("commence_time", ts)
-    .lt("commence_time", new Date(now + 4 * 86400e3).toISOString());
+    .lt("commence_time", new Date(now + 10 * 86400e3).toISOString());
   const mine = games ?? [];
   if (!mine.length) return { ok: true, games: 0 };
   let mapped = 0;
