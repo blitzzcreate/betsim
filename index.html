@@ -1404,14 +1404,14 @@ function futHeldBets(ids){
 // One pick's chart card: chance now, change over the range, 1W / 1M / Season, drag across for any day, low and high
 function futChartCard(o, name, label){
   const all = futSeries(o), rg = S.frange || 'season';
-  const n = { week:8, month:31, season:all.length }[rg], v = all.slice(-n), words = { week:'this week', month:'in 30 days', season: all.length ? 'since ' + fhDay(all[0][0]) : '' }[rg];
+  const n = { week:8, month:31, quarter:91, season:all.length }[rg] || all.length, v = all.slice(-n), words = { week:'this week', month:'in 30 days', quarter:'in 3 months', season: all.length ? 'since ' + fhDay(all[0][0]) : '' }[rg];
   if (v.length < 2) return `<div class="empty"><b>No price history yet</b>${S.fh?.get(o.ext) === null || !S.fh?.has(o.ext) ? 'Loading Kalshi’s prices…' : 'Kalshi has no daily prices for this pick yet.'}</div>`;
   const vals = v.map(p=>p[1]), d = vals.at(-1) - vals[0], mx = Math.max(...vals), mn = Math.min(...vals);
   const step = [1, 2, 5, 10, 20, 25, 50].find(s=>Math.ceil(mx*1.1/s) <= 4) || 25, top = Math.min(100, Math.max(step, Math.ceil(mx*1.1/step)*step));
   const W = 600, H = 200, X = i => i/(v.length-1)*W, Y = c => 8 + (1 - c/top)*(H - 16);
   const grid = []; for (let c = 0; c <= top + 1e-9; c += step) grid.push(c);
   S.fpts = v.map((p, i)=>[i/(v.length-1), p[1], p[0], Y(p[1])/H]);
-  const pills = [['week','1W'],['month','1M'],['season','Season']].map(([k, l])=>`<button class="${k===rg?'on':''}" data-frange="${k}" aria-pressed="${k===rg}">${l}</button>`).join('');
+  const pills = [['week','1W'],['month','1M'],['quarter','3M'],['season','Season']].map(([k, l])=>`<button class="${k===rg?'on':''}" data-frange="${k}" aria-pressed="${k===rg}">${l}</button>`).join('');
   return `<div class="fpcard"><div class="fptop"><span><small id="fcl">${esc(label || 'CHANCE NOW')}</small><b id="fcv">${vals.at(-1).toFixed(1)}%</b></span><em style="color:${fhInk(d)}">${fhDelta(d)} pts ${esc(words)}</em></div>
     <div class="seg fpseg" role="group" aria-label="Time range">${pills}</div>
     <div class="fpchart"><svg id="fchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(name)}: chance ${esc(words)}, from ${vals[0]}% to ${vals.at(-1)}%. Drag to see any day.">
@@ -1436,25 +1436,31 @@ function futRace(F, big){
   if (futKind(F.m)==='ou') return '';
   const lines = [...F.outs].filter(o=>fhOk(o.ext)).sort((a, b)=>a.price - b.price).slice(0, 4).map(o=>({ o, v: futSeries(o) })).filter(x=>x.v.length >= 8);
   if (lines.length < 2) return '';
-  const rg = big ? (S.frange || 'season') : 'season', last = Math.max(...lines.map(x=>x.v.at(-1)[0]));
-  const first = rg==='week' ? last - 7 : rg==='month' ? last - 30 : Math.min(...lines.map(x=>x.v[0][0]));
+  // the race opens on the last 3 months: over a whole season the early months, when every pick sat low and close together,
+  // squeeze into a tangle at the bottom
+  const rg = big ? (S.frange || 'quarter') : 'quarter', last = Math.max(...lines.map(x=>x.v.at(-1)[0])), start = Math.min(...lines.map(x=>x.v[0][0]));
+  const first = Math.max(start, rg==='week' ? last - 7 : rg==='month' ? last - 30 : rg==='quarter' ? last - 90 : start);
   const short = full => { const n = futPerson(F.m) ? full.split(' ').slice(-1)[0] : nick(full); return n.length > 9 ? (futPerson(F.m) ? n.slice(0, 8) + '.' : futAbbr(full)) : n; };
   const ser = lines.map((x, i)=>({ ...x, ink: RACE_INK[i], name: short(x.o.player || x.o.label), pts: x.v.filter(p=>p[0] >= first) })).filter(x=>x.pts.length >= 2);
   if (ser.length < 2) return '';
-  const mx = Math.max(...ser.flatMap(s=>s.pts.map(p=>p[1]))), step = [1, 2, 5, 10, 20, 25, 50].find(s=>Math.ceil(mx*1.1/s) <= 4) || 25, top = Math.min(100, Math.max(step, Math.ceil(mx*1.1/step)*step));
-  const W = 360, PR = 104, H = big ? 214 : 156, X = d => (d - first)/((last - first) || 1)*(W - PR), Y = c => 16 + (1 - c/top)*(H - 34);
-  const grid = []; for (let c = 0; c <= top + 1e-9; c += step) grid.push(c);
+  // the scale fits the lines shown (it needn't start at 0), so close picks spread over the whole height
+  const vals = ser.flatMap(s=>s.pts.map(p=>p[1])), mx = Math.max(...vals), mn = Math.min(...vals);
+  const step = [1, 2, 5, 10, 20, 25, 50].find(s=>Math.ceil(mx*1.05/s) - Math.floor(mn*.95/s) <= 4) || 25;
+  const bot = Math.max(0, Math.floor(mn*.95/step)*step), top = Math.min(100, Math.max(bot + step, Math.ceil(mx*1.05/step)*step));
+  // PL: a column for the axis labels, so they never sit on a line
+  const W = 360, PL = 30, PR = 104, H = big ? 214 : 156, X = d => PL + (d - first)/((last - first) || 1)*(W - PR - PL), Y = c => 10 + (1 - (c - bot)/(top - bot))*(H - 28);
+  const grid = []; for (let c = bot; c <= top + 1e-9; c += step) grid.push(c);
   // end labels, nudged apart
   const ends = ser.map((s, i)=>({ i, y: Y(s.pts.at(-1)[1]) })).sort((a, b)=>a.y - b.y); let prev = -99; for (const e of ends){ e.y = Math.max(e.y, prev + 14); prev = e.y; }
   const labY = Object.fromEntries(ends.map(e=>[e.i, e.y]));
-  if (big) S.frace = { first, last, W, PR, ser: ser.map(s=>({ name: s.name, m: new Map(s.pts.map(p=>[p[0], p[1]])) })) };
+  if (big) S.frace = { first, last, W, PL, PR, ser: ser.map(s=>({ name: s.name, m: new Map(s.pts.map(p=>[p[0], p[1]])) })) };
   const svg = `<svg ${big ? 'id="frace" ' : ''}viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(F.m.home)}: ${ser.map(s=>`${s.name} ${s.pts.at(-1)[1]}%`).join(', ')}">
-    ${grid.map(c=>`<line x1="0" x2="${W - PR}" y1="${Y(c).toFixed(1)}" y2="${Y(c).toFixed(1)}" stroke="var(--line)"/><text x="0" y="${(Y(c) - 3).toFixed(1)}" class="frt">${c}%</text>`).join('')}
+    ${grid.map(c=>`<line x1="${PL}" x2="${W - PR}" y1="${Y(c).toFixed(1)}" y2="${Y(c).toFixed(1)}" stroke="var(--line)"/><text x="${PL - 5}" y="${(Y(c) + 3.5).toFixed(1)}" class="frt" text-anchor="end">${c}%</text>`).join('')}
     ${ser.map(s=>`<polyline points="${s.pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(s.pts.at(-1)[0]).toFixed(1)}" cy="${Y(s.pts.at(-1)[1]).toFixed(1)}" r="3.5" fill="${s.ink}"/>`).join('')}
     ${ser.map((s, i)=>`<text x="${W - PR + 8}" y="${(labY[i] + 4).toFixed(1)}" class="frl" fill="${s.ink}">${esc(s.name)} <tspan class="frv">${s.pts.at(-1)[1]}%</tspan></text>`).join('')}
     ${big ? `<line id="frx" x1="0" x2="0" y1="0" y2="${H - 18}" stroke="var(--muted)" stroke-dasharray="3 4" opacity="0"/>` : ''}
-    <text x="0" y="${H - 3}" class="frt">${fhDay(first)}</text><text x="${W - PR}" y="${H - 3}" class="frt" text-anchor="end">${fhDay(last)}</text></svg>`;
-  const pills = big ? `<div class="seg fpseg" role="group" aria-label="Time range">${[['week','1W'],['month','1M'],['season','Season']].map(([k, l])=>`<button class="${k===rg?'on':''}" data-frange="${k}" aria-pressed="${k===rg}">${l}</button>`).join('')}</div>` : '';
+    <text x="${PL}" y="${H - 3}" class="frt">${fhDay(first)}</text><text x="${W - PR}" y="${H - 3}" class="frt" text-anchor="end">${fhDay(last)}</text></svg>`;
+  const pills = big ? `<div class="seg fpseg" role="group" aria-label="Time range">${[['week','1W'],['month','1M'],['quarter','3M'],['season','Season']].map(([k, l])=>`<button class="${k===rg?'on':''}" data-frange="${k}" aria-pressed="${k===rg}">${l}</button>`).join('')}</div>` : '';
   return big ? `<div class="frace">${pills}${svg}<small class="fphint" id="frlab">Drag across to see any day</small></div>`
     : `<button class="frace small" data-fut="${F.m.id}" aria-label="${esc(F.m.home)}: open the race chart">${svg}</button>`;
 }
@@ -1985,8 +1991,8 @@ document.addEventListener('pointermove', e=>{
 document.addEventListener('pointerleave', e=>{ if (e.target.id==='fchart' && (S.futPick || S.futTeamPg || S.futX)) render(); }, true);
 document.addEventListener('pointermove', e=>{
   const svg = e.target.closest?.('#frace'), R = S.frace; if (!svg || !R) return;
-  const r = svg.getBoundingClientRect(), x = (e.clientX - r.left)/r.width*R.W, f = Math.max(0, Math.min(1, x/(R.W - R.PR))), day = Math.round(R.first + f*(R.last - R.first));
-  const lx = svg.querySelector('#frx'); lx.setAttribute('x1', f*(R.W - R.PR)); lx.setAttribute('x2', f*(R.W - R.PR)); lx.setAttribute('opacity', 1);
+  const r = svg.getBoundingClientRect(), x = (e.clientX - r.left)/r.width*R.W, f = Math.max(0, Math.min(1, (x - R.PL)/(R.W - R.PR - R.PL))), day = Math.round(R.first + f*(R.last - R.first)), lxv = R.PL + f*(R.W - R.PR - R.PL);
+  const lx = svg.querySelector('#frx'); lx.setAttribute('x1', lxv); lx.setAttribute('x2', lxv); lx.setAttribute('opacity', 1);
   const near = m => { for (let d = day; d >= R.first; d--) if (m.has(d)) return m.get(d); return null; };
   $('#frlab').textContent = fhDay(day) + ' · ' + R.ser.map(s=>{ const v = near(s.m); return v == null ? '' : `${s.name} ${v}%`; }).filter(Boolean).join(' · ');
 });
@@ -3698,7 +3704,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.futback){ S.futOpen=null; S.futX=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.futpick){ S.futPick=Number(t.dataset.futpick); S.frange='season'; S.ffOpen=null; if (S.tab!=='games' || S.gview!=='futures'){ S.tab='games'; S.gview='futures'; S.game=null; } fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.futx){ const id = Number(t.dataset.futx); S.futX = S.futX===id ? null : id; S.frange='season'; const o = S.byId.get(id); if (o && S.futX) wantFutHist([o.ext]); render(); }
-  else if (t.dataset.futteampg){ S.futTeamPg=t.dataset.futteampg; S.frange='season'; S.ffOpen=null; fadeView(); render(); window.scrollTo(0,0); }
+  else if (t.dataset.futteampg){ S.futTeamPg=t.dataset.futteampg; S.frange=null; S.ffOpen=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.futteamback){ S.futTeamPg=null; fadeView(); render(); window.scrollTo(0,0); }
   else if (t.dataset.ffopen){ const id = Number(t.dataset.ffopen); S.ffOpen = S.ffOpen===id ? null : id; S.ffDraft = null; render(); }
   else if (t.dataset.ffth){ if (S.ffDraft){ S.ffDraft.t = Number(t.dataset.ffth); render(); } }
