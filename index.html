@@ -1220,6 +1220,7 @@ async function loadScores(){
   }
   S.live = L;
   try { await xLoadBox(); } catch {}
+  try { liveBuzz(); } catch {}
 }
 function gameState(m){
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
@@ -1665,7 +1666,7 @@ async function loadBets1(){
   // losses and refunds get a sound only (no message), and never on top of a win
   const key2 = 'betsim_done_'+pid, prev2 = store.get(key2), done = S.bets.filter(x=>(x.status==='lost'||x.status==='void') && !x.cashed);
   if (prev2 != null && !cheered){ const seen = new Set(JSON.parse(prev2)), fresh = done.filter(x=>!seen.has(String(x.id)));
-    if (fresh.length) sfx(fresh.some(x=>x.status==='lost') ? 'loss' : 'refund'); }
+    if (fresh.length){ sfx(fresh.some(x=>x.status==='lost') ? 'loss' : 'refund'); if (fresh.some(x=>x.status==='lost')) buzz('lost'); } }
   store.set(key2, JSON.stringify(done.slice(0,400).map(x=>String(x.id))));
   try { achCheck(cheered ? 3000 : 0); } catch (e) { console.warn(e); }   // after a win message, not over it
   checkKickoffs(!S.kicked);
@@ -1986,6 +1987,7 @@ function liveChart(m){
 document.addEventListener('pointermove', e=>{
   const svg = e.target.closest?.('#lchart'); if (!svg || !S.lcpts?.length) return;
   const r = svg.getBoundingClientRect(), f = (e.clientX - r.left)/r.width, p = S.lcpts.reduce((a,b)=>Math.abs(b[0]-f) < Math.abs(a[0]-f) ? b : a);
+  if (p!==S.lcAt){ S.lcAt = p; buzz('tick'); }
   const lx = svg.querySelector('#lcx'); lx.setAttribute('x1', p[0]*600); lx.setAttribute('x2', p[0]*600); lx.setAttribute('opacity', 1);
   $('#lcv').textContent = Math.round(p[1]) + '%'; $('#lcd').textContent = new Date(p[2]*1000).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
 });
@@ -1993,6 +1995,7 @@ document.addEventListener('pointerleave', e=>{ if (e.target.id==='lchart' && S.g
 document.addEventListener('pointermove', e=>{
   const svg = e.target.closest?.('#fchart'); if (!svg || !S.fpts?.length) return;
   const r = svg.getBoundingClientRect(), f = (e.clientX - r.left)/r.width, p = S.fpts.reduce((a, b)=>Math.abs(b[0]-f) < Math.abs(a[0]-f) ? b : a);
+  if (p!==S.fptAt){ S.fptAt = p; buzz('tick'); }
   const lx = svg.querySelector('#fcx'); lx.setAttribute('x1', p[0]*600); lx.setAttribute('x2', p[0]*600); lx.setAttribute('opacity', 1);
   const dot = $('#fcdot'); if (dot){ dot.style.left = (p[0]*100)+'%'; dot.style.top = (p[3]*100)+'%'; }
   $('#fcv').textContent = p[1].toFixed(1) + '%'; $('#fcl').textContent = fhDay(p[2]).toUpperCase();
@@ -2001,6 +2004,7 @@ document.addEventListener('pointerleave', e=>{ if (e.target.id==='fchart' && (S.
 document.addEventListener('pointermove', e=>{
   const svg = e.target.closest?.('#frace'), R = S.frace; if (!svg || !R) return;
   const r = svg.getBoundingClientRect(), x = (e.clientX - r.left)/r.width*R.W, f = Math.max(0, Math.min(1, (x - R.PL)/(R.W - R.PR - R.PL))), day = Math.round(R.first + f*(R.last - R.first)), lxv = R.PL + f*(R.W - R.PR - R.PL);
+  if (day!==R.day){ R.day = day; buzz('tick'); }
   const lx = svg.querySelector('#frx'); lx.setAttribute('x1', lxv); lx.setAttribute('x2', lxv); lx.setAttribute('opacity', 1);
   const near = m => { for (let d = day; d >= R.first; d--) if (m.has(d)) return m.get(d); return null; };
   $('#frlab').textContent = fhDay(day) + ' · ' + R.ser.map(s=>{ const v = near(s.m); return v == null ? '' : `${s.name} ${v}%`; }).filter(Boolean).join(' · ');
@@ -2410,7 +2414,7 @@ function gBotCard(){ // same games, different picks: your biggest single on a ga
 }
 function setScrub(i, scroll){
   const G = S.G; if (!G || !G.pts.length) return;
-  i = Math.max(0, Math.min(G.pts.length-1, i)); S.scrub = i;
+  i = Math.max(0, Math.min(G.pts.length-1, i)); if (i!==S.scrub) buzz('tick'); S.scrub = i;
   const h = heroText(i);
   $('#gv').textContent = h.v; $('#gv').className = 'v cond '+h.c; $('#gd').innerHTML = `${esc(h.d)} · <span>drag to explore</span>`; $('#gd').classList.toggle('neg', h.neg);
   const l = $('#scrubLine'), d = $('#scrubDot');
@@ -2889,7 +2893,7 @@ function showTicket(t){
       <div class="tkb" aria-hidden="true">${bars}</div><small class="tkf">PLAY MONEY · NOT A REAL WAGER</small></div>
     <button class="btn" data-mom="sweat">Watch it live in Sweat</button>
     <div class="momr"><button class="btn ghost" data-mom="share">Share ticket</button><button class="btn ghost" data-mom="close">Done</button></div>`, 'Your bet ticket');
-  if (!reduced) navigator.vibrate?.([10, 40, 10]);
+  buzz('placed');
 }
 // 1C: results that came in while you were away, one card each; a parlay's legs tick off in order, then the stamp lands
 function recapCard(){
@@ -2913,13 +2917,50 @@ function recapCard(){
   showMoment(`<div class="rch"><small>WHILE YOU WERE AWAY · ${Q.length} RESULT${Q.length===1?'':'S'}</small><small class="${net >= 0 ? 'sw-ok' : 'sw-no'}">${signedMoney(Math.round(net*100)/100)} in all</small></div>${body}
     <div class="momr">${last ? '<button class="btn ghost" data-mom="bets">See my bets</button><button class="btn" data-mom="close">Done</button>'
       : `<button class="btn ghost" data-mom="close">Skip</button><button class="btn" data-mom="next">Next result (${i + 2} of ${Q.length})</button>`}</div>`, 'Results while you were away');
-  if (x.status==='won' && !reduced) setTimeout(()=>navigator.vibrate?.([12, 60, 12]), x.legs ? 350 + x.legs.length*350 : 700);
+  if (x.status==='won') setTimeout(()=>buzz('win'), x.legs ? 350 + x.legs.length*350 : 700);
 }
 function momentClick(k){
   if (k==='close') return closeMoment();
   if (k==='next'){ S.recapI = (S.recapI || 0) + 1; return recapCard(); }
   if (k==='bets' || k==='sweat'){ closeMoment(); S.tab='bets'; S.bview = k==='sweat' ? 'sweat' : 'list'; S.game=null; fadeView(); render(); window.scrollTo(0,0); return; }
   if (k==='share'){ const id = S.ticketBet || S.bets?.find(x=>x.status==='pending')?.id; closeMoment(); if (id != null) openShare(String(id)); }
+}
+// ---------- haptics ----------
+// Android: the Vibration API, with a pattern per moment. iPhone: Safari has no Vibration API, but (iOS 17.4+) it gives a light
+// tap when a switch control is toggled, so a hidden one is toggled once per tap; patterns become one, two or three taps.
+const HAP = { vib: typeof navigator.vibrate==='function', ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1), at: 0 };
+const BUZZ = { tick:[[4], 1], tap:[[8], 1], warn:[[30, 50, 30], 2], placed:[[10, 40, 10], 2], good:[[12], 1], bad:[[28], 1], hit:[[12, 60, 12], 2], heart:[[22, 130, 22], 2],
+  win:[[12, 60, 12], 2], bigwin:[[15, 60, 15, 60, 34], 3], lost:[[45], 1], cash:[[14, 50, 20], 2] };
+function iosTap(){
+  try { const l = document.createElement('label'), i = document.createElement('input'); l.ariaHidden = 'true'; l.style.display = 'none'; i.type = 'checkbox'; i.setAttribute('switch', '');
+    l.append(i); document.head.append(l); l.click(); l.remove(); } catch {}
+}
+function buzz(kind){
+  const b = BUZZ[kind]; if (!b || reduced || document.hidden) return;
+  const now = Date.now(); if (kind==='tick' && now - HAP.at < 45) return; HAP.at = now;   // a fast drag doesn't turn into one long buzz
+  if (HAP.vib){ try { navigator.vibrate(b[0]); } catch {} return; }
+  if (HAP.ios) for (let k = 0; k < b[1]; k++) k ? setTimeout(iosTap, k*120) : iosTap();
+}
+// scores and picks in the games you have bets on: a tap when a score goes your way, a duller one when it goes against you,
+// a double tap when a pick is reached, and a heartbeat when a parlay is down to its last pick
+function liveBuzz(){
+  const sc = {}, lk = {}; let ev = null; const rank = { heart:4, hit:3, good:2, bad:1 }, up = k => { if (!ev || rank[k] > rank[ev]) ev = k; };
+  for (const x of S.bets) if (x.status==='pending'){
+    const legs = (x.legs || [x]).filter(l=>!isFut(l) && l.home && l.away); let left = 0, hitNow = false;
+    legs.forEach((l, i)=>{ const key = l.away + '|' + l.home, g = S.live?.[key], id = x.id + ':' + i;
+      const st = legLive({ ...l, legStatus: x.legs ? l.status : null }); lk[id] = st.k; if (st.k!=='won' && st.k!=='void') left++;
+      if (S.buzzL && S.buzzL[id] && S.buzzL[id]!=='won' && st.k==='won') hitNow = true;
+      if (!g || g.state!=='in' || !Number.isFinite(g.as) || !Number.isFinite(g.hs)) return;
+      sc[key] = [g.as, g.hs]; const was = S.buzzS?.[key]; if (!was) return;
+      const da = g.as - was[0], dh = g.hs - was[1]; if (da <= 0 && dh <= 0) return;
+      const mk = String(l.market_key || ''), lab = l.sel_label;
+      if (/total/.test(mk) && !l.sel_player) up(/^over$/i.test(lab) ? 'good' : /^under$/i.test(lab) ? 'bad' : 'good');
+      else if (lab===l.home || lab===l.away){ const mine = lab===l.home ? dh : da, theirs = lab===l.home ? da : dh; up(mine > 0 && mine >= theirs ? 'good' : 'bad'); }
+    });
+    if (hitNow) up(x.legs && left===1 ? 'heart' : 'hit');
+  }
+  const first = !S.buzzS; S.buzzS = { ...(S.buzzS || {}), ...sc }; S.buzzL = lk;
+  if (ev && !first) buzz(ev);
 }
 // ---------- top games: the screen the app opens on ----------
 // Every sport on one screen: the games you have bets on, games in progress, the game of the day, then the best upcoming games
@@ -3581,6 +3622,7 @@ function playThroughSilent(){
 if (navigator.audioSession && SND.on) try { navigator.audioSession.type = 'playback'; } catch {}
 document.addEventListener('visibilitychange', ()=>{ if (document.hidden) SND.tag?.pause(); else if (SND.on && SND.ctx) playThroughSilent(); });
 function sfx(kind, n){
+  if (kind==='odds') buzz('warn'); else if (kind==='nav' || kind==='remove') buzz('tick');
   if (!SND.on) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -3648,11 +3690,10 @@ function playPlaced(){
 }
 function celebrate(profit, n){
   if (!S.booted || $('#loginDlg').classList.contains('open')) return setTimeout(()=>celebrate(profit, n), 600);
-  toast(`${n>1 ? n+' bets won' : 'Bet won'}: +${money(profit)}`); sfx('win');
+  toast(`${n>1 ? n+' bets won' : 'Bet won'}: +${money(profit)}`); sfx('win'); buzz(profit >= 3*Math.max(1, Number(S.player?.starting_balance || 100))/10 ? 'bigwin' : 'win');
   if (reduced) return;
   const fx = document.createElement('div'); fx.className = 'winfx'; document.body.append(fx); setTimeout(()=>fx.remove(), 1400);
   const b = $('#balance'); b.classList.add('win'); setTimeout(()=>b.classList.remove('win'), 1600);
-  navigator.vibrate?.([12, 60, 12]);
 }
 // quick: the minute refresh (changed lines only). Returns true when something the screens show changed.
 const snap = () => JSON.stringify([S.player, S.matches, S.syncs, S.lineVer, S.liveL, S.live, S.bets, [...(S.cash || [])], S.fut?.map(f=>f.outs.map(o=>o.id+':'+o.price).join()).join('|')]);
@@ -3681,7 +3722,7 @@ document.addEventListener('click', async e=>{
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
   if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
-  if (t.dataset.tgx){ const id = Number(t.dataset.tgx); X.tgOpen ??= new Set(); X.tgOpen.has(id) ? X.tgOpen.delete(id) : X.tgOpen.add(id); render(); return; }
+  if (t.dataset.tgx){ buzz('tick'); const id = Number(t.dataset.tgx); X.tgOpen ??= new Set(); X.tgOpen.has(id) ? X.tgOpen.delete(id) : X.tgOpen.add(id); render(); return; }
   if (t.dataset.tgview){ store.set('betsim_topview', t.dataset.tgview); render(); return; }
   if (t.dataset.favdlg){ favDlg(); return; }
   if (t.dataset.favsp){ const k = t.dataset.favsp, i = FAV.sports.indexOf(k); i >= 0 ? FAV.sports.splice(i, 1) : FAV.sports.push(k); favSave(); favDlg(); render(); return; }
@@ -3732,7 +3773,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
   else if (t.dataset.fmt){ S.fmt=t.dataset.fmt; store.set('betsim_fmt',S.fmt); render(); }
-  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ const had=S.slip.some(x=>x.id===o.id); S.pop=o.id; navigator.vibrate?.(8); togglePick(o); S.pop=null; if (!S.swap) had ? sfx('remove') : sfx('add', S.slip.length); } }
+  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ const had=S.slip.some(x=>x.id===o.id); S.pop=o.id; buzz('tap'); togglePick(o); S.pop=null; if (!S.swap) had ? sfx('remove') : sfx('add', S.slip.length); } }
   else if (t.dataset.rm){ const i=S.slip.findIndex(x=>x.id===Number(t.dataset.rm)), o=S.slip[i]; if (o){ const open=$('#slip').classList.contains('open'); togglePick(o); sfx('remove');
     toast('Pick removed', ()=>{ if (S.slip.some(x=>x.id===o.id)) return; S.slip.splice(Math.min(i,S.slip.length),0,o); if (open) $('#slip').classList.add('open'); syncSlip(); render(); }); } }
   else if (t.dataset.mode){ S.slipMode=t.dataset.mode; syncSlip(); }
@@ -3962,7 +4003,7 @@ function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offs
   const set = d => { ptr.style.opacity = Math.min(1, d/50); ptr.style.transform = `translateY(${Math.min(d,70)-40}px) rotate(${d*4}deg)`; };
   addEventListener('touchstart', e=>{ p = scrollY<=0 && !blocked() ? { y:e.touches[0].clientY, d:0 } : null; }, { passive:true });
   addEventListener('touchmove', e=>{ if (!p) return; if (scrollY>0){ p=null; ptr.classList.add('rest'); ptr.style.opacity=''; ptr.style.transform=''; return; }
-    p.d = Math.max(0, (e.touches[0].clientY-p.y)*.5); if (p.d>4){ ptr.classList.remove('rest'); set(p.d); } }, { passive:true });
+    const was = p.d; p.d = Math.max(0, (e.touches[0].clientY-p.y)*.5); if (was < 60 && p.d >= 60) buzz('tap'); if (p.d>4){ ptr.classList.remove('rest'); set(p.d); } }, { passive:true });
   addEventListener('touchend', async ()=>{ if (!p) return; const d=p.d; p=null; ptr.classList.add('rest');
     if (d>=60){ busy=true; ptr.style.transform='translateY(20px)'; ptr.classList.add('spin'); await refreshAll(); if (!S.game) render(); ptr.classList.remove('spin'); busy=false; }
     ptr.style.opacity=''; ptr.style.transform=''; }); }
@@ -5593,7 +5634,7 @@ async function cashGo(){
   if (data.message){ cashEnd(); closeDlg(); toast(data.message); await loadBets(); return render(); }
   if (data.ok){ const part = Number(data.left) > 0; ciNote(c.x, c.q.amount); cashEnd(); closeDlg(); setPlayer({ ...S.player, balance: data.balance });
     toast(`Cashed out ${money(data.paid)}` + (part ? ` · ${money(data.left)} still on` : ''));
-    if (!part){ S.justCashed = String(c.x.id); setTimeout(()=>{ S.justCashed = null; }, 2500); if (!reduced) navigator.vibrate?.([14, 50, 20]); sfx('win'); }
+    if (!part){ S.justCashed = String(c.x.id); setTimeout(()=>{ S.justCashed = null; }, 2500); buzz('cash'); sfx('win'); }
     await loadBets(); return render(); }
   if (data.changed){ c.old = c.q.amount; c.q = { ...c.q, amount: data.amount, full: data.full }; c.st = 'changed'; cashHold(); return cashDraw(); }
   if (data.reason==='expired'){ clearInterval(S.coT); c.st = 'expired'; return cashDraw(); }
@@ -5608,7 +5649,7 @@ function cashClick(t){
   else { if (t.id==='dlgClose' && S.co) cashEnd(); return false; }
   return true;
 }
-document.addEventListener('input', e=>{ if (e.target.id==='coPct' && S.co){ S.co.pct = Number(e.target.value); cashFill(); } });
+document.addEventListener('input', e=>{ if (e.target.id==='coPct' && S.co){ if (S.co.pct!==Number(e.target.value)) buzz('tick'); S.co.pct = Number(e.target.value); cashFill(); } });
 // What a cashed-out bet would have paid if left alone (null until every pick is decided)
 function rideOf(x){
   const st = Number(x.stake);
@@ -6016,7 +6057,7 @@ function simChip(x){
   return `<div class="simch"><span>BetSim model</span><b class="xnum">${simPct(c.p)}</b><small>to hit${d ? ` <em class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}</em>` : ''}</small></div>`;
 }
 // a prop reached its number while you watch: a buzz and the win sound (once each)
-function hitFx(){ clearTimeout(S.hitT); S.hitT = setTimeout(()=>{ sfx('win'); if (!reduced) navigator.vibrate?.([12, 60, 12]); }, 60); }
+function hitFx(){ clearTimeout(S.hitT); S.hitT = setTimeout(()=>{ sfx('win'); }, 60); }
 function renderSweat(){
   // props that had already hit when Sweat opened get the stamp, but no buzz
   if (!S.hitSeen){ S.hitSeen = new Set(); setTimeout(()=>{ S.hitNew = new Set(); }, 0); }
