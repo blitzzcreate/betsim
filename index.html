@@ -1495,8 +1495,8 @@ function renderGames(){
   const all = S.matches.filter(m=>inSport(m) && inDay(m) && (!top || ranked(m))).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
   const sy = S.syncs[SP().key];
-  const src = top ? `<div class="src">${esc(RKN)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from US sportsbooks</div>`
-    : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
+  const src = top ? `<div class="src">${esc(RKN)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from Kalshi and US sportsbooks</div>`
+    : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from Kalshi and US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
   if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
   let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
@@ -1719,7 +1719,9 @@ function renderGame(){
   }
   const keys = [...byMarket.keys()].sort(marketSort);
   const hasPlayers = keys.some(isPlayerKey);
-  const updated = m.props_updated_at ? `<div class="src">Props updated ${ago(m.props_updated_at)} · ${S.outs.length.toLocaleString()} odds</div>` : '';
+  // where this game's prices come from: Kalshi (a prediction market) for the markets it lists well, the books for the rest
+  const nk = S.outs.filter(o=>o.book==='Kalshi').length, srcs = nk && nk === S.outs.length ? 'Kalshi' : nk ? 'Kalshi and US sportsbooks' : 'US sportsbooks';
+  const updated = m.props_updated_at || nk ? `<div class="src">Prices from ${srcs}${m.props_updated_at ? ` · props updated ${ago(m.props_updated_at)}` : ''} · ${S.outs.length.toLocaleString()} odds</div>` : '';
   let html = head + (nfl ? xInfoStrip(m) : '') + updated + (S.gameNote ? `<div class="notice">${esc(S.gameNote)}</div>` : '') + (S.cat==='Popular' ? stkTop(m) : '');
   if (hasPlayers) html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const hasMain = keys.some(k=>FEATURED.includes(k));

@@ -555,6 +555,12 @@ async function gameDayStatus(sp: Sport) {
   return { gameDay: kickoffToday || awaitingResult || games.length === 0, kickoffToday, awaitingResult, none: games.length === 0 };
 }
 
+// ---------- Kalshi coverage ----------
+// The live function's "pregame" action writes Kalshi's prices for the markets it covers (matches.kalshi_keys) every
+// 5 minutes; coverage older than 20 minutes doesn't count, and the books' prices are bought again.
+const kalshiFresh = (m: any) => !!m?.kalshi_pre_at && Date.now() - Date.parse(m.kalshi_pre_at) < 20 * 60e3;
+const kalshiKeys = (m: any): string[] => (kalshiFresh(m) && Array.isArray(m.kalshi_keys) ? m.kalshi_keys : []);
+
 // ---------- Actions ----------
 async function sync(sp: Sport) {
   const SPORT = sp.key;
@@ -572,33 +578,67 @@ async function sync(sp: Sport) {
   const ts = new Date().toISOString();
   await db.from("sync_state").upsert({ key: SPORT, last_run_at: ts });
 
-  // 1) Game lines for every game
-  const { data: games } = await oddsGet(`/sports/${SPORT}/odds`, {
-    bookmakers: BOOKS.join(","), markets: FEATURED.join(","), oddsFormat: "decimal", dateFormat: "iso",
-  });
-  const { data: settledRows } = await db.from("matches").select("external_id").eq("source", "odds_api").eq("sport_key", SPORT).neq("status", "open");
-  const settled = new Set((settledRows ?? []).map((r: any) => r.external_id));
+  // 1) The schedule comes from the odds feed's event list, which is free. Game lines: Kalshi's wherever the live function's
+  //    "pregame" action covers them (matches.kalshi_keys, refreshed every 5 minutes); the paid request asks only for the
+  //    lines of games Kalshi doesn't cover, and is skipped when it covers them all.
+  const { data: events } = await oddsGet(`/sports/${SPORT}/events`, { dateFormat: "iso" });
+  const games: any[] = events ?? [];
+  const { data: known } = await db.from("matches").select("id, external_id, status, home, away, commence_time, kalshi_keys, kalshi_pre_at")
+    .eq("source", "odds_api").eq("sport_key", SPORT).gte("commence_time", new Date(Date.now() - 5 * 86400e3).toISOString());
+  const byExt = new Map((known ?? []).map((m: any) => [m.external_id, m]));
   let upserted = 0;
-  const allRows: Row[] = [];
+  const open: { g: any; m: any }[] = [];
   for (const g of games) {
-    if (settled.has(g.id)) continue;
-    const rows0 = outcomeRows(0, g.bookmakers, (k) => FEATURED.includes(k), ts);
-    const h = rows0.find((r) => r.market_key === "h2h" && r.label === g.home_team);
-    const a = rows0.find((r) => r.market_key === "h2h" && r.label === g.away_team);
-    const { data: m, error } = await db.from("matches").upsert({
-      source: "odds_api", external_id: g.id, sport_key: SPORT, sport: sp.sport, league: sp.league,
-      home: g.home_team, away: g.away_team, commence_time: g.commence_time,
-      odds_home: h?.price ?? 1.01, odds_away: a?.price ?? 1.01, odds_draw: null,
-      bookmaker: h?.book ?? null, odds_updated_at: ts,
-    }, { onConflict: "external_id" }).select("id").single();
-    if (error) throw new Error(`match upsert: ${error.message}`);
-    allRows.push(...rows0.map((r) => ({ ...r, match_id: m.id })));
-    upserted++;
+    let m: any = byExt.get(g.id);
+    if (m && m.status !== "open") continue;
+    if (!m) {
+      const { data, error } = await db.from("matches").insert({
+        source: "odds_api", external_id: g.id, sport_key: SPORT, sport: sp.sport, league: sp.league,
+        home: g.home_team, away: g.away_team, commence_time: g.commence_time, odds_home: 1.01, odds_away: 1.01, odds_draw: null,
+      }).select("id, external_id, status, home, away, commence_time, kalshi_keys, kalshi_pre_at").single();
+      if (error) throw new Error(`match insert: ${error.message}`);
+      m = data;
+    } else if (m.commence_time !== g.commence_time && Date.parse(m.commence_time) !== Date.parse(g.commence_time) || m.home !== g.home_team || m.away !== g.away_team) {
+      await db.from("matches").update({ home: g.home_team, away: g.away_team, commence_time: g.commence_time }).eq("id", m.id);
+    }
+    open.push({ g, m }); upserted++;
   }
-  await upsertRows(allRows);
-  // Lines that moved or were pulled are no longer bettable
-  const ids = [...new Set(allRows.map((r) => r.match_id))];
-  if (ids.length) await db.from("outcomes").update({ active: false }).in("match_id", ids).in("market_key", FEATURED).lt("updated_at", ts);
+  // games already under way keep the lines they had (betting on them closed at the start)
+  const ahead = open.filter(({ g }) => Date.parse(g.commence_time) > Date.now());
+  const covered = (m: any) => kalshiKeys(m).filter((k) => FEATURED.includes(k));
+  // Kalshi coverage that stopped being refreshed: its picks come off, and the books' lines are used again
+  const lapsed = ahead.filter(({ m }) => m.kalshi_keys && !kalshiFresh(m)).map(({ m }) => m.id);
+  if (lapsed.length) {
+    await db.from("outcomes").update({ active: false }).in("match_id", lapsed).eq("book", "Kalshi").neq("market_key", "live").eq("active", true);
+    await db.from("matches").update({ kalshi_keys: null }).in("id", lapsed);
+  }
+  const need = [...new Set(ahead.flatMap(({ m }) => FEATURED.filter((k) => !covered(m).includes(k))))];
+  const want = ahead.filter(({ m }) => covered(m).length < FEATURED.length);
+  let bookGames = 0;
+  if (need.length && want.length) {
+    const ev: Record<string, string> = want.length <= 80 ? { eventIds: want.map(({ g }) => g.id).join(",") } : {};
+    const { data: lines } = await oddsGet(`/sports/${SPORT}/odds`, {
+      bookmakers: BOOKS.join(","), markets: need.join(","), oddsFormat: "decimal", dateFormat: "iso", ...ev,
+    });
+    const mOf = new Map(want.map(({ g, m }) => [g.id, m]));
+    const allRows: Row[] = [];
+    for (const g of lines ?? []) {
+      const m = mOf.get(g.id); if (!m) continue;
+      const cov = covered(m);
+      const rows0 = outcomeRows(m.id, g.bookmakers, (k) => need.includes(k) && !cov.includes(k), ts);
+      allRows.push(...rows0);
+      const h = rows0.find((r) => r.market_key === "h2h" && r.label === g.home_team);
+      const a = rows0.find((r) => r.market_key === "h2h" && r.label === g.away_team);
+      await db.from("matches").update(h && a ? { odds_home: h.price, odds_away: a.price, bookmaker: h.book, odds_updated_at: ts } : { odds_updated_at: ts }).eq("id", m.id);
+      bookGames++;
+    }
+    await upsertRows(allRows);
+    // Lines that moved or were pulled are no longer bettable (Kalshi's picks are kept up by the live function)
+    for (const { m } of want) {
+      const keys = need.filter((k) => !covered(m).includes(k));
+      if (keys.length) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).in("market_key", keys).neq("book", "Kalshi").lt("updated_at", ts).eq("active", true);
+    }
+  }
 
   // Games the books stopped listing before they started (a playoff matchup that didn't happen, a postponed game):
   // their lines come off the board. One still unlisted a day after its start time with no line left isn't being
@@ -641,7 +681,8 @@ async function sync(sp: Sport) {
     key: SPORT, last_run_at: new Date().toISOString(), last_ok_at: new Date().toISOString(), last_error: null,
     games_upserted: upserted, games_settled: settledCount,
   });
-  return { ok: true, games: upserted, settled: settledCount, bets_graded: graded, pulled: pulled.length, refunded: voided };
+  return { ok: true, games: upserted, book_lines: bookGames, kalshi_lines: ahead.length - want.length, paid_markets: need.length && want.length ? need : [],
+    settled: settledCount, bets_graded: graded, pulled: pulled.length, refunded: voided };
 }
 
 async function eventMarkets(matchId: number, force = false) {
@@ -683,17 +724,19 @@ async function eventMarkets(matchId: number, force = false) {
   try {
     const { data: avail } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/markets`, { bookmakers: BOOKS.join(",") }, "props", SPORT);
     const keys = new Set<string>();
-    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key, sp)) keys.add(mk.key);
-    if (!keys.size) return { ok: true, markets: 0 };
+    // markets Kalshi covers for this game aren't bought (its prices are already on the board)
+    const kal = kalshiKeys(m);
+    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key, sp) && !kal.includes(mk.key)) keys.add(mk.key);
+    if (!keys.size) return { ok: true, markets: 0, kalshi: kal.length };
     const { data: ev, cost } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/odds`, {
       bookmakers: BOOKS.join(","), markets: [...keys].join(","), oddsFormat: "decimal", dateFormat: "iso",
     }, "props", SPORT);
-    const rows = outcomeRows(m.id, ev.bookmakers, (k) => !FEATURED.includes(k) && supported(k, sp), ts);
+    const rows = outcomeRows(m.id, ev.bookmakers, (k) => keys.has(k), ts);
     await upsertRows(rows);
-    await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${FEATURED.join(",")})`).lt("updated_at", ts);
+    await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${[...FEATURED, ...kal].join(",")})`).neq("book", "Kalshi").lt("updated_at", ts);
     const markets = new Set(rows.map((r) => r.market_key)).size;
     await db.from("matches").update({ props_markets: markets || null }).eq("id", m.id);
-    return { ok: true, markets, outcomes: rows.length, credits: cost + 1, updated_at: ts };
+    return { ok: true, markets, kalshi: kal.length, outcomes: rows.length, credits: cost + 1, updated_at: ts };
   } catch (e) {
     await db.from("matches").update({ props_updated_at: m.props_updated_at }).eq("id", m.id); // allow retry
     throw e;
@@ -776,7 +819,17 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
     const { error } = await db.functions.invoke("live", { body: { action: "quote", player, kind, id, min_at: opts.minAt ?? null } });
     if (error) return { ok: false, reason: "busy" };
   }
-  const books = need.filter((n) => n.market_key !== "live" && n.market_key !== "outrights");
+  let books = need.filter((n) => n.market_key !== "live" && n.market_key !== "outrights");
+  // picks priced by Kalshi before the start are read again from Kalshi (free), by the live function
+  if (books.length) {
+    const { data: kr } = await db.from("outcomes").select("id").in("id", books.map((n) => n.outcome_id)).eq("book", "Kalshi");
+    const kal = new Set((kr ?? []).map((r: any) => r.id));
+    if (kal.size) {
+      const { error } = await db.functions.invoke("live", { body: { action: "pregame_refresh", outcome_ids: [...kal] } });
+      if (error) return { ok: false, reason: "busy" };
+      books = books.filter((n) => !kal.has(n.outcome_id));
+    }
+  }
   const feat = books.filter((n) => FEATURED.includes(n.market_key)), other = books.filter((n) => !FEATURED.includes(n.market_key));
   // game lines: one request a sport covers every game, its cost the number of markets asked for
   const featBy = new Map<string, Set<string>>();

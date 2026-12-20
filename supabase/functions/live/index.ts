@@ -8,6 +8,11 @@
 //  - action "props" {match_id}: in-game player props for college basketball and college football, which Kalshi doesn't list:
 //    the sportsbooks' own live prices from the odds feed (Odds API), read when someone is looking at the game (at most once
 //    a minute a game) and graded from ESPN's final box score.
+//  - action "pregame" {sport} (cron, every 5 minutes a sport): before a game starts, Kalshi's prices for every market it lists
+//    well (winner, spreads, totals, team totals, halves/periods, overtime, player milestones) are written as that market's
+//    ordinary pregame picks (book 'Kalshi'), and matches.kalshi_keys says which markets they cover, so sync-nfl doesn't pay
+//    the odds feed for them. A market whose Kalshi price is too wide (see kalshi_max_overround) is left to the sportsbooks.
+//  - action "pregame_refresh" {outcome_ids}: reads those Kalshi pregame picks again (for a cash out).
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -364,6 +369,198 @@ async function settle(results: { id: number; result: string }[], matches: Set<nu
   return paid;
 }
 
+// ---------- pregame lines from Kalshi ----------
+// Each Kalshi market becomes the sportsbook market it is the same bet as (strikes are always .5: "18+ points" is Over 17.5),
+// so grading, parlays and cash out work as for any pregame pick. Per game and market:
+//  - the main line is the strike closest to even whose two sides together cost at most the overround limit (books' lines
+//    cost about 1.045; Kalshi's are often tighter and sometimes much wider), with both sides
+//  - every other strike with a side between 3¢ and 97¢ is an alternate line
+// A market Kalshi doesn't list well enough isn't written at all: the sportsbooks' version is used for it.
+const PRE_PROPS: Record<string, Record<string, string>> = {
+  nba: { Points: "player_points", Rebounds: "player_rebounds", Assists: "player_assists", Threes: "player_threes" },
+  nfl: { "Passing yards": "player_pass_yds", "Rushing yards": "player_rush_yds", "Receiving yards": "player_reception_yds", Receptions: "player_receptions", Touchdowns: "td" },
+  nhl: { Goals: "player_goals", Points: "player_points", Assists: "player_assists", Saves: "player_total_saves" },
+  mlb: { Hits: "batter_hits", "Home runs": "batter_home_runs", RBIs: "batter_rbis", Strikeouts: "pitcher_strikeouts" },
+};
+// a player market only replaces the books' when Kalshi lists enough players for it (the books list more): 4, both
+// quarterbacks for passing yards, 8 for touchdown scorers
+const MIN_PLAYERS = 4, MIN_TD_PLAYERS = 8;
+const PERIOD: Record<string, string> = { "1H": "_h1", "2H": "_h2", "1P": "_p1", "2P": "_p2", "3P": "_p3", "1Q": "_q1", "2Q": "_q2", "3Q": "_q3", "4Q": "_q4" };
+const okAsk = (a: number | null) => a != null && a >= MIN_ASK && a <= MAX_ASK;
+
+export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>, team: (a: string) => string | null, gate: { line: number; prop: number }, ts: string) {
+  const other = (t: string) => (t === m.home ? m.away : m.home);
+  const rows: any[] = [];
+  const add = (key: string, label: string, player: string | null, point: number | null, ask: number, mk: any, side: "yes" | "no") =>
+    rows.push({ match_id: m.id, market_key: key, label, player, point, price: r4(1 / ask), book: "Kalshi",
+      sel_key: `${key}|${label}|${player ?? ""}|${point ?? ""}`, active: true, updated_at: ts, ext: mk.ticker, side });
+  for (const ser of sp.series) {
+    const mks = (byEvent.get(`${ser.s}-${m.kalshi}`) ?? []).filter((x: any) => x.status === "active");
+    if (!mks.length) continue;
+    const rest = ser.s.slice(sp.pre.length), per = PERIOD[rest.slice(0, 2)] ?? "", fb = id === "nfl" || id === "ncaaf";
+    const each = mks.map((mk: any) => ({ mk, px: sides(mk), p: picks(ser, mk, m.kalshi, team, other) }));
+    const sum = (x: any) => (x.px.yes.ask ?? 9) + (x.px.no.ask ?? 9);
+    const even = (list: any[], lim: number) => list.filter((x) => okAsk(x.px.yes.ask) && okAsk(x.px.no.ask) && sum(x) <= lim)
+      .sort((a, b) => Math.abs(a.px.yes.ask - 0.5) - Math.abs(b.px.yes.ask - 0.5))[0];
+    const both = (key: string, x: any) => { for (const p of x.p) if (okAsk(x.px[p.side].ask)) add(key, p.label, p.player, p.point, x.px[p.side].ask, x.mk, p.side); };
+    if (ser.kind === "team") {
+      const tie = each.find((x) => x.p[0]?.label === "Tie");
+      if (rest === "GAME") {
+        // a winner with a tie market is a different bet from the moneyline (a tie refunds it): left to the books
+        const ok = each.filter((x) => x.p[0] && x.p[0].label !== "Tie" && okAsk(x.px.yes.ask));
+        if (!tie && ok.length === 2 && ok[0].p[0].label !== ok[1].p[0].label && ok[0].px.yes.ask! + ok[1].px.yes.ask! <= gate.line)
+          for (const x of ok) add("h2h", x.p[0].label, null, null, x.px.yes.ask!, x.mk, "yes");
+      } else if (per && tie && (id === "nhl" || fb)) {
+        // a single period or quarter can end level: that's the books' 3-way line (Draw)
+        const ok = each.filter((x) => x.p[0] && okAsk(x.px.yes.ask));
+        if (ok.length === 3 && ok.reduce((a, x) => a + x.px.yes.ask!, 0) <= gate.line + 0.04)
+          for (const x of ok) add("h2h_3_way" + per, x.p[0].label === "Tie" ? "Draw" : x.p[0].label, null, null, x.px.yes.ask!, x.mk, "yes");
+      }
+    } else if (ser.kind === "spread" || ser.kind === "total") {
+      if (id === "mlb" && per) continue;
+      const base = ser.kind === "spread" ? "spreads" : "totals", main = even(each, gate.line);
+      if (!main) continue; // no strike priced well enough: the books' lines are used
+      both(base + per, main);
+      for (const x of each) both("alternate_" + base + per, x);
+    } else if (ser.kind === "tt") {
+      const byTeam = new Map<string, any[]>();
+      for (const x of each) { const t = x.p[0]?.player; if (t) (byTeam.get(t) ?? byTeam.set(t, []).get(t)!).push(x); }
+      if (byTeam.size !== 2) continue;
+      const mains = [...byTeam.values()].map((l) => even(l, gate.line));
+      if (mains.some((x) => !x)) continue;
+      for (const x of mains) both("team_totals", x);
+      for (const x of each) both("alternate_team_totals", x);
+    } else if (ser.kind === "yesno") {
+      if (rest !== "OT" || !(id === "nba" || id === "ncaab" || fb) || each.length !== 1) continue;
+      const x = each[0];
+      if (okAsk(x.px.yes.ask) && okAsk(x.px.no.ask) && sum(x) <= gate.line) both("overtime", x);
+    } else if (ser.kind === "prop") {
+      const key = PRE_PROPS[id]?.[ser.title]; if (!key) continue;
+      const byP = new Map<string, any[]>();
+      for (const x of each) { const w = x.p[0]?.player; if (w) (byP.get(w) ?? byP.set(w, []).get(w)!).push(x); }
+      const before = rows.length;
+      for (const [who, list] of byP) {
+        if (key === "td") {
+          // 1+ touchdowns is the anytime scorer (Yes); 2+ and 3+ are the books' "over" touchdown lines
+          for (const x of list) { const y = x.px.yes.ask; if (!okAsk(y)) continue;
+            if (x.p[0].point === 0.5) add("player_anytime_td", "Yes", who, null, y, x.mk, "yes"); else add("player_tds_over", "Over", who, x.p[0].point, y, x.mk, "yes"); }
+          continue;
+        }
+        const main = even(list, gate.prop);
+        if (main) both(key, main);
+        for (const x of list) { const y = x.px.yes.ask; if (okAsk(y)) add(key + "_alternate", "Over", who, x.p[0].point, y, x.mk, "yes"); }
+        // a goal scorer: 1+ goals is the books' anytime goal scorer (Yes)
+        if (key === "player_goals") { const x = list.find((x) => x.p[0].point === 0.5); if (x && okAsk(x.px.yes.ask)) add("player_goal_scorer_anytime", "Yes", who, null, x.px.yes.ask, x.mk, "yes"); }
+      }
+      // too few players listed for a market: drop it and let the books cover it
+      const mine = rows.slice(before), out = new Set<string>();
+      for (const k of new Set(mine.map((r) => r.market_key))) {
+        const n = new Set(mine.filter((r) => r.market_key === k).map((r) => r.player)).size;
+        if (n < (k === "player_anytime_td" || k === "player_tds_over" ? MIN_TD_PLAYERS : k.startsWith("player_pass_") ? 2 : MIN_PLAYERS)) out.add(k);
+      }
+      if (out.size) rows.splice(before, rows.length - before, ...mine.filter((r) => !out.has(r.market_key)));
+    }
+  }
+  return [...new Map(rows.map((r) => [r.sel_key, r])).values()];
+}
+
+const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+async function pregame(body: any) {
+  const id = String(body.sport ?? ""), sp = SPORTS[id];
+  if (!sp) return { ok: false, reason: "sport" };
+  const { data: cfg } = await db.from("app_config").select("key,value").in("key", ["kalshi_pregame", "kalshi_max_overround", "kalshi_prop_overround"]);
+  const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
+  const ts = new Date().toISOString(), now = Date.now();
+  // games that have started: their Kalshi pregame picks come off the board (live betting takes over)
+  const { data: begun } = await db.from("matches").select("id").eq("source", "odds_api").eq("sport_key", sp.key).not("kalshi_keys", "is", null)
+    .lte("commence_time", ts);
+  for (const c of chunks((begun ?? []).map((r: any) => r.id), 200)) {
+    await db.from("outcomes").update({ active: false }).in("match_id", c).eq("book", "Kalshi").neq("market_key", "live").eq("active", true);
+    await db.from("matches").update({ kalshi_keys: null }).in("id", c);
+  }
+  if (conf.kalshi_pregame === 0) return { ok: true, off: true };
+  const gate = { line: conf.kalshi_max_overround || 1.10, prop: conf.kalshi_prop_overround || 1.15 };
+  const { data: games } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,kalshi_keys,props_updated_at")
+    .eq("source", "odds_api").eq("sport_key", sp.key).eq("status", "open").gt("commence_time", ts)
+    .lt("commence_time", new Date(now + 4 * 86400e3).toISOString());
+  const mine = games ?? [];
+  if (!mine.length) return { ok: true, games: 0 };
+  let mapped = 0;
+  if (mine.some((m: any) => !m.kalshi)) mapped = await mapGames(sp, mine);
+  const on = mine.filter((m: any) => m.kalshi);
+  const lists = await pool(sp.series, 6, seriesOpen);
+  const byEvent = new Map<string, any[]>();
+  for (const l of lists) for (const mk of l) (byEvent.get(mk.event_ticker) ?? byEvent.set(mk.event_ticker, []).get(mk.event_ticker))!.push(mk);
+
+  // what's stored, so only picks whose price or line changed are written (every write marks a pick as changed for the app)
+  const old = new Map<string, any>();
+  for (const c of chunks(on.map((m: any) => m.id), 40)) {
+    for (let from = 0; ; from += 1000) {
+      const { data } = await db.from("outcomes").select("id,match_id,sel_key,price,active").in("match_id", c).eq("book", "Kalshi").neq("market_key", "live").range(from, from + 999);
+      for (const r of data ?? []) old.set(`${r.match_id}|${r.sel_key}`, r);
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  const write: any[] = [], keep = new Set<string>(), cover = new Map<number, string[]>(), h2hOf = new Map<number, any[]>();
+  for (const m of on) {
+    const abbr = new Map<string, string>();
+    for (const mk of byEvent.get(`${sp.pre}GAME-${m.kalshi}`) ?? []) {
+      const a = mk.ticker.split("-").pop(), t = nameFits(mk.yes_sub_title, m.home) ? m.home : nameFits(mk.yes_sub_title, m.away) ? m.away : null;
+      if (a && t) abbr.set(a, t);
+    }
+    const rows = preRows(id, sp, m, byEvent, (a) => abbr.get(a) ?? null, gate, ts);
+    cover.set(m.id, [...new Set(rows.map((r) => r.market_key))].sort());
+    h2hOf.set(m.id, rows.filter((r) => r.market_key === "h2h"));
+    for (const r of rows) {
+      const k = `${m.id}|${r.sel_key}`, o = old.get(k); keep.add(k);
+      if (!o || !o.active || Number(o.price) !== r.price) write.push(r);
+    }
+  }
+  for (const c of chunks(write, 500)) {
+    const { error } = await db.from("outcomes").upsert(c, { onConflict: "match_id,sel_key" });
+    if (error) throw new Error(`pregame upsert: ${error.message}`);
+  }
+  const gone = [...old.entries()].filter(([k, r]) => r.active && !keep.has(k)).map(([, r]) => r.id);
+  for (const c of chunks(gone, 300)) await db.from("outcomes").update({ active: false }).in("id", c);
+  for (const m of on) {
+    const keys = cover.get(m.id)!, was: string[] = m.kalshi_keys ?? [];
+    // the books' picks for a market Kalshi now covers come off the board (the same line was overwritten above)
+    if (keys.length) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).in("market_key", keys).neq("book", "Kalshi").eq("active", true);
+    const upd: any = { kalshi_pre_at: ts, kalshi_keys: keys.length ? keys : null };
+    if (keys.some((k) => ["h2h", "spreads", "totals"].includes(k))) upd.odds_updated_at = ts;
+    // a market Kalshi stopped covering: the books' version is fetched again the next time the game is opened
+    if (was.some((k) => !keys.includes(k) && !["h2h", "spreads", "totals"].includes(k))) upd.props_updated_at = null;
+    const h2h = h2hOf.get(m.id)!;
+    if (h2h.length === 2) { upd.odds_home = h2h.find((r) => r.label === m.home)?.price; upd.odds_away = h2h.find((r) => r.label === m.away)?.price; upd.bookmaker = "Kalshi"; }
+    if (upd.odds_home == null) { delete upd.odds_home; delete upd.odds_away; delete upd.bookmaker; }
+    await db.from("matches").update(upd).eq("id", m.id);
+  }
+  const by: Record<string, number> = {};
+  for (const k of cover.values()) for (const x of k) by[x] = (by[x] ?? 0) + 1;
+  return { ok: true, games: mine.length, mapped, on_kalshi: on.length, written: write.length, pulled: gone.length, markets: by };
+}
+
+// Read Kalshi pregame picks again (before a cash out): their price, or not offered when nobody sells that side
+async function pregameRefresh(body: any) {
+  const ids = (Array.isArray(body.outcome_ids) ? body.outcome_ids : []).map(Number).filter(Number.isFinite).slice(0, 100);
+  if (!ids.length) return { ok: true, n: 0 };
+  const { data: outs } = await db.from("outcomes").select("id,ext,side").in("id", ids).eq("book", "Kalshi").neq("market_key", "live");
+  const tickers = [...new Set((outs ?? []).map((o: any) => o.ext).filter(Boolean))] as string[];
+  const got = new Map<string, any>();
+  for (const c of chunks(tickers, 50)) {
+    const d = await kget(`/markets?tickers=${c.map(encodeURIComponent).join(",")}`);
+    for (const mk of d?.markets ?? []) got.set(mk.ticker, mk);
+  }
+  const ts = new Date().toISOString();
+  for (const o of outs ?? []) {
+    const mk = got.get(o.ext), ask = mk ? sides(mk)[o.side as "yes" | "no"].ask : null;
+    const ok = mk?.status === "active" && okAsk(ask);
+    await db.from("outcomes").update(ok ? { price: r4(1 / ask!), active: true, updated_at: ts } : { active: false, updated_at: ts }).eq("id", o.id);
+  }
+  return { ok: true, n: (outs ?? []).length };
+}
+
 // ---------- sportsbook player props (college basketball and college football) ----------
 // Kalshi and Polymarket list no in-game player props for college games, so these come from the sportsbooks through the
 // odds feed. Only a price a book posted after the start and in the last 2 minutes is used; nothing is estimated.
@@ -616,6 +813,8 @@ Deno.serve(async (req) => {
     if (body.action === "chart") return json(await chart(body));
     if (body.action === "preview") return json(await preview(body));
     if (body.action === "props") return json(await oddsProps(body));
+    if (body.action === "pregame") return json(await pregame(body));
+    if (body.action === "pregame_refresh") return json(await pregameRefresh(body));
     return json(await sync());
   } catch (e) {
     return json({ error: String(e instanceof Error ? e.message : e) }, 502);
