@@ -2451,7 +2451,10 @@ function renderProfile(){
       <div class="swrow" style="border-top:0"><div><b>Sound effects</b><small>Picks, placing a bet, wins and losses, odds changes, the bankroll counting, and a kickoff whistle</small></div><button class="sw ${SND.on?'on':''}" role="switch" aria-checked="${SND.on}" aria-label="Sound effects" data-sound="${SND.on?'off':'on'}"><i></i></button></div>
       <div class="muted small" style="margin-top:10px">Volume</div>
       <div class="seg">${[['low','Low'],['med','Medium'],['high','High']].map(([k,n])=>`<button data-vol="${k}" class="${SND.vol===k?'on':''}" ${SND.on?'':'disabled'}>${n}</button>`).join('')}</div>
-      <p class="muted small" style="margin:10px 0 0">Your phone’s silent switch and volume buttons also apply.</p></div>`;
+      <p class="muted small" style="margin:10px 0 0">Your phone’s silent switch and volume buttons also apply.</p></div>
+    <div class="card"><div class="lmh"><span>Vibration</span></div>
+      <div class="swrow" style="border-top:0"><div><b>Vibrations</b><small>Adding a pick, placing a bet, odds changes, scores in games you bet on, picks hitting, wins and losses, and dragging charts</small></div><button class="sw ${HAP.on?'on':''}" role="switch" aria-checked="${HAP.on}" aria-label="Vibrations" data-hap="${HAP.on?'off':'on'}"><i></i></button></div>
+      ${HAP.vib || HAP.ios ? '' : '<p class="muted small" style="margin:10px 0 0">This browser can’t vibrate the phone.</p>'}</div>`;
   if (pg==='odds') return back + `<div class="card"><div class="lmh"><span>Odds format</span></div>
       <div class="seg"><button data-fmt="american" class="${S.fmt==='american'?'on':''}">American (+150)</button><button data-fmt="decimal" class="${S.fmt==='decimal'?'on':''}">Decimal (2.50)</button></div>
       <p class="muted small" style="margin:10px 0 0">American: +150 wins $150 on a $100 bet; −150 means bet $150 to win $100. Decimal: your stake × the number is the total returned.</p></div>`;
@@ -2464,7 +2467,7 @@ function renderProfile(){
   return `<div class="who"><span class="av" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span><div><b>${esc(name)}</b><small>${S.login ? '@'+esc(S.login) : 'Not signed in'} · ${S.bets.length} bet${S.bets.length===1?'':'s'}</small></div></div>
     <div class="list">${row('account','Account', S.login || 'Set up sign-in')}${row('move','Move to another phone','')}</div>
     ${xProfileRows(row)}
-    <div class="list">${row('notify','Notifications', n ? n+' on' : 'Off')}${row('sound','Sound', SND.on ? ({low:'Low',med:'Medium',high:'High'})[SND.vol] : 'Off')}${row('look','Appearance', theme==='auto'?'Match phone':theme==='light'?'Light':'Dark')}${row('odds','Odds format', S.fmt==='american'?'American':'Decimal')}</div>
+    <div class="list">${row('notify','Notifications', n ? n+' on' : 'Off')}${row('sound','Sound & vibration', (SND.on ? ({low:'Low',med:'Medium',high:'High'})[SND.vol] : 'Sound off') + (HAP.on ? '' : ' · no vibration'))}${row('look','Appearance', theme==='auto'?'Match phone':theme==='light'?'Light':'Dark')}${row('odds','Odds format', S.fmt==='american'?'American':'Decimal')}</div>
     <div class="list">${row('reset','Balance & start over', money(S.player?.balance ?? 0))}</div>
     <p class="disclaimer">Play money only. Player ID: ${pid.slice(0,8)}…</p>${used}`;
 }
@@ -2511,7 +2514,7 @@ function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
   if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(S.top ? 'Top games' : SP().menu)}. Change sport">${esc(S.top ? 'TOP GAMES' : SP().label)}${CHEV_DN}</button>`;
-  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
   $('#eyebrow').textContent = pickSport && S.top ? 'Play money · All sports' : pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
@@ -2928,7 +2931,7 @@ function momentClick(k){
 // ---------- haptics ----------
 // Android: the Vibration API, with a pattern per moment. iPhone: Safari has no Vibration API, but (iOS 17.4+) it gives a light
 // tap when a switch control is toggled, so a hidden one is toggled once per tap; patterns become one, two or three taps.
-const HAP = { vib: typeof navigator.vibrate==='function', ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1), at: 0 };
+const HAP = { on: store.get('betsim_haptics') !== 'off', vib: typeof navigator.vibrate==='function', ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1), at: 0 };
 const BUZZ = { tick:[[4], 1], tap:[[8], 1], warn:[[30, 50, 30], 2], placed:[[10, 40, 10], 2], good:[[12], 1], bad:[[28], 1], hit:[[12, 60, 12], 2], heart:[[22, 130, 22], 2],
   win:[[12, 60, 12], 2], bigwin:[[15, 60, 15, 60, 34], 3], lost:[[45], 1], cash:[[14, 50, 20], 2] };
 function iosTap(){
@@ -2936,7 +2939,7 @@ function iosTap(){
     l.append(i); document.head.append(l); l.click(); l.remove(); } catch {}
 }
 function buzz(kind){
-  const b = BUZZ[kind]; if (!b || reduced || document.hidden) return;
+  const b = BUZZ[kind]; if (!b || !HAP.on || reduced || document.hidden) return;
   const now = Date.now(); if (kind==='tick' && now - HAP.at < 45) return; HAP.at = now;   // a fast drag doesn't turn into one long buzz
   if (HAP.vib){ try { navigator.vibrate(b[0]); } catch {} return; }
   if (HAP.ios) for (let k = 0; k < b[1]; k++) k ? setTimeout(iosTap, k*120) : iosTap();
@@ -3769,6 +3772,7 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
   else if (t.dataset.expand){ S.expanded.add(t.dataset.expand); render(); }
   else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); if (!SND.on){ SND.tag?.pause(); if (navigator.audioSession) try { navigator.audioSession.type = 'auto'; } catch {} } render(); sfx('add'); }
+  else if (t.dataset.hap){ HAP.on = t.dataset.hap==='on'; store.set('betsim_haptics', t.dataset.hap); render(); buzz('tap'); }
   else if (t.dataset.vol){ SND.vol = t.dataset.vol; store.set('betsim_vol', SND.vol); render(); sfx('add'); }
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
