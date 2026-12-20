@@ -104,7 +104,7 @@ export function keyOf(spec: Pick<Spec, "kind" | "who">, o: Out): string | null {
 
 // ---------- oracle: what the prediction market says about each pick ----------
 // state: open = trading now, yes / no = officially settled, other = closed but not final yet.
-export type Entry = { state: "open" | "yes" | "no" | "other"; ask: number | null; askSize: number; bid: number | null; bidSize: number; name: string };
+export type Entry = { state: "open" | "yes" | "no" | "other"; ask: number | null; askSize: number; bid: number | null; bidSize: number; name: string; ticker?: string };
 export type Oracle = Map<string, Entry>;
 const put = (m: Oracle, dup: Set<string>, key: string | null, e: Entry) => { if (!key) return; if (m.has(key)) dup.add(key); m.set(key, e); };
 const clean = (m: Oracle, dup: Set<string>) => { for (const k of dup) m.delete(k); return m; }; // two markets under one name: trust neither
@@ -112,7 +112,7 @@ const clean = (m: Oracle, dup: Set<string>) => { for (const k of dup) m.delete(k
 function kalshiEntry(x: any): Entry {
   const final = ["finalized", "settled"].includes(x.status) && (x.result === "yes" || x.result === "no");
   const n = (v: unknown) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : null);
-  return { state: x.status === "active" ? "open" : final ? x.result : "other", ask: n(x.yes_ask_dollars), askSize: Number(x.yes_ask_size_fp ?? 0), bid: n(x.yes_bid_dollars), bidSize: Number(x.yes_bid_size_fp ?? 0), name: String(x.yes_sub_title ?? "") };
+  return { state: x.status === "active" ? "open" : final ? x.result : "other", ask: n(x.yes_ask_dollars), askSize: Number(x.yes_ask_size_fp ?? 0), bid: n(x.yes_bid_dollars), bidSize: Number(x.yes_bid_size_fp ?? 0), name: String(x.yes_sub_title ?? ""), ticker: String(x.ticker ?? "") || undefined };
 }
 export function kalshiOracle(spec: Spec, events: any[], yy: number): Oracle | null {
   if (spec.oracle.src !== "kalshi") return null;
@@ -193,7 +193,8 @@ export function grade(spec: Pick<Spec, "kind" | "who">, outs: Out[], oracle: Ora
 }
 
 // ---------- pricing ----------
-export type Row = { label: string; player: string | null; point: number | null; price: number; book: string };
+// ext: the Kalshi market the pick trades on (for its price chart)
+export type Row = { label: string; player: string | null; point: number | null; price: number; book: string; ext?: string | null };
 // A pick that is still alive but can't be priced. chance: what buyers are paying for it (0 to 1), when anyone is.
 // why: "sure" = no one will sell it for less than a dollar, "thin" = buyers and sellers too far apart to trust.
 export type Held = { label: string; chance: number | null; why: "sure" | "thin" };
@@ -207,13 +208,13 @@ export function marketRows(spec: Spec, oracle: Oracle, book: string): { rows: Ro
       if (!tight) continue;
       const [abbr, n] = key.split(":"), team = spec.who === "person" ? e.name : TEAM_BY_ABBR.get(abbr)?.[2]; if (!team) continue;
       const over = e.askSize > 0 ? sharePrice(e.ask) : null, under = e.bid != null && e.bidSize > 0 ? sharePrice(Math.round((1 - e.bid) * 10000) / 10000) : null;
-      if (over) rows.push({ label: "Over", player: team, point: Number(n) - 0.5, price: over, book });
-      if (under) rows.push({ label: "Under", player: team, point: Number(n) - 0.5, price: under, book });
+      if (over) rows.push({ label: "Over", player: team, point: Number(n) - 0.5, price: over, book, ext: e.ticker ?? null });
+      if (under) rows.push({ label: "Under", player: team, point: Number(n) - 0.5, price: under, book, ext: e.ticker ?? null });
       continue;
     }
     const name = spec.who === "team" ? TEAM_BY_ABBR.get(key)?.[2] : e.name; if (!name) continue;
     const price = tight && e.askSize > 0 ? sharePrice(e.ask) : null;
-    if (price) { rows.push(spec.kind === "yes" ? { label: "Yes", player: name, point: null, price, book } : { label: name, player: null, point: null, price, book }); continue; }
+    if (price) { rows.push(spec.kind === "yes" ? { label: "Yes", player: name, point: null, price, book, ext: e.ticker ?? null } : { label: name, player: null, point: null, price, book, ext: e.ticker ?? null }); continue; }
     const sure = e.bid != null && e.bid >= 0.9 && (e.ask == null || e.ask >= 1);
     held.push({ label: name, chance: sure || tight ? e.bid : null, why: sure ? "sure" : "thin" });
   }

@@ -359,10 +359,65 @@ async function run(only: string | null) {
   return { ok: true, quoted, graded, errors: errors.length, markets: out };
 }
 
+// ---------- price history (the charts) ----------
+// Kalshi's daily price for a market, as [unix day, chance %] (the midpoint of the closing bid and ask), cached in
+// fut_history for 6 hours. Polymarket's history isn't reachable from here, so its picks have no chart.
+const HIST_TTL_MS = 6 * 3600e3, HIST_DAYS = 150;
+export function histDays(candles: any[]) {
+  const out: [number, number][] = [];
+  for (const k of candles ?? []) {
+    const b = n(k?.yes_bid?.close_dollars), a = n(k?.yes_ask?.close_dollars), p = n(k?.price?.close_dollars);
+    const mid = b != null && a != null && a > 0 && a - b <= 0.2 ? (a + b) / 2 : p;
+    if (mid == null || !(mid >= 0) || mid > 1) continue;
+    const day = Math.floor(Number(k.end_period_ts) / 86400) - 1; // the candle for a day ends at the next midnight (UTC)
+    if (out.length && out[out.length - 1][0] === day) out.pop();
+    out.push([day, Math.round(mid * 1000) / 10]);
+  }
+  return out;
+}
+async function history(exts: string[]) {
+  const want = [...new Set(exts.filter((e) => typeof e === "string" && /^[A-Z0-9][A-Z0-9.\-]{5,80}$/.test(e)))].slice(0, 400);
+  if (!want.length) return { ok: true, n: 0 };
+  const fresh = new Set<string>();
+  for (const c of chunks(want, 150)) {
+    const { data } = await db.from("fut_history").select("ext,at").in("ext", c);
+    for (const r of data ?? []) if (Date.now() - Date.parse(r.at) < HIST_TTL_MS) fresh.add(r.ext);
+  }
+  const todo = want.filter((e) => !fresh.has(e)), end = Math.floor(Date.now() / 1000), start = end - HIST_DAYS * 86400;
+  let done = 0, i = 0;
+  const t0 = Date.now();
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    while (i < todo.length && Date.now() - t0 < 100e3) {
+      const t = todo[i++];
+      const d = await get(`${KALSHI}/series/${t.split("-")[0]}/markets/${t}/candlesticks?start_ts=${start}&end_ts=${end}&period_interval=1440`).catch(() => null);
+      if (!d) continue;
+      await db.from("fut_history").upsert({ ext: t, at: new Date().toISOString(), days: histDays(d.candlesticks) });
+      done++;
+    }
+  }));
+  return { ok: true, asked: want.length, cached: fresh.size, fetched: done };
+}
+// Keep the charts of a sport's markets ready: every Kalshi pick on the board with at least a 2% chance
+async function warm(sport: string) {
+  const { data: ms } = await db.from("matches").select("id,sport_key").eq("source", "futures").eq("status", "open").like("sport_key", `${sport}x:%`);
+  const ids = (ms ?? []).filter((m: any) => !["wins", "mile"].includes(String(m.sport_key).split(":")[1])).map((m: any) => m.id);
+  const exts: string[] = [];
+  for (const c of chunks(ids, 100)) {
+    const { data } = await db.from("outcomes").select("ext,price").in("match_id", c).eq("active", true).lte("price", 50).not("ext", "is", null).range(0, 4999);
+    for (const o of data ?? []) if (!String(o.ext).startsWith("pm:")) exts.push(String(o.ext));
+  }
+  return { sport, ...(await history(exts)) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   let body: any = {};
   try { body = await req.json(); } catch (_) { /* cron sends {} */ }
-  try { return json(await run(typeof body.sport === "string" && SPORT[body.sport] ? body.sport : null)); }
+  const sp = typeof body.sport === "string" && SPORT[body.sport] ? body.sport : null;
+  try {
+    if (body.action === "history") return json(await history(Array.isArray(body.exts) ? body.exts : []));
+    if (body.action === "warm") return json(sp ? await warm(sp) : { ok: false, reason: "sport" });
+    return json(await run(sp));
+  }
   catch (e) { await db.from("sync_state").upsert({ key: "kxfut", last_error: msg(e) }); return json({ error: msg(e) }, 502); }
 });
