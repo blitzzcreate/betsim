@@ -2967,8 +2967,8 @@ function liveBuzz(){
   const first = !S.buzzS; S.buzzS = { ...(S.buzzS || {}), ...sc }; S.buzzL = lk;
   if (ev && !first) buzz(ev);
 }
-{ const CH = '#chart,#frace,#fchart,#lchart', onChart = e => !!e.target.closest?.(CH);
-  for (const ev of ['touchstart', 'touchend']) addEventListener(ev, e=>{ if (HAP.ios && !HAP.vib && onChart(e)) buzz('tap'); }, { passive:true }); }
+// iPhone: Safari taps only during a click, so a quick tap on a chart taps (a slide makes no click, so it stays silent there)
+addEventListener('click', e=>{ if (HAP.ios && !HAP.vib && e.target.closest?.('#chart,#frace,#fchart,#lchart')) buzz('tap'); });
 // ---------- top games: the screen the app opens on ----------
 // Every sport on one screen: the games you have bets on, games in progress, the game of the day, then the best upcoming games
 // in start-time order. A game makes the list for a reason, shown as a tag: one of your teams, a ranked matchup, the closest
