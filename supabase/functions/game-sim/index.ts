@@ -169,6 +169,10 @@ async function buildNext(key: string, budget: number) {
   const { data: ms } = await db.from("matches").select("id,commence_time").eq("sport_key", key).eq("status", "open")
     .gt("commence_time", new Date().toISOString()).lt("commence_time", new Date(Date.now() + 30 * 3600e3).toISOString()).order("commence_time").limit(200);
   if (!ms?.length) return null;
+  // the game of the day (picked for everyone by get_game_of_day) is built first, so its card is ready early
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const { data: gd } = await db.from("game_of_day").select("match_id").eq("day", day).maybeSingle();
+  if (gd) ms.sort((a: any, b: any) => (b.id === gd.match_id ? 1 : 0) - (a.id === gd.match_id ? 1 : 0));
   const { data: mods } = await db.from("sim_models").select("match_id,inputs,built_at").in("match_id", ms.map((x: any) => x.id));
   const by = new Map((mods ?? []).map((x: any) => [x.match_id, x]));
   const built: any[] = [], skipped: any[] = [], t0 = Date.now();
