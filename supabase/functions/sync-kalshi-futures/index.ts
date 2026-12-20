@@ -73,11 +73,11 @@ export function specs(): Spec[] {
   for (const [n, t, s] of [["almvp", "AL MVP", "KXMLBALMVP"], ["nlmvp", "NL MVP", "KXMLBNLMVP"], ["alcy", "AL Cy Young", "KXMLBALCY"], ["nlcy", "NL Cy Young", "KXMLBNLCY"],
     ["alroy", "AL Rookie of the Year", "KXMLBALROY"], ["nlroy", "NL Rookie of the Year", "KXMLBNLROY"]]) k("mlb", "award", n, t, s, "one", "person");
   // College football
-  k("ncaaf", "champ", "title", "National champion", "KXNCAAF");
+  k("ncaaf", "champ", "title", "College football champion", "KXNCAAF");
   k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");
   k("ncaaf", "award", "heisman", "Heisman Trophy", "KXHEISMAN", "one", "person");
   // College basketball
-  k("ncaab", "champ", "title", "National champion", "KXMARMAD");
+  k("ncaab", "champ", "title", "College basketball champion", "KXMARMAD");
   k("ncaab", "mm", "seed1", "To be a #1 seed", "KXMARMAD1SEED", "yes");
   k("ncaab", "round", "round", "March Madness", "KXMARMADROUND", "yes", "team", { each: true });
   for (const c of ["ACC", "SEC", "BIG10", "BIG12", "BIGEAST"]) k("ncaab", "conf", c.toLowerCase(), `${c.replace("BIG10", "Big Ten").replace("BIG12", "Big 12").replace("BIGEAST", "Big East")} tournament champion`, `KXNCAAMB${c}`);
