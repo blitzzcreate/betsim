@@ -1172,7 +1172,15 @@ async function loadLive(id){
   index(data);
   return data;
 }
-// the chance a side implies: halfway between what it costs and what it sells for on Kalshi
+// college games: Kalshi has no player props, so the sportsbooks' live ones are read while someone is on the game page
+// (the server reads at most once a minute a game, whoever asks)
+const kal = o => !o?.book || o.book==='kalshi';
+async function liveProps(m){
+  if (!m || !['ncaab','ncaaf'].includes(sportId(m))) return;
+  const t = (X.lprops ??= {}); if (Date.now() - (t[m.id] || 0) < 45000) return; t[m.id] = Date.now();
+  try { await sb.functions.invoke('live', { body: { action:'props', match_id:m.id } }); } catch {}
+}
+// the chance a side implies: halfway between what it costs and what it sells for
 const pYes = o => o?.price ? 1/Number(o.price) : 0;
 const pMid = o => { const a = pYes(o), b = Number(o?.bid ?? 0); return a && b ? (a+b)/2 : a || b; };
 // the line closest to even money, as [the pick, its other side]
@@ -1340,7 +1348,8 @@ async function openGame(id){
   sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', id).order('at').order('id').then(r=>{ if (!r.error && S.game?.id===id){ S.hist = r.data; render(); } });
   if (isLiveGame(S.game)){
     S.outs = await loadLive(id); S.gameLoading=false; render();
-    await Promise.all([liveBox(S.game), liveChartLoad()]); if (S.game?.id===id) render();
+    await Promise.all([liveBox(S.game), liveChartLoad(), liveProps(S.game)]);
+    if (S.game?.id===id){ const vk = viewKey(); S.outs = await loadLive(id); if (S.game?.id===id) softRender(vk); }
     return;
   }
   S.outs = await loadOutcomes(id); render();
@@ -1373,6 +1382,7 @@ function renderChips(){
   const el = $('#chips');
   if (S.tab==='games' && S.game && isLiveGame(S.game)){
     const cats = ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
+    if (cats.length && !cats.includes(S.cat)) S.cat = cats[0];
     el.style.display = cats.length ? 'flex' : 'none'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
     return;
@@ -1570,6 +1580,7 @@ const LSTAT = {
   nfl: { Touchdowns:[['rushing.rushingTouchdowns','receiving.receivingTouchdowns'],'TD'], 'Passing yards':[['passing.passingYards'],'pass yds'], 'Rushing yards':[['rushing.rushingYards'],'rush yds'],
          'Receiving yards':[['receiving.receivingYards'],'rec yds'], Receptions:[['receiving.receptions'],'catches'] },
   get ncaab(){ return this.nba; },
+  get ncaaf(){ return this.nfl; },
   // ESPN splits hockey skaters into forwards and defensemen
   nhl: { Goals:[['forwards.goals','defenses.goals'],'goals'], Assists:[['forwards.assists','defenses.assists'],'assists'],
          Points:[['forwards.goals','defenses.goals','forwards.assists','defenses.assists'],'points'], Saves:[['goalies.saves'],'saves'] },
@@ -1681,14 +1692,16 @@ function renderLiveGame(m){
     ${last ? `<div class="gbody"><p class="lplay">${esc(last)}</p></div>` : ''}</article>`;
   if (!L.length) return head + (S.gameLoading ? '<div class="loading small">Getting live prices…</div>'
     : `<div class="empty"><b>No live prices for this game</b>Live bets use Kalshi’s prices, and Kalshi isn’t trading this game right now. Bets you placed before the start settle after the game.</div>`);
-  const newest = L.reduce((a,o)=>o.updated_at > a ? o.updated_at : a, '');
-  let html = head + liveChart(m) + `<div class="src">Live prices from Kalshi, a US prediction market · updated ${ago(newest)}</div>`;
+  const cats = ['Game','Periods','Players'].filter(c=>L.some(o=>o.grp.startsWith(c+'|'))); if (!cats.includes(S.cat)) S.cat = cats[0];
+  const newest = L.reduce((a,o)=>o.updated_at > a ? o.updated_at : a, ''), bk = [...new Set(L.filter(o=>!kal(o)).map(o=>o.book))], hasK = L.some(kal);
+  const from = !bk.length ? 'Kalshi, a US prediction market' : `${hasK ? 'Kalshi (game) and ' : ''}sportsbooks${hasK ? ' (player props)' : ''}: ${bk.join(', ')}`;
+  let html = head + liveChart(m) + `<div class="src">Live prices from ${esc(from)} · updated ${ago(newest)}</div>`;
   const groups = new Map(); for (const o of L) if (o.grp.startsWith(S.cat+'|')) (groups.get(o.grp) ?? groups.set(o.grp, []).get(o.grp)).push(o);
   if (S.cat==='Players') html += `<input class="search" id="q" type="search" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">`;
   const keys = [...groups.keys()].sort((a,b)=>Math.min(...groups.get(a).map(o=>o.ord)) - Math.min(...groups.get(b).map(o=>o.ord)));
   const parts = keys.map((k, i)=>liveMarket(k, groups.get(k), i < 3 || !!S.q, m)).filter(Boolean);
   html += parts.join('') || `<div class="empty">${S.q ? 'No players match “'+esc(S.q)+'”.' : 'Nothing open in this section right now.'}</div>`;
-  return html + '<p class="disclaimer">Live bets are placed 5 seconds after you tap, at Kalshi’s price then. If the price gets worse, you choose whether to take it. Each live bet settles on Kalshi’s result for that market.</p>';
+  return html + `<p class="disclaimer">Live bets are placed 5 seconds after you tap, at the price then. If the price gets worse, you choose whether to take it. ${hasK ? 'A Kalshi pick settles on Kalshi’s result for that market. ' : ''}${bk.length ? 'A sportsbook player prop settles on the final box score (a player who doesn’t play is refunded).' : ''}</p>`;
 }
 function renderGame(){
   const m = S.game;
@@ -1743,10 +1756,10 @@ function liveBetBox(x){
       <small>Dashed: the chance when you bet</small>`;
   } else if (ch) svg = '<small>The chart fills in as the price moves.</small>';
   return `<div class="lbet"><div class="h"><small>CHANCE IT HITS</small><b>${Math.round(now*100)}%</b></div>
-    <small>${Math.round(then*100)}% when you bet · ${d===0 ? 'no change' : `${d>0?'▲':'▼'} ${Math.abs(d)} point${Math.abs(d)===1?'':'s'}`} · from Kalshi’s price</small>${svg}</div>`;
+    <small>${Math.round(then*100)}% when you bet · ${d===0 ? 'no change' : `${d>0?'▲':'▼'} ${Math.abs(d)} point${Math.abs(d)===1?'':'s'}`} · from ${kal(o) ? 'Kalshi’s' : esc(o.book)+'’s'} price</small>${svg}</div>`;
 }
 async function loadBetChart(x){
-  const o = S.liveO?.get(x.outcome_id); if (!o) return;
+  const o = S.liveO?.get(x.outcome_id); if (!o || !kal(o)) return;
   const c = (S.bchart ??= {})[o.ext]; if (c && Date.now() - c.at < 60000) return;
   try { const { data } = await sb.functions.invoke('live', { body: { action:'chart', ticker:o.ext } }); if (data?.pts) S.bchart[o.ext] = { at:Date.now(), pts:data.pts }; } catch {}
 }
@@ -1785,7 +1798,7 @@ function renderBets(){
       title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = isFut(x) ? esc(x.home || t.market) : `${esc(t.market)} · ${esc(vs(x))}`;
       const when = x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
                  : x.commence_time ? (isFut(x) ? esc(new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})) : new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
-      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? 'Settles on Kalshi’s result for this market.' : 'Settles automatically after the game.') : '';
+      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : 'Settles on the final box score.') : 'Settles automatically after the game.') : '';
       detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Decided by':'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
@@ -2273,7 +2286,7 @@ function syncSlip(){
   $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.'
     : parlay && sgErr ? `${sgErr}. Remove a pick from that game, or switch to Singles.`
     : lv && S.lbet ? 'Live delay: the price is checked again 5 seconds after you tap.' : lv && chg ? `The price moved from ${fmtOdds(S.slip[0].was)} to ${fmtOdds(S.slip[0].price)} during the delay. Accept it, or remove the pick.`
-    : lv ? 'Live bet: placed 5 seconds after you tap, at Kalshi’s price then.' : '';
+    : lv ? `Live bet: placed 5 seconds after you tap, at ${kal(S.slip[0]) ? 'Kalshi’s' : 'the sportsbook’s'} price then.` : '';
   if (n===1 && isLive(S.slip[0])) $('#slipTitle').textContent = 'LIVE BET';
   $('#rmChanged').style.display = gone || chg ? 'block' : 'none';
   $('#rmChanged').textContent = S.slip.filter(o=>o.gone||o.was).length>1 ? 'Remove changed picks' : 'Remove changed pick';
@@ -3020,7 +3033,7 @@ setInterval(async ()=>{
   const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || S.dragging) return;
   const vk = viewKey();
   S.ltick = (S.ltick || 0) + 1;
-  const [outs] = await Promise.all([loadLive(m.id), S.ltick % 2 ? null : loadScores(), S.ltick % 2 ? null : liveBox(m), liveChartLoad()]);
+  const [outs] = await Promise.all([liveProps(m).then(()=>loadLive(m.id)), S.ltick % 2 ? null : loadScores(), S.ltick % 2 ? null : liveBox(m), liveChartLoad()]);
   if (S.game?.id!==m.id) return;
   S.outs = outs;
   if (!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName) && !document.querySelector('#lchart:hover')) softRender(vk);
@@ -4606,7 +4619,7 @@ const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is
 function cashWhy(v, x){
   if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
   if (x.legs) return 'No sportsbook is offering one of these picks right now.';
-  if (isLive(x)) return 'Nobody on Kalshi is buying this pick right now.';
+  if (isLive(x)) return kal(S.liveO?.get(x.outcome_id)) ? 'Nobody on Kalshi is buying this pick right now.' : 'No sportsbook is pricing this pick right now.';
   const pt = x.sel_point == null ? null : Number(x.sel_point), f = n => x.market_key==='spreads' ? signed(n) : String(n);
   return pt == null || x.sel_player ? 'No sportsbook is offering this pick right now.'
     : `No sportsbook is offering ${f(pt)} right now.` + (v.detail != null && Number(v.detail)!==pt ? ` The line is ${f(Number(v.detail))}.` : '');
