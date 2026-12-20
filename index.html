@@ -585,6 +585,25 @@
   .hstamp{margin-left:auto;align-self:center;color:var(--good);font-size:24px;transform:rotate(-10deg)}.swhit.new .hstamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .2s both}
   .hbig{display:flex;align-items:baseline;gap:8px;margin:4px 0 6px}.hbig b{font-size:46px;line-height:1}.hbig small{font-size:14px;color:var(--muted)}
   @media (prefers-reduced-motion: reduce){.momc,.tk,.rcl,.rcs,.cstamp.slam,.swhit.new,.swhit.new .hstamp{animation:none !important}}
+  /* cash-out insights */
+  .ci .gcap{margin-bottom:6px}.cis{font-size:12px;color:var(--muted);margin:4px 0 6px;line-height:1.45}.cicap{margin:16px 2px 8px}
+  .ci2{display:flex;gap:22px;margin:6px 0 8px}.ci2 b{display:block;font-size:30px;line-height:1}.ci2 small{font-size:12px;color:var(--muted)}.ciheld{color:var(--muted)}
+  .cich{display:block;max-width:100%;overflow:visible}.cil{font-size:10px;fill:var(--muted);font-family:inherit}.cik{fill:var(--accent-ink);font-weight:700}
+  .gleg i.ln.dash{border-top:2px dashed var(--muted)}.cigap{display:block;font-size:26px;margin:2px 0 10px}
+  .cirow{display:grid;grid-template-columns:minmax(0,1fr) 70px 74px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.cirow:first-of-type{border-top:0}
+  .cirow .t b{display:block;font-size:14px}.cirow .t small{font-size:12px;color:var(--muted)}.cirow>b{text-align:right;font-variant-numeric:tabular-nums}.cirow.me .t b{color:var(--accent-ink)}
+  .cibar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden}.cibar i{display:block;height:100%;border-radius:4px;background:var(--good)}
+  .cipills{display:flex;gap:8px;margin:14px 0 0}.cirp{position:relative}.cirph b{display:block;font-size:24px;line-height:1.05;text-transform:uppercase}.cirph small{font-size:12px;color:var(--muted)}.cirph{margin-bottom:8px}
+  .cixs{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+  .ci2b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ci2b>div{background:var(--card2);border-radius:12px;padding:10px 12px}.ci2b small{display:block;font-size:11px;color:var(--muted)}.ci2b small:first-child{font-weight:700;letter-spacing:.5px}.ci2b b{display:block;font-size:26px;line-height:1.1}
+  .civ{display:flex;justify-content:space-between;align-items:center;gap:10px}.civ b{font-size:20px}
+  .cistamp{font:800 17px var(--num);font-style:normal;letter-spacing:2px;border:3px solid currentColor;border-radius:9px;padding:0 9px;transform:rotate(-8deg);flex:none}.cistamp.up{color:var(--good)}.cistamp.dn{color:var(--danger)}
+  .cidots{display:flex;justify-content:center;gap:6px;margin:-2px 0 10px}.cidots i{width:7px;height:7px;border-radius:4px;background:var(--line)}.cidots i.on{width:18px;background:var(--accent-ink)}
+  .cigrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cimini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;color:var(--text);display:flex;flex-direction:column;gap:4px;min-width:0;font:inherit}
+  .cimini b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cimini small{font-size:12px;font-weight:600}.cimini .cik{display:none}
+  .cirule{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4}.cirule:first-of-type{border-top:0}.cirule svg{flex:none;width:18px;height:18px;margin-top:1px}
+  .ci .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.ci .kv b{font-variant-numeric:tabular-nums}
+  .conudge{margin:10px 0 0;font-size:13px;color:var(--muted);text-align:center}.conudge b{color:var(--text)}
   .winfx{position:fixed;inset:0;z-index:55;pointer-events:none;background:radial-gradient(120% 70% at 50% 0,color-mix(in srgb,var(--good) 38%,transparent),transparent 70%);animation:winfx 1.3s ease-out forwards}
   @keyframes winfx{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
   /* game opens from its card */
@@ -1170,7 +1189,7 @@ async function loadScores(){
     if (!h || !a) continue;
     if (id!=='nfl') addTeams([slimTeam(h.team), slimTeam(a.team)]);
     const an = id==='nfl' ? a.team.displayName : bookName(a.team, id), hn = id==='nfl' ? h.team.displayName : bookName(h.team, id);
-    L[an+'|'+hn] = { id:e.id, sp:id, state:e.status.type.state, detail:e.status.type.shortDetail, as:Number(a.score), hs:Number(h.score), last:c.situation?.lastPlay?.text || null };
+    L[an+'|'+hn] = { id:e.id, sp:id, state:e.status.type.state, detail:e.status.type.shortDetail, per:e.status.period, clk:e.status.displayClock, as:Number(a.score), hs:Number(h.score), last:c.situation?.lastPlay?.text || null };
   }
   S.live = L;
   try { await xLoadBox(); } catch {}
@@ -1589,6 +1608,7 @@ async function loadBets1(){
   const norm = x => x.status==='cashed' ? { ...x, cashed:true, status: Number(x.payout) >= Number(x.stake) ? 'won' : 'lost' } : x;
   const parlays = (p.data || []).map(x=>norm({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
   S.bets = [...b.data.map(norm), ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
+  setTimeout(()=>ciLoad(), 0);
   const lids = [...new Set(S.bets.filter(x=>isLive(x) && x.outcome_id && x.status==='pending').map(x=>x.outcome_id))].slice(0, 300);
   if (lids.length){ const r = await sb.from('outcomes').select(LIVE_COLS).in('id', lids); S.liveO = new Map((r.data || []).map(o=>[o.id, o])); }
   // 1C: bets that settled since you last had the app open (not ones you cashed out yourself): a recap, once
@@ -1676,7 +1696,7 @@ function renderChips(){
   }
   if (S.tab==='bets'){
     el.classList.remove('cats'); el.style.display='flex';
-    el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
+    el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['cash','Cash outs'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
     return;
   }
   if (!gameDays().includes(S.day)) S.day='All';
@@ -2451,7 +2471,7 @@ function render(){
   renderChips();
   const focused = document.activeElement?.id === 'q';
   const vkey = viewKey(), same = vkey === S.lastView, keep = same ? keepRows() : null, y0 = scrollY; S.lastView = vkey;
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : S.bview==='cash' ? renderCashTab() : renderBets()) : renderProfile();
   if (keep) keepRows(keep);
   if (same && Math.abs(scrollY - y0) > 1) window.scrollTo(0, y0);
   if (focused) { const q=$('#q'); q.focus({ preventScroll:true }); q.setSelectionRange(q.value.length, q.value.length); }
@@ -2857,6 +2877,212 @@ function momentClick(k){
   if (k==='bets' || k==='sweat'){ closeMoment(); S.tab='bets'; S.bview = k==='sweat' ? 'sweat' : 'list'; S.game=null; fadeView(); render(); window.scrollTo(0,0); return; }
   if (k==='share'){ const id = S.ticketBet || S.bets?.find(x=>x.status==='pending')?.id; closeMoment(); if (id != null) openShare(String(id)); }
 }
+// ---------- cash-out insights (My Bets › Cash outs) ----------
+// Each cashed bet against what holding it would have paid: the pick's own graded result (get_cash_insights).
+// A good call = you took at least what holding paid. Charts: the BetSim model's chance through the game (bet_swings)
+// or a futures pick's daily Kalshi price. Amounts all come from the server; the app only adds where the game stood.
+async function ciLoad(force){
+  if (!pid || X.ciBusy || (!force && X.ciAt && Date.now() - X.ciAt < 60e3)) return;
+  X.ciBusy = true;
+  try { const { data, error } = await sb.rpc('get_cash_insights', { p_player: pid }); if (!error){ X.ci = (data || []).map(ciRow); X.ciAt = Date.now(); } } catch {}
+  X.ciBusy = false;
+  if (!X.ci) X.ci = [];
+  if (S.tab==='bets') softRender();
+}
+async function ccLoad(){
+  if (!pid || (X.ccAt && Date.now() - X.ccAt < 300e3)) return; X.ccAt = Date.now();
+  try { const { data, error } = await sb.rpc('cash_compare', { p_player: pid }); if (!error) X.cc = data || null; } catch {}
+  if (S.tab==='bets' && S.bview==='cash') softRender();
+}
+function ciRow(r){
+  const i = r.info || {}, legs = i.legs || null, heldPay = r.held_pay == null ? null : Number(r.held_pay), paid = Number(r.paid);
+  const start = legs ? Math.min(...legs.map(l=>+new Date(l.commence_time))) : +new Date(i.commence_time);
+  return { ...r, i, legs, heldPay, paid, stake: Number(r.stake), key: (r.kind==='p' ? 'p' : '') + r.id, at: +new Date(r.cashed_at), start,
+    fut: !legs && (i.source==='futures' || i.market_key==='outrights'), d: heldPay == null ? null : Math.round((paid - heldPay)*100)/100,
+    fair: r.fair == null ? null : Number(r.fair), fee: Number(r.fee_pct) || 0, ctx: r.ctx || {} };
+}
+const ciTitle = r => r.legs ? `${r.legs.length}-pick parlay` : fullSel({ market_key:r.i.market_key, label:r.i.sel_label, player:r.i.sel_player, point:r.i.sel_point });
+const ciSub = r => r.legs ? r.legs.map(l=>nick(l.sel_player || l.sel_label)).join(' · ') : r.fut ? (r.i.home || 'Futures') : `${r.i.away} @ ${r.i.home}`;
+const CI_WHEN = ['Before the game', 'Early in the game', 'Midway through', 'Late in the game', 'During the game', 'Futures'];
+function ciWhen(r){
+  if (r.fut) return 'Futures';
+  const f = r.ctx.frac; if (f != null) return f < .34 ? 'Early in the game' : f < .75 ? 'Midway through' : 'Late in the game';
+  return r.at < r.start ? 'Before the game' : 'During the game';
+}
+const ciAhead = r => r.paid >= r.stake;
+function ciType(r){
+  if (r.legs) return r.ctx.left===1 ? 'Parlays with one pick left' : 'Parlays';
+  if (r.fut) return 'Futures';
+  const k = r.i.market_key || '';
+  return k==='live' ? 'Live bets' : r.i.sel_player ? 'Player props' : /spread/.test(k) ? 'Spreads' : /total/.test(k) ? 'Totals' : /h2h/.test(k) ? 'Moneylines' : 'Other bets';
+}
+function ciSport(r){
+  const s = String(r.sport || ''); if (s==='mixed') return 'Mixed sports';
+  const id = Object.keys(SPORTS).find(k=>s===SPORTS[k].key || s.startsWith(SPORTS[k].key) || s.startsWith(k + 'x:'));
+  return id ? SPORTS[id].label : 'Other';
+}
+function ciSeg(rows, f, order){
+  const m = new Map();
+  for (const r of rows){ if (r.d == null) continue; const k = f(r), v = m.get(k) || { k, n:0, good:0, net:0 }; v.n++; if (r.d >= 0) v.good++; v.net += r.d; m.set(k, v); }
+  const out = [...m.values()]; return order ? out.sort((a, b)=>order.indexOf(a.k) - order.indexOf(b.k)) : out.sort((a, b)=>b.n - a.n);
+}
+const ciNet = n => signedMoney(Math.round(n*100)/100);
+function ciTable(title, sub, segs){
+  if (!segs.length) return '';
+  return `<div class="card ci"><div class="gcap">${title}</div>${sub ? `<p class="cis">${sub}</p>` : ''}${segs.map(s=>`<div class="cirow"><span class="t"><b>${esc(s.k)}</b><small>${s.good} of ${s.n} good call${s.n===1?'':'s'}</small></span><span class="cibar" aria-hidden="true"><i style="width:${Math.round(s.good/s.n*100)}%"></i></span><b class="${s.net >= 0 ? 'sw-ok' : 'sw-no'}">${ciNet(s.net)}</b></div>`).join('')}</div>`;
+}
+const ciW = () => Math.max(260, Math.min(640, ($('#view')?.clientWidth || 390) - 58));
+// 1B: your bankroll as it is, and as it would be had you held every cashed bet
+function ciLines(){
+  const t = x => new Date(x.settled_at || x.commence_time || x.created_at).getTime(), by = new Map((X.ci || []).map(r=>[r.key, r]));
+  const settled = S.bets.filter(x=>['won','lost','void'].includes(x.status)).sort((a, b)=>t(a) - t(b));
+  let a = sb0(), h = a; const A = [a], H = [h];
+  for (const b of settled){ const pl = Number(b.payout) - Number(b.stake), r = b.cashed ? by.get(String(b.id)) : null;
+    a += pl; h += r && r.heldPay != null ? r.heldPay - r.stake : pl; A.push(a); H.push(h); }
+  return { A, H, first: settled.length ? t(settled[0]) : null };
+}
+function ciLineChart(A, H, W){
+  const n = A.length, Hh = 170, all = A.concat(H), lo = Math.min(...all), hi = Math.max(...all), pad = Math.max((hi - lo)*.08, 4);
+  const x = j => 4 + j*(W - 8)/(n - 1), y = v => 10 + (hi + pad - v)/((hi + pad) - (lo - pad))*(Hh - 20);
+  const pts = s => s.map((v, j)=>`${x(j).toFixed(1)},${y(v).toFixed(1)}`);
+  const area = `M${pts(A).join(' L')} L${pts(H).reverse().join(' L')} Z`, up = A[n-1] >= H[n-1];
+  const grid = [...new Set([lo, (lo + hi)/2, hi].map(v=>Math.round(v)))].map(v=>`<line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="2" y="${(y(v) - 4).toFixed(1)}" class="cil">$${v}</text>`).join('');
+  return `<svg class="cich" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Your bankroll after each settled bet, and what it would be had you held every bet you cashed out">${grid}
+    <path d="${area}" fill="${up ? 'var(--good)' : 'var(--danger)'}" fill-opacity=".15"/><polyline points="${pts(H).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
+    <polyline points="${pts(A).join(' ')}" fill="none" stroke="var(--good)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(n-1)}" cy="${y(A[n-1])}" r="4" fill="var(--good)"/><circle cx="${x(n-1)}" cy="${y(H[n-1])}" r="4" fill="var(--muted)"/></svg>`;
+}
+function ciHero(rows){
+  const g = rows.filter(r=>r.d != null), good = g.filter(r=>r.d >= 0).length, net = g.reduce((a, r)=>a + r.d, 0), wait = rows.length - g.length;
+  const { A, H } = ciLines(), W = ciW(), act = A.at(-1), hold = H.at(-1);
+  const tile = (v, k) => `<div class="tile"><b>${v}</b><small>${k}</small></div>`;
+  return `<div class="card ci"><div class="gcap">YOUR BANKROLL, TWO WAYS</div>
+    <div class="ci2"><span><b class="cond sw-ok">${money(act)}</b><small>with your cash outs</small></span><span><b class="cond ciheld">${money(hold)}</b><small>if you had held them all</small></span></div>
+    ${A.length > 2 ? ciLineChart(A, H, W) + `<div class="gleg"><span><i class="ln"></i>Actual</span><span><i class="ln dash"></i>Held everything</span></div>` : ''}</div>
+    <div class="card ci"><div class="gcap">THE GAP</div><b class="cond cigap ${net >= 0 ? 'sw-ok' : 'sw-no'}">${g.length ? `${ciNet(net)} ${net >= 0 ? 'FROM CASHING OUT' : 'LEFT BY CASHING OUT'}` : 'WAITING ON RESULTS'}</b>
+      <div class="tiles three">${tile(rows.length, rows.length===1 ? 'cash out' : 'cash outs')}${tile(good, 'good calls')}${tile(g.length - good, 'should have held')}</div>
+      ${wait ? `<p class="cis">${wait} still waiting on the result${wait===1?'':'s'} of ${wait===1?'its':'their'} picks.</p>` : ''}</div>`;
+}
+// 2C / 8: a cashed bet on its chart, with the moment you cashed
+function ciChart(r){
+  const sw = X.sw?.[r.key];
+  if (sw?.series?.length > 2) return { pts: sw.series.map(([m, c])=>[m, c*100]), mark: r.ctx.min ?? null, xs:['Start', r.ctx.clk || '', 'Final'], lab:'Chance to win through the game · BetSim model' };
+  if (r.fut && r.i.ext){ const s = futSeries({ ext:r.i.ext, label:r.i.sel_label }); if (s.length > 2) return { pts:s, mark: Math.floor(r.at/864e5), xs:[fhDay(s[0][0]), fhDay(Math.floor(r.at/864e5)), fhDay(s.at(-1)[0])], lab:'Chance each day · Kalshi price' }; }
+  return null;
+}
+function ciDraw(c, W, H, fin){
+  const xs = c.pts.map(p=>p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, c.mark ?? -Infinity), sx = v => 4 + (v - x0)/((x1 - x0) || 1)*(W - 8), sy = v => 16 + (100 - v)/100*(H - 22);
+  const line = c.pts.map(([a, b])=>`${sx(a).toFixed(1)},${sy(b).toFixed(1)}`).join(' '), last = c.pts.at(-1);
+  let mk = '';
+  if (c.mark != null && c.mark >= x0){ const at = c.pts.reduce((p, q)=>Math.abs(q[0] - c.mark) < Math.abs(p[0] - c.mark) ? q : p), mx = sx(c.mark), right = mx > W*.55;
+    mk = `<line x1="${mx.toFixed(1)}" x2="${mx.toFixed(1)}" y1="14" y2="${H}" stroke="var(--accent-ink)" stroke-width="1.5"/><circle cx="${mx.toFixed(1)}" cy="${sy(at[1]).toFixed(1)}" r="5" fill="var(--accent-ink)" stroke="var(--card)" stroke-width="2"/><text x="${(right ? mx - 6 : mx + 6).toFixed(1)}" y="10" text-anchor="${right ? 'end' : 'start'}" class="cil cik">YOU CASHED</text>`; }
+  return `<svg class="cich" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.lab)}, with the moment you cashed out"><line x1="0" x2="${W}" y1="${sy(50).toFixed(1)}" y2="${sy(50).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 4"/>
+    <polyline points="${line}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>${mk}<circle cx="${sx(last[0]).toFixed(1)}" cy="${sy(last[1]).toFixed(1)}" r="4" fill="${fin}"/></svg>`;
+}
+function ciCalls(rows){ const g = rows.filter(r=>r.d != null), best = g.filter(r=>r.d >= 0).sort((a, b)=>b.d - a.d), worst = g.filter(r=>r.d < 0).sort((a, b)=>a.d - b.d); return { best, worst, all:[...best, ...worst] }; }
+function ciThen(r){
+  if (r.legs){ const hit = r.legs.filter(l=>l.result==='won').length; return r.held==='won' ? `All ${r.legs.length} hit` : r.held==='void' ? 'Refunded' : `${hit} of ${r.legs.length} hit`; }
+  if (r.fut) return r.held==='won' ? 'It won' : r.held==='void' ? 'Refunded' : 'It lost';
+  return r.i.home_score != null ? `${nick(r.i.away)} ${r.i.away_score}–${nick(r.i.home)} ${r.i.home_score}` : '';
+}
+function ciWhenText(r){ return r.ctx.clk ? r.ctx.clk : r.fut ? new Date(r.at).toLocaleDateString(undefined, { month:'short', day:'numeric' }) : r.at < r.start ? 'Before the game' : 'During the game'; }
+function ciReplay(rows){
+  const { best, worst, all } = ciCalls(rows); if (!all.length) return '';
+  const i = Math.min(X.ciI || 0, all.length - 1), r = all[i], good = r.d >= 0, W = ciW(), c = ciChart(r);
+  const pill = (k, t, on) => `<button class="chip ${on ? 'on' : ''}" data-cigo="${k}">${t}</button>`;
+  const dots = all.length > 1 ? `<div class="cidots" aria-hidden="true">${all.slice(0, 9).map((_, j)=>`<i class="${j===i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  return `<div class="cipills">${best.length ? pill('best', 'Best save', i < best.length) : ''}${worst.length ? pill('worst', 'Most left behind', i >= best.length) : ''}</div>
+    <div class="card ci cirp"><div class="cirph"><b class="cond">${esc(ciTitle(r))}</b><small>${esc(ciSub(r))} · ${money(r.stake).replace('.00','')} at ${fmtOdds(r.odds)}</small></div>
+      ${c ? `${ciDraw(c, W, 130, r.held==='won' ? 'var(--good)' : 'var(--danger)')}<div class="cixs"><span>${esc(c.xs[0])}</span><span>${esc(c.xs[1])}</span><span>${esc(c.xs[2])}</span></div><p class="cis">${esc(c.lab)}</p>` : ''}
+      <div class="ci2b"><div><small>YOU CASHED</small><b class="cond">${money(r.paid)}</b><small>${esc(ciWhenText(r))}</small></div>
+        <div><small>THEN</small><b class="cond ${r.held==='won' ? 'sw-ok' : r.held==='lost' ? 'sw-no' : ''}">${r.held==='won' ? 'WON' : r.held==='lost' ? 'LOST' : 'REFUNDED'}</b><small>${esc(ciThen(r))}${r.held==='won' ? ` · paid ${money(r.heldPay)}` : ''}</small></div></div>
+      <div class="civ"><b class="cond ${good ? 'sw-ok' : 'sw-no'}">${good ? 'GOOD CALL' : 'SHOULD HAVE HELD'} · ${ciNet(r.d)}</b><i class="cistamp ${good ? 'up' : 'dn'}" aria-hidden="true">${good ? 'SAVED' : 'LEFT'}</i></div></div>
+    ${dots}<div class="momr"><button class="btn ghost" data-cigo="share" data-ciid="${esc(r.key)}">Share this call</button>${all.length > 1 ? `<button class="btn" data-cigo="next">Next · ${i + 1} of ${all.length}</button>` : ''}</div>`;
+}
+function ciGo(k, id){
+  const { best, all } = ciCalls(X.ci || []);
+  if (k==='share'){ if (id) openShare(id); return; }
+  X.ciI = k==='best' ? 0 : k==='worst' ? best.length : k==='next' ? ((X.ciI || 0) + 1) % Math.max(1, all.length) : X.ciI;
+  if (k.startsWith('pick:')){ const j = all.findIndex(r=>r.key===k.slice(5)); if (j >= 0) X.ciI = j; window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); }
+  render();
+}
+// 7: what cashing out cost against the fair price at that moment (the fee, and for live picks the exchange's buy/sell gap)
+function ciCost(rows){
+  const f = rows.filter(r=>r.fair != null && r.fair >= r.paid);
+  if (!f.length) return rows.length ? `<div class="card ci"><div class="gcap">THE PRICE OF CERTAINTY</div><p class="cis">Starts with your next cash out: BetSim now records the fair price at the moment you cash out, so you can see what certainty costs you.</p></div>` : '';
+  const tot = f.reduce((a, r)=>a + r.fair - r.paid, 0), fee = f.reduce((a, r)=>a + (r.fee ? r.paid/(1 - r.fee/100) - r.paid : 0), 0), gap = Math.max(0, tot - fee), paid = f.reduce((a, r)=>a + r.paid, 0);
+  const since = new Date(Math.min(...f.map(r=>r.at))).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+  const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  return `<div class="card ci"><div class="gcap">THE PRICE OF CERTAINTY</div><b class="cond cigap">${money(tot)}</b>
+    <p class="cis">What you gave up on ${f.length} cash out${f.length===1?'':'s'} since ${since}, compared with the fair price at that moment: about ${Math.round(tot/(paid + tot)*1000)/10}% of each.</p>
+    ${kv('Cash-out fee', money(fee))}${gap >= .01 ? kv('Exchange buy/sell gap (live bets)', money(gap)) : ''}</div>`;
+}
+// 8: recent cash outs on their charts
+function ciCharts(rows){
+  const list = rows.filter(r=>r.d != null).map(r=>({ r, c: ciChart(r) })).filter(x=>x.c).slice(0, 6); if (!list.length) return '';
+  const W = Math.floor((ciW() - 10)/2);
+  return `<div class="gcap cicap">YOUR CASH OUTS ON THE CHART</div><div class="cigrid">${list.map(({ r, c })=>`<button class="cimini" data-cigo="pick:${esc(r.key)}"><b>${esc(ciTitle(r))}</b>${ciDraw(c, W - 20, 64, r.held==='won' ? 'var(--good)' : 'var(--danger)')}<small class="${r.d >= 0 ? 'sw-ok' : 'sw-no'}">${r.d >= 0 ? 'Saved' : 'Left'} ${money(Math.abs(r.d))}</small></button>`).join('')}</div>`;
+}
+// 9: rules from your own record, only where at least 5 similar cash outs lean clearly one way
+function ciRules(rows){
+  const out = [], add = (segs, phr) => { for (const s of segs){ if (s.n < 5) continue; const p = s.good/s.n;
+    if (p >= .7) out.push({ n:s.n, good:true, t:`${phr(s.k)}, cashing out was the right call ${s.good} of ${s.n} times (${ciNet(s.net)} against holding).` });
+    else if (p <= .3) out.push({ n:s.n, good:false, t:`${phr(s.k)}, holding would have paid more ${s.n - s.good} of ${s.n} times (${money(Math.abs(s.net))} left).` }); } };
+  add(ciSeg(rows, ciWhen), k => k==='Futures' ? 'When you cash out futures' : `When you cash out ${k.toLowerCase()}`);
+  add(ciSeg(rows, r=>ciAhead(r) ? 'win' : 'loss'), k => k==='win' ? 'When you cash out to lock in a win' : 'When you cash out to cut a loss');
+  add(ciSeg(rows, ciType), k => `On ${k.toLowerCase()}`);
+  add(ciSeg(rows, ciSport), k => `On ${k} bets`);
+  const top = out.sort((a, b)=>b.n - a.n).slice(0, 3);
+  return `<div class="card ci"><div class="gcap">YOUR RULES</div>${top.length ? top.map(x=>`<div class="cirule">${x.good ? MICON.won : MICON.lost}<span>${esc(x.t)}</span></div>`).join('') + '<p class="cis">From your own cash outs only. A rule shows once 5 or more similar cash outs lean clearly one way.</p>'
+    : '<p class="cis">Rules show here once 5 or more similar cash outs lean clearly one way, such as parlays with one pick left or bets cashed late in the game.</p>'}</div>`;
+}
+// 11: you, your friends and everyone
+function ciFriends(){
+  const c = X.cc; if (!c) return '';
+  const ppl = (c.people || []).filter(p=>p.n > 0), all = c.all_n >= 20 ? Math.round(c.all_good/c.all_n*100) : null; // everyone's rate once there's enough to mean something
+  if (!ppl.length && all == null) return '';
+  const row = (name, pc, sub, me) => `<div class="cirow ${me ? 'me' : ''}"><span class="t"><b>${esc(name)}</b><small>${sub}</small></span><span class="cibar" aria-hidden="true"><i style="width:${pc}%"></i></span><b>${pc}%</b></div>`;
+  return `<div class="card ci"><div class="gcap">GOOD CALLS · YOU AND YOUR FRIENDS</div>${ppl.map(p=>row(p.me ? 'You' : p.name || 'Friend', Math.round(p.good/p.n*100), `${p.good} of ${p.n} · ${ciNet(Number(p.net))}`, p.me)).join('')}
+    ${all != null ? row('Everyone on BetSim', all, `${c.all_n} cash outs`) : ''}${ppl.length < 2 ? '<p class="cis">Add friends from the Friends tab to compare.</p>' : ''}</div>`;
+}
+function renderCashTab(){
+  if (!X.ci){ ciLoad(); return '<div class="loading" role="status">Loading your cash outs…</div>'; }
+  const rows = X.ci; ccLoad();
+  if (!rows.length) return `<div class="empty"><b>No cash outs yet</b><p>Cash out a bet and this tab shows whether it was the right call: what you took against what holding would have paid.</p></div>${ciFriends()}`;
+  wantFutHist(rows.filter(r=>r.fut && r.i.ext).map(r=>r.i.ext));
+  return ciHero(rows) + ciReplay(rows)
+    + ciTable('WHEN YOU CASH OUT', 'Good call = you took at least what holding paid. Amounts are what cashing out saved (+) or left behind (−).', ciSeg(rows, ciWhen, CI_WHEN))
+    + ciTable('LOCKING IN A WIN OR CUTTING A LOSS', 'Locking in = cashed for more than your stake. Cutting = cashed for less.', ciSeg(rows, r=>ciAhead(r) ? 'Locking in a win' : 'Cutting a loss'))
+    + ciTable('BY BET TYPE', '', ciSeg(rows, ciType)) + ciTable('BY SPORT', '', ciSeg(rows, ciSport))
+    + ciCost(rows) + ciCharts(rows) + ciRules(rows) + ciFriends()
+    + '<p class="startedw">Results use each pick’s official grade. Charts: the BetSim model’s chance (estimates) for games, Kalshi’s daily price for futures.</p>';
+}
+// 10: your record on cash outs like this one, under the cash-out offer
+function ciNudge(x, amt){
+  const g = (X.ci || []).filter(r=>r.d != null); if (g.length < 4 || amt == null) return '';
+  const typ = x.legs ? 'p' : isFut(x) ? 'f' : 's', up = Number(amt) >= Number(x.stake);
+  const sim = g.filter(r=>(r.legs ? 'p' : r.fut ? 'f' : 's')===typ && ciAhead(r)===up); if (sim.length < 4) return '';
+  const good = sim.filter(r=>r.d >= 0).length;
+  return `<p class="conudge">Your record on similar cash outs (${typ==='p' ? 'parlays' : typ==='f' ? 'futures' : 'single bets'} cashed ${up ? 'to lock in a win' : 'to cut a loss'}): <b>${good} of ${sim.length} good calls</b></p>`;
+}
+// where the game stood when you cashed out, for the timing breakdown and the chart marker
+function gameFrac(sp, g){
+  const P = { nba:[4,12,5], ncaab:[2,20,5], nhl:[3,20,5], nfl:[4,15,10], ncaaf:[4,15,10], mlb:[9,0,0] }[sp], per = Number(g.per);
+  if (!P || !per) return null;
+  const [n, len, ot] = P;
+  if (!len) return { frac: Math.round(Math.min(1, (per - .5)/n)*100)/100, min: null };
+  const c = String(g.clk || ''), m = c.match(/(\d+):(\d+)/), left = m ? Number(m[1]) + Number(m[2])/60 : /^\d+(\.\d+)?$/.test(c) ? Number(c)/60 : len/2;
+  const el = per > n ? n*len + (per - n - 1)*ot + Math.max(0, ot - left) : (per - 1)*len + Math.max(0, len - left);
+  return { frac: Math.round(Math.min(1, el/(n*len))*100)/100, min: Math.round(el) };
+}
+function ciNote(x, amt){
+  if (!pid) return;
+  const legs = x.legs || [x], l = legs.find(q=>!['won','lost','void'].includes(q.status) && started(q) && !isFut(q)), ctx = { up: Number(amt) >= Number(x.stake) };
+  if (x.legs) ctx.left = legs.filter(q=>!['won','void'].includes(q.status)).length;
+  const g = l && S.live?.[l.away + '|' + l.home];
+  if (g && g.state==='in'){ ctx.clk = String(g.detail || '').slice(0, 40); ctx.score = `${nick(l.away)} ${g.as}–${nick(l.home)} ${g.hs}`.slice(0, 60);
+    const f = gameFrac(g.sp, g); if (f){ ctx.per = Number(g.per); ctx.frac = f.frac; if (f.min != null) ctx.min = f.min; } }
+  sb.rpc('cash_note', { p_player: pid, p_kind: x.legs ? 'parlay' : 'single', p_id: Number(String(x.id).replace(/^p/, '')), p_ctx: ctx }).then(()=>ciLoad(true), ()=>{});
+}
 // ---------- share a bet (ticket image) ----------
 function ticketData(x){
   const date = x.created_at ? new Date(x.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase() : '';
@@ -3192,6 +3418,7 @@ document.addEventListener('change', e=>{ const d = e.target.dataset; if (!S.ffDr
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
   if (t.dataset.mom){ momentClick(t.dataset.mom); return; }
+  if (t.dataset.cigo){ ciGo(t.dataset.cigo, t.dataset.ciid); return; }
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
   if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
@@ -5074,7 +5301,7 @@ function cashDraw(){
   if (c.st==='load') h = `<h2 class="cond">CASH OUT</h2>${line}<div class="loading small" role="status">Getting a live price…</div>${keep('Cancel')}`;
   else if (c.st==='offer' || c.st==='changed') h = `<h2 class="cond">${c.st==='changed' ? 'OFFER CHANGED' : 'CASH OUT'}</h2>${line}`
     + (c.st==='changed' ? `<div class="cowarn">The price moved while you were deciding${c.old != null ? ` · was ${money(c.old)}` : ''}</div>` : '')
-    + `<div class="cobig"><b id="coAmt"></b><small id="coSub"></small></div>
+    + `<div class="cobig"><b id="coAmt"></b><small id="coSub"></small></div>${ciNudge(x, c.q?.amount)}
       <label class="cosl"><input type="range" id="coPct" min="5" max="100" step="5" value="${c.pct}" aria-label="Share of the bet to cash out"><span><span>5%</span><b id="coPctL"></b><span>All</span></span></label>
       <div class="costay" id="coStay"></div>
       <div class="gcap" style="margin-top:12px">IF THE PRICE MOVES BEFORE I CONFIRM</div>${xseg([['ask','Ask me'],['higher','Accept higher'],['pct2','Within 2%']], cashMode(), 'comode')}
@@ -5098,7 +5325,7 @@ async function cashGo(){
   c.busy = false; if (S.co !== c) return;
   if (error || !data || data.error){ c.st = 'none'; c.q = { ok:false, reason:'busy' }; return cashDraw(); }
   if (data.message){ cashEnd(); closeDlg(); toast(data.message); await loadBets(); return render(); }
-  if (data.ok){ const part = Number(data.left) > 0; cashEnd(); closeDlg(); setPlayer({ ...S.player, balance: data.balance });
+  if (data.ok){ const part = Number(data.left) > 0; ciNote(c.x, c.q.amount); cashEnd(); closeDlg(); setPlayer({ ...S.player, balance: data.balance });
     toast(`Cashed out ${money(data.paid)}` + (part ? ` · ${money(data.left)} still on` : ''));
     if (!part){ S.justCashed = String(c.x.id); setTimeout(()=>{ S.justCashed = null; }, 2500); if (!reduced) navigator.vibrate?.([14, 50, 20]); sfx('win'); }
     await loadBets(); return render(); }

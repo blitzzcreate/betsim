@@ -278,10 +278,11 @@ function states0(key: string, sum: any) {
 async function swings(key: string, limit = 1) {
   const c = CFG[key], A = (SPORTS as any)[key];
   const since = new Date(Date.now() - 4 * 864e5).toISOString();
-  const { data: singles } = await db.from("bets").select("id,player_id,match_id,market_key,sel_label,sel_player,sel_point,status,matches!inner(home,away,sport_key)")
-    .in("status", ["won", "lost"]).gt("settled_at", since).eq("matches.sport_key", key).order("settled_at", { ascending: false }).limit(1000);
-  const { data: parl } = await db.from("parlays").select("id,player_id,status,parlay_legs(match_id,market_key,sel_label,sel_player,sel_point,matches(home,away,sport_key))")
-    .in("status", ["won", "lost"]).gt("settled_at", since).order("settled_at", { ascending: false }).limit(1000);
+  // cashed-out bets too: their chart shows what holding would have done, so "won" is the pick's own graded result
+  const { data: singles } = await db.from("bets").select("id,player_id,match_id,market_key,sel_label,sel_player,sel_point,status,outcomes(result),matches!inner(home,away,sport_key)")
+    .in("status", ["won", "lost", "cashed"]).gt("settled_at", since).eq("matches.sport_key", key).order("settled_at", { ascending: false }).limit(1000);
+  const { data: parl } = await db.from("parlays").select("id,player_id,status,parlay_legs(match_id,market_key,sel_label,sel_player,sel_point,outcomes(result),matches(home,away,sport_key))")
+    .in("status", ["won", "lost", "cashed"]).gt("settled_at", since).order("settled_at", { ascending: false }).limit(1000);
   // which of these already have a chart: asked by id, a few hundred at a time (a plain read stops at 1,000 rows)
   const have = new Set<string>();
   for (const [kind, ids] of [["b", (singles ?? []).map((b: any) => b.id)], ["p", (parl ?? []).map((p: any) => p.id)]] as [string, number[]][])
@@ -290,10 +291,13 @@ async function swings(key: string, limit = 1) {
       for (const d of done ?? []) have.add(kind + d.bet_id);
     }
   const jobs = new Map<number, any[]>();
-  for (const b of singles ?? []) if (!have.has("b" + b.id)) (jobs.get(b.match_id) ?? jobs.set(b.match_id, []).get(b.match_id))!.push({ kind: "b", id: b.id, player: b.player_id, legs: [b], m: b.matches, won: b.status === "won" });
+  const heldWon = (b: any) => b.status === "cashed" ? (b.outcomes?.result === "won" ? true : b.outcomes?.result === "lost" ? false : null) : b.status === "won";
+  const parlWon = (p: any) => { if (p.status !== "cashed") return p.status === "won"; const r = (p.parlay_legs ?? []).map((l: any) => l.outcomes?.result);
+    return r.includes("lost") ? false : r.length && r.every((x: any) => x === "won" || x === "void") && r.includes("won") ? true : null; };
+  for (const b of singles ?? []) if (!have.has("b" + b.id) && heldWon(b) !== null && (b.status !== "cashed" || (b as any).market_key !== "live")) (jobs.get(b.match_id) ?? jobs.set(b.match_id, []).get(b.match_id))!.push({ kind: "b", id: b.id, player: b.player_id, legs: [b], m: b.matches, won: heldWon(b) });
   for (const p of parl ?? []) {
-    const L = p.parlay_legs ?? []; if (have.has("p" + p.id) || !L.length || new Set(L.map((l: any) => l.match_id)).size !== 1 || (L[0] as any).matches?.sport_key !== key) continue;
-    (jobs.get(L[0].match_id) ?? jobs.set(L[0].match_id, []).get(L[0].match_id))!.push({ kind: "p", id: p.id, player: p.player_id, legs: L, m: L[0].matches, won: p.status === "won" });
+    const L = p.parlay_legs ?? []; if (have.has("p" + p.id) || parlWon(p) === null || !L.length || new Set(L.map((l: any) => l.match_id)).size !== 1 || (L[0] as any).matches?.sport_key !== key) continue;
+    (jobs.get(L[0].match_id) ?? jobs.set(L[0].match_id, []).get(L[0].match_id))!.push({ kind: "p", id: p.id, player: p.player_id, legs: L, m: L[0].matches, won: parlWon(p) });
   }
   let doneN = 0;
   for (const [mid, list] of jobs) {
