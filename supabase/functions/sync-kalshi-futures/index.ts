@@ -91,13 +91,31 @@ export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[
 export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\((chi|md|oh|fl)\)/g, (_, x) => " " + ({ chi: "chicago", md: "maryland", oh: "ohio", fl: "florida" } as any)[x] + " ")
   .replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim();
+// the books and Kalshi spell some teams differently: each of our names is also tried with these spellings
+const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^csu /, "cal state "], [/^cal baptist /, "california baptist "],
+  [/^fairleigh dickinson /, "fdu "], [/^college of charleston /, "charleston "], [/^chicago white sox$/, "chicago ws"], [/^athletics$/, "a s"],
+  [/^oakland athletics$/, "a s"], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
+const variants = (o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))];
 export function fits(kal: string, ours: string) {
-  const k = norm(kal), o = norm(ours);
-  return o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k));
+  const k = norm(kal);
+  return variants(norm(ours)).some((o) => o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k)));
 }
+// A Kalshi name maps to one of our teams when exactly one fits; when several do ("Alabama": Crimson Tide and Alabama St),
+// the one named exactly, else not a "State" school, else the one with the shortest name ("Florida Gators")
 export function teamName(kal: string, teams: string[]) {
-  const hit = teams.filter((t) => fits(kal, t));
-  return hit.length === 1 ? hit[0] : hit.find((t) => norm(t) === norm(kal)) ?? kal;
+  if (kal === "Other") return "Any other team";
+  for (const k of [kal, kal.replace(/\(.*?\)/g, " ").trim()]) {
+    let hit = teams.filter((t) => fits(k, t));
+    if (hit.length > 1) {
+      const exact = hit.filter((t) => norm(t) === norm(k)); if (exact.length === 1) return exact[0];
+      const nk = norm(k), notState = hit.filter((t) => !variants(norm(t)).some((o) => o.startsWith(nk + " state ")));
+      if (notState.length) hit = notState;
+      const w = Math.min(...hit.map((t) => norm(t).split(" ").length));
+      hit = hit.filter((t) => norm(t).split(" ").length === w);
+    }
+    if (hit.length === 1) return hit[0];
+  }
+  return kal;
 }
 
 // ---------- markets ----------
@@ -207,10 +225,10 @@ async function run(only: string | null) {
 
   const all = specs().filter((s) => !only || s.sport === only);
   // our team names per sport (the sportsbooks' names), and the teams playing right now
-  const since = new Date(Date.now() - 120 * 86400e3).toISOString();
   const teams = new Map<string, string[]>(), playing = new Map<string, Set<string>>();
   for (const sp of [...new Set(all.map((s) => s.sport))]) {
-    const { data: ms } = await db.from("matches").select("home,away,commence_time,status").eq("source", "odds_api").eq("sport_key", SPORT[sp].key).gte("commence_time", since).limit(5000);
+    // the names from the sport's latest games (last season's, out of season)
+    const { data: ms } = await db.from("matches").select("home,away,commence_time,status").eq("source", "odds_api").eq("sport_key", SPORT[sp].key).order("commence_time", { ascending: false }).limit(5000);
     teams.set(sp, [...new Set<string>((ms ?? []).flatMap((m: any) => [String(m.home), String(m.away)]))]);
     const now = Date.now(), on = new Set<string>();
     for (const m of ms ?? []) { const t = Date.parse(m.commence_time); if (m.status === "open" && t <= now && now - t < GAME_HOURS[sp] * 3600e3) { on.add(m.home); on.add(m.away); } }
