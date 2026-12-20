@@ -216,6 +216,15 @@ const chunks = <T>(a: T[], k: number) => Array.from({ length: Math.ceil(a.length
 const season = (series: string, ev: string) => (/^(\d{2})/.exec(ev.slice(series.length + 1)) ?? [])[1] ?? "";
 // The day the market is decided: Kalshi's expected settlement, or the last trading day
 const decided = (ms: any[]) => ms.map((x) => x.expected_expiration_time ?? x.close_time).filter(Boolean).sort().pop() ?? null;
+// A market that is decided more than ~10 months from now is for a later season (the current one has settled at Kalshi):
+// its title says which season, so it isn't read as this year's race. The year comes from Kalshi's own title or subtitle.
+const LATER_DAYS = 300;
+const seasonOf = (evs: any[], closes: string | null) => {
+  for (const e of evs) for (const t of [e?.title, e?.sub_title]) { const y = /\b(20\d\d)\b/.exec(String(t ?? "")); if (y) return y[1]; }
+  return closes ? String(new Date(closes).getUTCFullYear() - 1) : "";
+};
+const laterTitle = (title: string, evs: any[], closes: string | null) =>
+  closes && Date.parse(closes) - Date.now() > LATER_DAYS * 864e5 && seasonOf(evs, closes) ? `${title} · ${seasonOf(evs, closes)} season` : title;
 const titleOf = (spec: Spec, ev: any) => {
   if (!spec.each) return spec.title;
   const t = String(ev.title ?? "").replace(/^Men'?s\s*/i, "").replace(/\s*Qualifiers?$/i, "");
@@ -263,17 +272,18 @@ async function run(only: string | null) {
           // one event per team or player: grouped by season into one market
           const by = new Map<string, any[]>();
           for (const e of evs) { const s = season(spec.series!, e.event_ticker); if (s) (by.get(s) ?? by.set(s, []).get(s)!).push(e); }
-          for (const [s, list] of by) markets.push({ ext: `kx:${spec.series}-${s}`, name: spec.name, title: spec.title, closes: decided(list.flatMap((e) => e.markets ?? [])),
-            shares: list.flatMap((e) => (e.markets ?? []).map((x: any) => kalshiShare(x, e))) });
+          for (const [s, list] of by){ const closes = decided(list.flatMap((e) => e.markets ?? []));
+            markets.push({ ext: `kx:${spec.series}-${s}`, name: spec.name, title: laterTitle(spec.title, list, closes), closes,
+            shares: list.flatMap((e) => (e.markets ?? []).map((x: any) => kalshiShare(x, e))) }); }
         } else {
           for (const e of evs) {
             const ms = e.markets ?? [];
             if (!ms.length) continue;
-            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: titleOf(spec, e), closes: decided(ms),
+            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: laterTitle(titleOf(spec, e), [e], decided(ms)), closes: decided(ms),
               shares: ms.map((x: any) => kalshiShare(x, e)) });
           }
-          // one market per spec unless each: the latest season
-          if (!spec.each && markets.length > 1) { markets.sort((a, b) => String(b.closes).localeCompare(String(a.closes))); markets.splice(1); }
+          // one market per spec unless each: the current season (the one decided first); a later season shows only once it has settled
+          if (!spec.each && markets.length > 1) { markets.sort((a, b) => String(a.closes).localeCompare(String(b.closes))); markets.splice(1); }
         }
       } else {
         const ev = (polyBy.get(spec.poly!.tag) ?? []).find((e: any) => spec.poly!.title.test(String(e.title ?? "")));

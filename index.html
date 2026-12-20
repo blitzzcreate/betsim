@@ -1346,7 +1346,7 @@ const futSrc = m => futMarket(m) ? `Live prices from ${esc(m.bookmaker)}, a pred
 const futCount = f => futKind(f.m)==='ou' ? new Set(f.outs.map(o=>o.player)).size : f.outs.length + futHeld(f, true).length;
 // the chance a price implies: 1 / decimal odds (it includes the sportsbook's margin)
 const futChance = p => { const c = 100/Number(p); return c < 1 ? 'Under 1%' : Math.round(c)+'%'; };
-const futBy = m => 'BY ' + new Date(m.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase();
+const futBy = m => { const d = new Date(m.commence_time); return 'BY ' + d.toLocaleDateString(undefined, { month:'short', day:'numeric', ...(d.getFullYear() !== new Date().getFullYear() && d - Date.now() > 200*864e5 ? { year:'numeric' } : {}) }).toUpperCase(); }; // a later season's market says its year
 // teams outside the NFL have no badge colours or short names: use the city's initials, or its first three letters
 const futAbbr = t => ABBR[t] || tinfo(t)?.a || (w=>w.length > 1 ? w.map(x=>x[0]).join('').slice(0,3) : (w[0] || t).slice(0,3))(String(t).split(' ').slice(0,-1)).toUpperCase();
 const futInit = t => (w=>((w[0]||'')[0]||'') + (w.length > 1 ? w.at(-1)[0] : ''))(String(t).split(' ').filter(w=>!/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w))).toUpperCase();
