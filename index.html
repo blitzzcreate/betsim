@@ -1160,7 +1160,7 @@ async function loadLiveLines(){
   const ids = S.matches.filter(liveNow).map(x=>x.id), L = {};
   if (ids.length){
     const r = await sb.from('outcomes').select(LIVE_COLS).in('match_id', ids).eq('market_key','live').eq('active', true)
-      .in('grp', ['Game|Winner','Game|Spread','Game|Total points','Game|Total runs']).limit(1000);
+      .in('grp', ['Game|Winner','Game|Spread','Game|Total points','Game|Total runs','Game|Total goals']).limit(2000);
     index(r.data || []);
     for (const o of r.data || []) (L[o.match_id] ??= []).push(o);
   }
@@ -1182,7 +1182,7 @@ function liveMain(list, grp, who){
   const y = ys.reduce((a,b)=>Math.abs(pYes(a)-.5) <= Math.abs(pYes(b)-.5) ? a : b);
   return [y, list.find(o=>o.ext===y.ext && o.side==='no') || null];
 }
-const liveTot = list => list.some(o=>o.grp==='Game|Total runs') ? 'Game|Total runs' : 'Game|Total points';
+const liveTot = list => ['Game|Total runs','Game|Total goals'].find(g=>list.some(o=>o.grp===g)) || 'Game|Total points';
 const isLiveGame = m => !!m && m.status==='open' && started(m) && gameState(m).state!=='post';
 // Futures: championship winner markets (real prices from one sportsbook each). S.fut is a list of { m, outs }, soonest first.
 // Loaded only while they are on screen: the Futures tab, or My Bets with an open futures bet (see needFut).
@@ -1570,6 +1570,9 @@ const LSTAT = {
   nfl: { Touchdowns:[['rushing.rushingTouchdowns','receiving.receivingTouchdowns'],'TD'], 'Passing yards':[['passing.passingYards'],'pass yds'], 'Rushing yards':[['rushing.rushingYards'],'rush yds'],
          'Receiving yards':[['receiving.receivingYards'],'rec yds'], Receptions:[['receiving.receptions'],'catches'] },
   get ncaab(){ return this.nba; },
+  // ESPN splits hockey skaters into forwards and defensemen
+  nhl: { Goals:[['forwards.goals','defenses.goals'],'goals'], Assists:[['forwards.assists','defenses.assists'],'assists'],
+         Points:[['forwards.goals','defenses.goals','forwards.assists','defenses.assists'],'points'], Saves:[['goalies.saves'],'saves'] },
   mlb: { Hits:[['batting.hits'],'hits'], 'Home runs':[['batting.homeRuns'],'HR'], RBIs:[['batting.RBIs'],'RBI'], Strikeouts:[['pitching.strikeouts'],'K'] },
 };
 async function liveBox(m){
@@ -1634,14 +1637,14 @@ function liveMarket(grp, outs, open, m){
   const near = (list, main, n=7) => { if (all || list.length <= n) return list; const i = Math.max(0, list.indexOf(main)), a = Math.max(0, Math.min(list.length - n, i - (n>>1))); more += list.length - n; return list.slice(a, a + n); };
   const ouRows = (ys, mainY, who) => near(ys.sort((a,b)=>+a.point-+b.point), mainY).map(y=>{ const n = outs.find(o=>o.ext===y.ext && o.side==='no');
     return `<div class="prow"><div class="pname">${esc(who || 'Total')} <small>${num(y.point)}</small>${y===mainY ? '<small> · main</small>' : ''}</div><div class="ou">${oddBtn(y,{n:'Over',v:num(y.point)})}${oddBtn(n,{n:'Under',v:num(y.point)})}</div></div>`; }).join('');
-  if (title==='Spread'){
+  if (/spread$/i.test(title)){   // the game spread and each half's or period's
     const main = liveMain(outs, grp), teams = [m.away, m.home], team = teams.includes(S.ladTeam) ? S.ladTeam : main?.[0].label || m.away;
     const lad = outs.filter(o=>o.label===team).sort((a,b)=>+a.point-+b.point), mp = main?.find(o=>o && o.label===team);
     body = (main ? `<div class="lmain">Main line · closest to even</div><div class="grid2">${teams.map(t=>{ const o = main.find(x=>x && x.label===t); return oddBtn(o, o ? {n:nick(t), v:signed(+o.point)} : null); }).join('')}</div>` : '')
       + `<div class="lmain" style="margin-top:10px">Pick any line</div><div class="seg" role="group" aria-label="Team">${teams.map(t=>`<button data-ladteam="${esc(t)}" class="${t===team?'on':''}">${esc(nick(t))}</button>`).join('')}</div>`
       + `<div class="grid" style="margin-top:6px">${near(lad, mp, 12).map(o=>oddBtn(o, {v:signed(+o.point)})).join('')}</div>`;
     count = new Set(outs.map(o=>o.ext)).size;
-  } else if (/^Total/.test(title)){
+  } else if (/^Total|total$/i.test(title)){
     const ys = outs.filter(o=>o.side==='yes'); count = ys.length;
     body = ouRows(ys, liveMain(outs, grp)?.[0]);
   } else if (title==='Team totals'){

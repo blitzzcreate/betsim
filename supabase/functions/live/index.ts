@@ -60,6 +60,19 @@ export const SPORTS: Record<string, { key: string; pre: string; series: Ser[] }>
     W("KXNCAAF1Q", "1st quarter winner"), W("KXNCAAF2Q", "2nd quarter winner"), W("KXNCAAF3Q", "3rd quarter winner"), W("KXNCAAF4Q", "4th quarter winner"),
     W("KXNCAAF1H", "1st half winner"), W("KXNCAAF2H", "2nd half winner"), { s: "KXNCAAFOT", kind: "yesno", cat: "Periods", title: "Overtime" },
     { s: "KXNCAAFWINMARGIN", kind: "margin", cat: "Game", title: "Winning margin" }] },
+  ncaab: { key: "basketball_ncaab", pre: "KXNCAAMB", series: [...GAMEL("KXNCAAMB", "points"),
+    W("KXNCAAMB1H", "1st half winner"), W("KXNCAAMB2H", "2nd half winner"),
+    { s: "KXNCAAMB1HSPREAD", kind: "spread", cat: "Periods", title: "1st half spread" }, { s: "KXNCAAMB1HTOTAL", kind: "total", cat: "Periods", title: "1st half total" },
+    { s: "KXNCAAMB2HSPREAD", kind: "spread", cat: "Periods", title: "2nd half spread" }, { s: "KXNCAAMB2HTOTAL", kind: "total", cat: "Periods", title: "2nd half total" },
+    { s: "KXNCAAMBOT", kind: "yesno", cat: "Periods", title: "Overtime" }, { s: "KXNCAAMBWINMARGIN", kind: "margin", cat: "Game", title: "Winning margin" }] },
+  // NHL winner includes overtime and the shootout (no tie); a period winner can be a tie
+  nhl: { key: "icehockey_nhl", pre: "KXNHL", series: [...GAMEL("KXNHL", "goals"),
+    W("KXNHL1P", "1st period winner"), W("KXNHL2P", "2nd period winner"), W("KXNHL3P", "3rd period winner"),
+    { s: "KXNHL1PSPREAD", kind: "spread", cat: "Periods", title: "1st period spread" }, { s: "KXNHL1PTOTAL", kind: "total", cat: "Periods", title: "1st period total" },
+    { s: "KXNHL2PSPREAD", kind: "spread", cat: "Periods", title: "2nd period spread" }, { s: "KXNHL2PTOTAL", kind: "total", cat: "Periods", title: "2nd period total" },
+    { s: "KXNHL3PSPREAD", kind: "spread", cat: "Periods", title: "3rd period spread" }, { s: "KXNHL3PTOTAL", kind: "total", cat: "Periods", title: "3rd period total" },
+    { s: "KXNHLOT", kind: "yesno", cat: "Periods", title: "Overtime" }, { s: "KXNHLF10G", kind: "yesno", cat: "Periods", title: "Goal in the first 10 minutes" },
+    P("KXNHLGOAL", "Goals"), P("KXNHLPTS", "Points"), P("KXNHLAST", "Assists"), P("KXNHLSAVE", "Saves")] },
   mlb: { key: "baseball_mlb", pre: "KXMLB", series: [...GAMEL("KXMLB", "runs"),
     W("KXMLBF5", "First 5 innings winner"), { s: "KXMLBEXTRAS", kind: "yesno", cat: "Periods", title: "Extra innings" },
     P("KXMLBHIT", "Hits"), P("KXMLBHR", "Home runs"), P("KXMLBTB", "Total bases"), P("KXMLBRBI", "RBIs"), P("KXMLBKS", "Strikeouts")] },
@@ -68,11 +81,19 @@ const sportOfKey = (k: string) => Object.entries(SPORTS).find(([, v]) => v.key =
 
 // ---------- matching a Kalshi game to ours ----------
 // Kalshi names teams by place ("Boston", "Los Angeles L", "Montana St.", "Miami (FL)"); ours are full names.
-export const norm = (s: string) => s.toLowerCase().replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim();
+export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\((chi|md|oh|fl)\)/g, (_, x) => " " + ({ chi: "chicago", md: "maryland", oh: "ohio", fl: "florida" } as any)[x] + " ")
+  .replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim();
+// the odds feed and Kalshi spell some schools differently (checked against a weekend of college basketball): each of our names
+// is also tried with these spellings; a match still needs both teams to fit, on the same date
+const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^se /, "southeast "], [/^csu /, "cal state "],
+  [/ univ /, " university "], [/ int l /, " international "], [/^southern jaguars$/, "southern university"], [/^fairleigh dickinson /, "fdu "],
+  [/^loyola chicago /, "loyola chicago "], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
+const variants = (o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))];
 export function nameFits(kal: string, ours: string) {
-  const k = norm(kal), o = norm(ours);
+  const k = norm(kal);
   // "Los Angeles L" ends in the first letter of the nickname
-  return o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k));
+  return variants(norm(ours)).some((o) => o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k)));
 }
 const MON: Record<string, number> = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
 // "26DEC10NYKCHA" or "26OCT282000MILTB" -> "2026-12-10"
@@ -176,7 +197,7 @@ async function mapGames(sp: Sp, mine: any[]) {
   for (let cur = ""; ;) {
     const d = await kget(`/events?series_ticker=${sp.pre}GAME&status=open&with_nested_markets=true&limit=200${cur ? "&cursor=" + cur : ""}`);
     evs.push(...(d?.events ?? [])); cur = d?.cursor;
-    if (!cur || !d?.events?.length || evs.length > 600) break;
+    if (!cur || !d?.events?.length || evs.length > 2000) break;
   }
   for (const e of evs) {
     const code = String(e.event_ticker).split("-")[1], day = codeDay(code);
@@ -203,6 +224,35 @@ async function gameRows(sp: Sp, m: any, ts: string) {
   sp.series.forEach((ser, i) => rows.push(...rowsFor(m, m.kalshi, ser, (lists[i]?.markets ?? []).filter((x: any) => x.status === "active"), team, i, ts)));
   return rows;
 }
+// Every open market of every live game of a sport: one listing per series for all games at once (a busy college basketball
+// night has dozens of games in progress; asking game by game would be hundreds of calls every 30 seconds)
+async function seriesOpen(ser: Ser) {
+  const out: any[] = [];
+  for (let cur = "", n = 0; n < 10; n++) {
+    const d = await kget(`/markets?series_ticker=${ser.s}&status=open&limit=1000${cur ? "&cursor=" + cur : ""}`).catch(() => null);
+    out.push(...(d?.markets ?? [])); cur = d?.cursor;
+    if (!cur || !d?.markets?.length) break;
+  }
+  return out;
+}
+export async function sportRows(sp: Sp, games: any[], ts: string) {
+  const lists = await pool(sp.series, 6, seriesOpen);
+  const byEvent = new Map<string, any[]>();
+  for (const l of lists) for (const mk of l) (byEvent.get(mk.event_ticker) ?? byEvent.set(mk.event_ticker, []).get(mk.event_ticker))!.push(mk);
+  const out = new Map<number, any[]>();
+  for (const m of games) {
+    const abbr = new Map<string, string>();
+    for (const mk of byEvent.get(`${sp.pre}GAME-${m.kalshi}`) ?? []) {
+      const a = mk.ticker.split("-").pop(), n = mk.yes_sub_title;
+      const t = nameFits(n, m.home) ? m.home : nameFits(n, m.away) ? m.away : null;
+      if (a && t) abbr.set(a, t);
+    }
+    const team = (a: string) => abbr.get(a) ?? null, rows: any[] = [];
+    sp.series.forEach((ser, i) => rows.push(...rowsFor(m, m.kalshi, ser, (byEvent.get(`${ser.s}-${m.kalshi}`) ?? []).filter((x: any) => x.status === "active"), team, i, ts)));
+    out.set(m.id, rows);
+  }
+  return out;
+}
 // Check: what live betting would offer for a game today, without writing any pick (Kalshi lists games before they start)
 async function preview(body: any) {
   const { data: m } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi").eq("id", Number(body.match_id)).maybeSingle();
@@ -226,9 +276,11 @@ async function sync() {
     if (!mine.length) continue;
     // find Kalshi's code for each game once (the winner series lists every game; it stays open while the game is on)
     if (mine.some((m: any) => !m.kalshi)) mapped += await mapGames(sp, mine);
-    for (const m of mine.filter((x: any) => x.kalshi)) {
-      const ts = new Date().toISOString();
-      const rows = await gameRows(sp, m, ts);
+    const on = mine.filter((x: any) => x.kalshi);
+    if (!on.length) continue;
+    const ts = new Date().toISOString(), all = await sportRows(sp, on, ts);
+    for (const m of on) {
+      const rows = all.get(m.id) ?? [];
       // a side nobody is selling has no price: it can't be written as one (price is required), so a pick we already
       // list keeps its last price but stops being offered, and a new one waits until it has a price
       const priced = rows.filter((r) => r.price != null), bare = rows.filter((r) => r.price == null);
