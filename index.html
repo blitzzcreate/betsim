@@ -585,6 +585,18 @@
   .hstamp{margin-left:auto;align-self:center;color:var(--good);font-size:24px;transform:rotate(-10deg)}.swhit.new .hstamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .2s both}
   .hbig{display:flex;align-items:baseline;gap:8px;margin:4px 0 6px}.hbig b{font-size:46px;line-height:1}.hbig small{font-size:14px;color:var(--muted)}
   @media (prefers-reduced-motion: reduce){.momc,.tk,.rcl,.rcs,.cstamp.slam,.swhit.new,.swhit.new .hstamp{animation:none !important}}
+  /* game of the day */
+  .gd{--gdmid:color-mix(in srgb,var(--good) 42%,var(--card));--gdlose:color-mix(in srgb,var(--muted) 45%,var(--card));border-color:var(--accent-ink);padding:14px;margin:0 0 12px}
+  .gdh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.gdh b{font-size:12px;letter-spacing:1px;color:var(--accent-ink)}.gdh small{font-size:12px;color:var(--muted)}
+  .gdm{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:4px 0 12px;min-height:44px}.gdm b{font-size:24px;text-transform:uppercase}.gdm i{font-style:normal;color:var(--muted);font-size:13px}
+  .gdmod{background:var(--bg);border-radius:14px;padding:12px}.gdt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--accent-ink)}
+  .gdest{font-style:normal;font-size:10px;border:1px solid var(--accent-ink);border-radius:6px;padding:1px 5px;white-space:nowrap}
+  .gdhero{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.gdhero>b{flex:none;font-size:60px;line-height:.9;color:var(--good)}.gdhero h3{margin:0;font-size:23px;line-height:1.05;text-transform:uppercase}.gdhero h3 span{color:var(--muted)}
+  .gdk{fill:var(--text);font-weight:700}.gdw{fill:var(--warn);font-weight:700}
+  .gdleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin-top:4px}.gdleg span{display:inline-flex;align-items:center;gap:5px}.gdleg i{width:10px;height:10px;border-radius:3px}
+  .gdmk{margin-top:12px}.gdmk>div{display:flex;justify-content:space-between;gap:10px;margin-top:4px}.gdmk b{display:block;font-size:17px}.gdmk small{font-size:11px;color:var(--muted)}
+  .gdmv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.gdmv p{margin:2px 0 4px;font-size:13px}
+  .gdb{display:flex;gap:8px;margin:12px 0 4px}.gdb .hb{flex:1}
   /* cash-out insights */
   .ci .gcap{margin-bottom:6px}.cis{font-size:12px;color:var(--muted);margin:4px 0 6px;line-height:1.45}.cicap{margin:16px 2px 8px}
   .ci2{display:flex;gap:22px;margin:6px 0 8px}.ci2 b{display:block;font-size:30px;line-height:1}.ci2 small{font-size:12px;color:var(--muted)}.ciheld{color:var(--muted)}
@@ -1805,7 +1817,7 @@ function renderGames(){
     : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from Kalshi and US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
   if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
-  let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
+  let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + gameOfDay() + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
   if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
@@ -2876,6 +2888,106 @@ function momentClick(k){
   if (k==='next'){ S.recapI = (S.recapI || 0) + 1; return recapCard(); }
   if (k==='bets' || k==='sweat'){ closeMoment(); S.tab='bets'; S.bview = k==='sweat' ? 'sweat' : 'list'; S.game=null; fadeView(); render(); window.scrollTo(0,0); return; }
   if (k==='share'){ const id = S.ticketBet || S.bets?.find(x=>x.status==='pending')?.id; closeMoment(); if (id != null) openShare(String(id)); }
+}
+// ---------- game of the day (Games tab) ----------
+// One upcoming game per sport: the closest matchup on the earliest day that the BetSim model covers. The model plays it
+// 10,000 times in the browser (fixed seeds, so everyone sees the same result) and the card shows how those games finished,
+// next to the market's real prices. Everything from the model is an estimate, labelled as one; it never sets a price.
+const GD = {};
+const gdKey = () => S.sport + '|' + new Date().toDateString();
+function gdCands(){
+  const now = Date.now(), f = (L, k, l) => L.find(o=>o.market_key===k && o.label===l && o.active !== false);
+  const c = S.matches.filter(m=>inSport(m) && m.status==='open' && !started(m) && new Date(m.commence_time) - now < 36*3600e3).map(m=>{
+    const L = S.lines[m.id] || [], ha = f(L, 'h2h', m.away), hh = f(L, 'h2h', m.home), sa = f(L, 'spreads', m.away), sh = f(L, 'spreads', m.home);
+    return ha && hh && sa && sh ? { m, gap: Math.abs(1/ha.price - 1/hh.price), day: etDay(m.commence_time) } : null; }).filter(Boolean);
+  const first = c.map(x=>x.day).sort()[0];
+  return c.filter(x=>x.day===first).sort((a, b)=>a.gap - b.gap || a.m.id - b.m.id).slice(0, 4).map(x=>x.m);
+}
+async function gdSim(mid, d){
+  const ck = `betsim_gd_${mid}_${d.built_at || ''}`;
+  try { const c = JSON.parse(sessionStorage.getItem(ck)); if (c?.n) return c; } catch {}
+  const L = await simLib(), A = L.forGame(d.model), game = A.fromJSON(d.model), cnt = new Map(); let n = 0, hw = 0, aw = 0, sh = 0, sa = 0;
+  for (let k = 0; k < 5; k++){
+    const r = A.simulate(game, 2000, { seed: 7 + k, track: [] });
+    for (let i = 0; i < r.n; i++){ const mg = r.hs[i] - r.as[i]; cnt.set(mg, (cnt.get(mg) || 0) + 1); if (mg > 0) hw++; else if (mg < 0) aw++; sh += r.hs[i]; sa += r.as[i]; }
+    n += r.n; await new Promise(z=>setTimeout(z, 0));
+  }
+  const sum = { n, hw, aw, ah: sh/n, aa: sa/n, cnt: [...cnt.entries()].sort((a, b)=>a[0] - b[0]) };
+  try { sessionStorage.setItem(ck, JSON.stringify(sum)); } catch {}
+  return sum;
+}
+async function gdLoad(){
+  const key = gdKey(); if (GD[key]) return; const g = GD[key] = { st:'load' };
+  try {
+    for (const m of gdCands()){
+      const d = await simModel(m.id); if (!d) continue;
+      g.sum = await gdSim(m.id, d); g.mid = m.id;
+      const { data } = await sb.from('line_history').select('label,point,price,at').eq('match_id', m.id).eq('market_key', 'spreads').order('at').order('id');
+      g.hist = data || []; g.st = 'ok'; break;
+    }
+  } catch {}
+  if (g.st!=='ok') g.st = 'none';
+  if (S.tab==='games' && !S.game && S.gview!=='futures') softRender();
+}
+function gdCurve(M, c, avg, W, unit){
+  // M: [[margin for the featured team, games]], c: margin needed to cover the market spread, avg: the model's average margin
+  const n = M.reduce((a, x)=>a + x[1], 0), sd = Math.sqrt(M.reduce((a, x)=>a + x[1]*(x[0] - avg)**2, 0)/n) || 1, bw = Math.max(.5, sd/4);
+  let acc = 0, lo = M[0][0], hi = M.at(-1)[0];
+  for (const [m, k] of M){ acc += k; if (acc >= n*.004){ lo = m; break; } } acc = 0;
+  for (const [m, k] of [...M].reverse()){ acc += k; if (acc >= n*.004){ hi = m; break; } }
+  // few possible margins (hockey, close games): one bar per margin; many (basketball, football): a smoothed curve
+  const bars = hi - lo <= 24;
+  const step = hi - lo > 44 ? 10 : hi - lo > 20 ? 5 : hi - lo > 9 ? 2 : 1; lo = Math.floor(lo/step)*step - (bars ? 1 : step/2); hi = Math.ceil(hi/step)*step + (bars ? 1 : step/2);
+  const dens = x => M.reduce((a, [m, k])=>a + k*Math.exp(-((x - m)**2)/(2*bw*bw)), 0)/(n*bw*2.5066);
+  const N = 96, xs = Array.from({ length: N + 1 }, (_, i)=>lo + (hi - lo)*i/N), ys = bars ? [] : xs.map(dens), peak = bars ? Math.max(...M.map(x=>x[1]))/n : Math.max(...ys);
+  const ystep = [.005, .01, .02, .05, .1, .2].find(s=>peak/s <= 4) || .2, ymax = Math.ceil(peak/ystep)*ystep*1.04;
+  const H = 210, L = 40, R = 8, T = 24, B = 30, X = v => L + (v - lo)/(hi - lo)*(W - L - R), Y = p => H - B - p/ymax*(H - B - T);
+  const area = (a, b, fill) => { a = Math.max(a, lo); b = Math.min(b, hi); if (b <= a) return '';
+    const p = Array.from({ length: 33 }, (_, i)=>a + (b - a)*i/32); return `<path d="M${X(a).toFixed(1)},${Y(0).toFixed(1)} ${p.map(v=>`L${X(v).toFixed(1)},${Y(dens(v)).toFixed(1)}`).join(' ')} L${X(b).toFixed(1)},${Y(0).toFixed(1)} Z" fill="${fill}"/>`; };
+  const z0 = Math.min(0, c), z1 = Math.max(0, c);
+  let grid = ''; for (let p = 0; p <= ymax; p += ystep) grid += `<line x1="${L}" x2="${W - R}" y1="${Y(p).toFixed(1)}" y2="${Y(p).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(Y(p) + 3).toFixed(1)}" text-anchor="end" class="cil">${Math.round(p*1000)/10}%</text>`;
+  let ticks = ''; for (let v = Math.ceil(lo/step)*step; v <= hi; v += step) if (step < 10 ? v % (step*2)===0 : true) ticks += `<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${Y(0).toFixed(1)}" y2="${(Y(0) + 4).toFixed(1)}" stroke="var(--muted)"/><text x="${X(v).toFixed(1)}" y="${(Y(0) + 15).toFixed(1)}" text-anchor="middle" class="cil">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</text>`;
+  const mkLeft = c <= avg, lab = (v, t, left, cls) => `<text x="${(X(v) + (left ? -5 : 5)).toFixed(1)}" y="${T - 10}" text-anchor="${left ? 'end' : 'start'}" class="cil ${cls}">${t}</text>`;
+  return `<svg class="cich" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of the 10,000 simulated games by final margin, with the market spread and the model's average marked">${grid}
+    ${bars ? M.filter(([m])=>m > lo && m < hi).map(([m, k])=>{ const z = (c >= 0 ? m <= 0 : m < c) ? 'var(--gdlose)' : m > z1 || (c < 0 && m > 0) ? 'var(--good)' : 'var(--gdmid)', bw2 = (X(1) - X(0))*.8;
+        return `<rect x="${(X(m) - bw2/2).toFixed(1)}" y="${Y(k/n).toFixed(1)}" width="${bw2.toFixed(1)}" height="${(Y(0) - Y(k/n)).toFixed(1)}" rx="3" fill="${z}"/>`; }).join('')
+      : `${area(lo, z0, 'var(--gdlose)')}${area(z0, z1, 'var(--gdmid)')}${area(z1, hi, 'var(--good)')}<path d="${xs.map((v, i)=>`${i ? 'L' : 'M'}${X(v).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--text)" stroke-width="2"/>`}${ticks}
+    <line x1="${X(c).toFixed(1)}" x2="${X(c).toFixed(1)}" y1="${T - 6}" y2="${Y(0).toFixed(1)}" stroke="var(--text)" stroke-width="2" stroke-dasharray="4 3"/>${lab(c, `MARKET ${signed(-c)}`, mkLeft, 'gdk')}
+    <line x1="${X(avg).toFixed(1)}" x2="${X(avg).toFixed(1)}" y1="${T - 6}" y2="${Y(0).toFixed(1)}" stroke="var(--warn)" stroke-width="2"/>${lab(avg, `MODEL AVG ${signed(Math.round(avg*10)/10)}`, !mkLeft, 'gdw')}
+    <text x="${((L + W - R)/2).toFixed(0)}" y="${H - 1}" text-anchor="middle" class="cil">Final margin (${unit})</text><text transform="translate(9 ${((T + H - B)/2).toFixed(0)}) rotate(-90)" text-anchor="middle" class="cil">Share of games</text></svg>`;
+}
+function gameOfDay(){
+  const g = GD[gdKey()];
+  if (!g){ if (simOn(S.sport) && gdCands().length) setTimeout(gdLoad, 0); return ''; }
+  if (g.st==='load') return `<div class="card gd"><div class="gdh"><b>GAME OF THE DAY</b></div><div class="loading small" role="status">Playing tonight’s game 10,000 times…</div></div>`;
+  const m = g.st==='ok' && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
+  const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
+  const home = s.hw >= s.aw, T = home ? m.home : m.away, O = home ? m.away : m.home, wins = home ? s.hw : s.aw, pct = Math.round(wins/s.n*100);
+  const sp = f('spreads', T), mlT = f('h2h', T), mlO = f('h2h', O), ov = f('totals', 'Over'); if (!sp || !mlT || !mlO) return '';
+  const pT = Number(sp.point), c = -pT, M = s.cnt.map(([mg, k])=>[home ? mg : -mg, k]).sort((a, b)=>a[0] - b[0]), avg = (home ? 1 : -1)*(s.ah - s.aa);
+  const z0 = Math.min(0, c), z1 = Math.max(0, c), share = t => Math.round(M.reduce((a, [mg, k])=>a + (t(mg) ? k : 0), 0)/s.n*100);
+  const left = share(mg=>c >= 0 ? mg <= 0 : mg < c), right = share(mg=>mg > z1 || (c < 0 && mg > 0)), mid = Math.max(0, 100 - left - right);
+  const leg = c > 0 ? [['var(--good)', `${nick(T)} cover ${signed(pT)}`, right], ['var(--gdmid)', 'Win, no cover', mid], ['var(--gdlose)', `${nick(O)} win`, left]]
+            : c < 0 ? [['var(--good)', `${nick(T)} win`, right], ['var(--gdmid)', `Lose, cover ${signed(pT)}`, mid], ['var(--gdlose)', `${nick(O)} cover`, left]]
+            : [['var(--good)', `${nick(T)} win`, right], ['var(--gdlose)', `${nick(O)} win`, left]];
+  const mk = Math.round((1/mlT.price)/((1/mlT.price) + (1/mlO.price))*100), W = Math.max(250, Math.min(640, ($('#view')?.clientWidth || 390) - 34));
+  const r1 = v => sportId(m)==='nhl' ? (Math.round(v*10)/10).toFixed(1) : Math.round(v), hs = r1(s.ah), as = r1(s.aa), kv = (a, b) => `<span><b class="cond">${a}</b><small>${b}</small></span>`;
+  // the spread since it opened, with the news around its last move
+  const H = (g.hist || []).filter(h=>h.label===T), a = H[0], z = H.at(-1), moved = a && Number(a.point)!==Number(z.point), ch = moved && [...H].reverse().find((h, i, arr)=>Number(arr[i + 1]?.point)!==Number(h.point));
+  const mv = moved ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>${esc(nick(T))} opened <b>${signed(Number(a.point))}</b>, now <b>${signed(Number(z.point))}</b>.</p>${whyBit({ match_id:m.id, market_key:'spreads', label:T, home:m.home, away:m.away, commence_time:m.commence_time, from_point:a.point, to_point:z.point, from_price:a.price, to_price:z.price, changed_at:(ch || z).at })}</div>`
+    : a ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>The spread hasn’t moved since it opened at ${signed(Number(a.point))}.</p></div>` : '';
+  const sa = f('spreads', m.away), sh = f('spreads', m.home);
+  return `<article class="card gd"><div class="gdh"><b>GAME OF THE DAY</b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
+    <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>
+    <div class="gdmod"><div class="gdt"><span>WE PLAYED THIS GAME ${s.n.toLocaleString()} TIMES</span><i class="gdest">BETSIM MODEL · ESTIMATE</i></div>
+      <div class="gdhero"><b class="cond">${pct}%</b><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
+      ${gdCurve(M, c, avg, W, sportId(m)==='nhl' ? 'goals' : 'points')}
+      <div class="gdleg">${leg.map(([col, t, p])=>`<span><i style="background:${col}"></i>${esc(t)} · ${p}%</span>`).join('')}</div>
+      <p class="cis">Average simulated score: ${esc(nick(m.away))} ${as}, ${esc(nick(m.home))} ${hs}. The margin is shown from the ${esc(nick(T))}’ side.</p></div>
+    <div class="gdmk"><span class="gcap">THE MARKET · REAL PRICES</span><div>${kv(`${esc(tAbbr(T))} ${mk}%`, `to win · ${fmtOdds(mlT.price)}`)}${kv(`${esc(tAbbr(T))} ${signed(pT)}`, `spread · ${fmtOdds(sp.price)}`)}${ov ? kv(num(ov.point), 'total') : ''}</div></div>
+    ${mv}
+    <div class="gdb">${homeBtn(sa, `${tAbbr(m.away)} ${signed(Number(sa.point))}`, fullSel(sa))}${homeBtn(sh, `${tAbbr(m.home)} ${signed(Number(sh.point))}`, fullSel(sh))}${ov ? homeBtn(ov, `O ${num(ov.point)}`, fullSel(ov)) : ''}</div>
+    <button class="gmore" data-game="${m.id}"><span>The model’s numbers are estimates and never set a price</span><span class="go">More lines ›</span></button></article>`;
 }
 // ---------- cash-out insights (My Bets › Cash outs) ----------
 // Each cashed bet against what holding it would have paid: the pick's own graded result (get_cash_insights).
