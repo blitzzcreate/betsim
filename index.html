@@ -658,7 +658,9 @@
   .istrip{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border:0;border-radius:12px;padding:11px 12px;margin:0 0 8px;font-size:12px;color:var(--text);min-height:44px}.istrip b{font-size:15px}
   .cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:center}.lmh+.cmp{border-top:0}.cmp b:last-child,.cmp span:last-child{text-align:right}.cmp small{color:var(--muted);font-size:12px}
   .cmp.l5 i{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;background:var(--card2);color:var(--muted);margin:0 1px}.cmp.l5 i.w{background:var(--accent);color:var(--onaccent)}
-  .intro{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;padding:60px 26px calc(30px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+  .intro{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;padding:60px max(26px, calc(50vw - 234px)) calc(30px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:manipulation}
+  html.introOpen,html.introOpen body{overflow:hidden}
+  .vis-note{transition:opacity .15s}.vis-note.off{visibility:hidden;opacity:0}
   .intro .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}.intro .tile{width:120px;height:120px;border-radius:32px;border:0;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--accent-ink);font-size:44px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0}
   .visgrp{display:flex;flex-direction:column;gap:10px}.vis{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:16px;background:var(--card);color:var(--text);border:2px solid transparent;font:inherit}.vis.on{border-color:var(--accent)}.vis svg{flex:none;color:var(--muted)}.vis.on svg{color:var(--accent-ink)}.vis span{flex:1}.vis b{display:block;font-size:16px}.vis small{display:block;font-size:13px;line-height:1.4;color:var(--muted);margin-top:2px}.vis i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);margin-top:2px;box-sizing:border-box}.vis.on i{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 5px,transparent 6px)}
   .lockc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 16px}.lockc svg{color:var(--muted)}.lockc b{font-size:17px}.lockc p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}.lockc .btn{width:100%;margin-top:6px}.frnote{display:flex;gap:10px;align-items:flex-start}.frnote svg{flex:none;color:var(--accent-ink);margin-top:1px}.frnote b{display:block}.frnote small{display:block;color:var(--muted);font-size:13px;line-height:1.45}
@@ -3049,7 +3051,7 @@ function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offs
   grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end); }
 // pull down at the top of the page to refresh
 { const ptr=$('#ptr'); let p=null, busy=false;
-  const blocked = ()=> busy || $('#slip').classList.contains('open') || !!document.querySelector('.dlg.open') || S.dragging;
+  const blocked = ()=> busy || $('#slip').classList.contains('open') || !!document.querySelector('.dlg.open') || !!$('#xIntro') || S.dragging;
   const set = d => { ptr.style.opacity = Math.min(1, d/50); ptr.style.transform = `translateY(${Math.min(d,70)-40}px) rotate(${d*4}deg)`; };
   addEventListener('touchstart', e=>{ p = scrollY<=0 && !blocked() ? { y:e.touches[0].clientY, d:0 } : null; }, { passive:true });
   addEventListener('touchmove', e=>{ if (!p) return; if (scrollY>0){ p=null; ptr.classList.add('rest'); ptr.style.opacity=''; ptr.style.transform=''; return; }
@@ -3945,12 +3947,13 @@ async function applyWantPublic(){
 function xIntro(done){
   if (store.get('betsim_intro')) return done();
   X.introDone = done; let el = $('#xIntro'); if (!el){ el = document.createElement('div'); el.id = 'xIntro'; el.className = 'intro'; document.body.appendChild(el); }
+  document.documentElement.classList.add('introOpen');
   const all = introSlides(), s = all[X.intro], ask = s===NOTIFY_SLIDE;
   if (s===VIS_SLIDE){ const v = X.introVis || 'private';
     const ch = (k, t, d) => `<button class="vis ${v===k?'on':''}" data-introvis="${k}" role="radio" aria-checked="${v===k}">${visIc(k)}<span><b>${t}</b><small>${d}</small></span><i></i></button>`;
     el.innerHTML = `<div class="mid"><div class="tile">${visIc('people', 52)}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p>
       <div class="visgrp" role="radiogroup" aria-label="Who can see your profile">${ch('private','Private','Only friends you accept can see your profile.')}${ch('public','Public','Anyone with your link can see your record, graph and picks. Stakes stay hidden unless you switch them on.')}</div>
-      ${v==='public' && !S.login ? '<p class="small">A public profile needs a username. It goes public when you save your account under Profile.</p>' : ''}</div>
+      ${!S.login ? `<p class="small vis-note ${v==='public'?'':'off'}" aria-live="polite">A public profile needs a username. It goes public when you save your account under Profile.</p>` : ''}</div>
       <div class="dots">${all.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div><button class="btn" data-intro="vis">Continue</button>`;
     return; }
   el.innerHTML = `<div class="mid"><div class="tile cond">${s[0]}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p></div>
@@ -3965,7 +3968,7 @@ function introStep(k){
   if (k==='allow') togglePush('allow').catch(()=>toast('Couldn’t turn on notifications. Try again in Profile → Notifications.')); // asks for permission inside this tap
   if (k!=='vis'){ X.intro = all.length-1; return xIntro(X.introDone); } // then the profile question, which always comes last
   store.set('betsim_wantpublic', X.introVis==='public' ? '1' : ''); applyWantPublic();
-  store.set('betsim_intro','1'); $('#xIntro')?.remove(); X.introDone?.();
+  store.set('betsim_intro','1'); $('#xIntro')?.remove(); document.documentElement.classList.remove('introOpen'); X.introDone?.();
 }
 const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, touchdown scorers and more.'],
   ['nav.tabs [data-tab=discover]','Discover','Line moves, the leaderboard and the picks most players are on.'],
@@ -5412,7 +5415,9 @@ async function xClick(t){
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Invite copied'); } } catch {} }
   else if (t.id==='lgLeave'){ if (confirm(`Leave ${X.league.name}?`)){ await rpc('leave_league', { p_player: pid, p_league: X.league.id }); await xLoadLeagues(); S.ppage='leagues'; render(); } }
   else if (d.xinfo){ X.infoOpen = !X.infoOpen; render(); }
-  else if (d.introvis){ X.introVis = d.introvis; xIntro(X.introDone); }
+  else if (d.introvis){ X.introVis = d.introvis;   // flip the choice in place: rebuilding the screen could drop a quick second tap
+    document.querySelectorAll('#xIntro [data-introvis]').forEach(b=>{ const on = b.dataset.introvis===d.introvis; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    $('#xIntro .vis-note')?.classList.toggle('off', d.introvis!=='public'); }
   else if (d.intro) introStep(d.intro);
   else if (d.coach) coachStep(d.coach);
   else if (d.ckx){ store.set('betsim_ck','1'); render(); }
