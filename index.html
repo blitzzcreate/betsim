@@ -3716,12 +3716,15 @@ document.addEventListener('click', e=>{ if (S.smenu && e.target.id==='smenu') cl
 document.addEventListener('change', e=>{ const d = e.target.dataset; if (!S.ffDraft || !(d.ffhl || d.ffdl)) return; if (d.ffhl) S.ffDraft.h = e.target.checked; if (d.ffdl) S.ffDraft.d = e.target.checked; });
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return;
+  // iPhone only gives its tap while the touch is being handled, so taps that follow a tap go first, before anything is awaited
+  if (t.dataset.hap==='on') HAP.on = true;
+  if (t.dataset.o || t.dataset.hap==='on') buzz('tap'); else if (t.dataset.tgx || t.dataset.rm) buzz('tick');
   if (t.dataset.mom){ momentClick(t.dataset.mom); return; }
   if (t.dataset.cigo){ ciGo(t.dataset.cigo, t.dataset.ciid); return; }
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
   if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
-  if (t.dataset.tgx){ buzz('tick'); const id = Number(t.dataset.tgx); X.tgOpen ??= new Set(); X.tgOpen.has(id) ? X.tgOpen.delete(id) : X.tgOpen.add(id); render(); return; }
+  if (t.dataset.tgx){ const id = Number(t.dataset.tgx); X.tgOpen ??= new Set(); X.tgOpen.has(id) ? X.tgOpen.delete(id) : X.tgOpen.add(id); render(); return; }
   if (t.dataset.tgview){ store.set('betsim_topview', t.dataset.tgview); render(); return; }
   if (t.dataset.favdlg){ favDlg(); return; }
   if (t.dataset.favsp){ const k = t.dataset.favsp, i = FAV.sports.indexOf(k); i >= 0 ? FAV.sports.splice(i, 1) : FAV.sports.push(k); favSave(); favDlg(); render(); return; }
@@ -3768,12 +3771,12 @@ document.addEventListener('click', async e=>{
   else if (t.dataset.back){ history.length > 1 && location.hash ? history.back() : (location.hash=''); }
   else if (t.dataset.expand){ S.expanded.add(t.dataset.expand); render(); }
   else if (t.dataset.sound){ SND.on = t.dataset.sound==='on'; store.set('betsim_sound', t.dataset.sound); if (!SND.on){ SND.tag?.pause(); if (navigator.audioSession) try { navigator.audioSession.type = 'auto'; } catch {} } render(); sfx('add'); }
-  else if (t.dataset.hap){ HAP.on = t.dataset.hap==='on'; store.set('betsim_haptics', t.dataset.hap); render(); buzz('tap'); }
+  else if (t.dataset.hap){ HAP.on = t.dataset.hap==='on'; store.set('betsim_haptics', t.dataset.hap); render(); }
   else if (t.dataset.vol){ SND.vol = t.dataset.vol; store.set('betsim_vol', SND.vol); render(); sfx('add'); }
   else if (t.dataset.themeSet){ store.set('betsim_theme', t.dataset.themeSet); applyTheme(); render(); }
   else if (t.id==='themeBtn'){ store.set('betsim_theme', document.documentElement.dataset.theme==='dark'?'light':'dark'); applyTheme(); if (S.tab==='profile') render(); }
   else if (t.dataset.fmt){ S.fmt=t.dataset.fmt; store.set('betsim_fmt',S.fmt); render(); }
-  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ const had=S.slip.some(x=>x.id===o.id); S.pop=o.id; buzz('tap'); togglePick(o); S.pop=null; if (!S.swap) had ? sfx('remove') : sfx('add', S.slip.length); } }
+  else if (t.dataset.o){ const o=S.byId.get(Number(t.dataset.o)); if (o){ const had=S.slip.some(x=>x.id===o.id); S.pop=o.id; togglePick(o); S.pop=null; if (!S.swap) had ? sfx('remove') : sfx('add', S.slip.length); } }
   else if (t.dataset.rm){ const i=S.slip.findIndex(x=>x.id===Number(t.dataset.rm)), o=S.slip[i]; if (o){ const open=$('#slip').classList.contains('open'); togglePick(o); sfx('remove');
     toast('Pick removed', ()=>{ if (S.slip.some(x=>x.id===o.id)) return; S.slip.splice(Math.min(i,S.slip.length),0,o); if (open) $('#slip').classList.add('open'); syncSlip(); render(); }); } }
   else if (t.dataset.mode){ S.slipMode=t.dataset.mode; syncSlip(); }
