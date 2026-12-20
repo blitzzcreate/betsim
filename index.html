@@ -2967,6 +2967,8 @@ function liveBuzz(){
   const first = !S.buzzS; S.buzzS = { ...(S.buzzS || {}), ...sc }; S.buzzL = lk;
   if (ev && !first) buzz(ev);
 }
+{ const CH = '#chart,#frace,#fchart,#lchart', onChart = e => !!e.target.closest?.(CH);
+  for (const ev of ['touchstart', 'touchend']) addEventListener(ev, e=>{ if (HAP.ios && !HAP.vib && onChart(e)) buzz('tap'); }, { passive:true }); }
 // ---------- top games: the screen the app opens on ----------
 // Every sport on one screen: the games you have bets on, games in progress, the game of the day, then the best upcoming games
 // in start-time order. A game makes the list for a reason, shown as a tag: one of your teams, a ranked matchup, the closest
@@ -3719,6 +3721,8 @@ document.addEventListener('click', async e=>{
   // iPhone only gives its tap while the touch is being handled, so taps that follow a tap go first, before anything is awaited
   if (t.dataset.hap==='on') HAP.on = true;
   if (t.dataset.o || t.dataset.hap==='on') buzz('tap'); else if (t.dataset.tgx || t.dataset.rm) buzz('tick');
+  // iPhone can't tap once the server answers, so placing a bet and cashing out tap on the press there (Android buzzes on success)
+  else if (HAP.ios && !HAP.vib && (t.id==='placeBtn' || t.id==='coGo')) buzz('placed');
   if (t.dataset.mom){ momentClick(t.dataset.mom); return; }
   if (t.dataset.cigo){ ciGo(t.dataset.cigo, t.dataset.ciid); return; }
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
