@@ -585,8 +585,11 @@
   .hstamp{margin-left:auto;align-self:center;color:var(--good);font-size:24px;transform:rotate(-10deg)}.swhit.new .hstamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .2s both}
   .hbig{display:flex;align-items:baseline;gap:8px;margin:4px 0 6px}.hbig b{font-size:46px;line-height:1}.hbig small{font-size:14px;color:var(--muted)}
   @media (prefers-reduced-motion: reduce){.momc,.tk,.rcl,.rcs,.cstamp.slam,.swhit.new,.swhit.new .hstamp{animation:none !important}}
+  /* top games */
+  .tgl{font-size:12px;font-weight:700;letter-spacing:1px;color:var(--muted);margin:2px 4px 6px}.tgsp{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:8px}
+  .tgall{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}.tgall .btn{flex:1 1 44%;margin:0}.gdh .gdest{margin-left:6px}
   /* game of the day */
-  .gd{--gdmid:color-mix(in srgb,var(--good) 42%,var(--card));--gdlose:color-mix(in srgb,var(--muted) 45%,var(--card));border-color:var(--accent-ink);padding:14px;margin:0 0 12px}
+  .gotd{--gdmid:color-mix(in srgb,var(--good) 42%,var(--card));--gdlose:color-mix(in srgb,var(--muted) 45%,var(--card));border-color:var(--accent-ink);padding:14px;margin:0 0 12px}
   .gdh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.gdh b{font-size:12px;letter-spacing:1px;color:var(--accent-ink)}.gdh small{font-size:12px;color:var(--muted)}
   .gdm{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:none;border:0;color:var(--text);padding:4px 0 12px;min-height:44px}.gdm b{font-size:24px;text-transform:uppercase}.gdm i{font-style:normal;color:var(--muted);font-size:13px}
   .gdmod{background:var(--bg);border-radius:14px;padding:12px}.gdt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--accent-ink)}
@@ -860,7 +863,7 @@ const college = sp => sp==='ncaaf' || sp==='ncaab';
 const store = { get:k=>{try{return localStorage.getItem(k)}catch{return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}} };
 let pid = store.get('betsim_pid');
 if (!pid) { pid = crypto.randomUUID(); store.set('betsim_pid', pid); }
-const S = { sport: SPORTS[store.get('betsim_sport')] ? store.get('betsim_sport') : 'nfl', syncs:{}, player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
+const S = { top:true, sport: SPORTS[store.get('betsim_sport')] ? store.get('betsim_sport') : 'nfl', syncs:{}, player:null, matches:[], lines:{}, bets:[], sync:null, tab:'games', game:null, day:'All',
   cat:'Popular', q:'', outs:[], gameNote:'', gameLoading:false, expanded:new Set(), sel:null,
   fmt: store.get('betsim_fmt') || 'american', byId:new Map(), slip:[], slipMode:'parlay', bview:'list', range:'all', scrub:null, G:null,
   gview:'games', dview:'top', recapArm:true, fut:null, movers:null, openBets:new Set(), ppage:null, pop:null, backTo:null, hist:[], swap:null, push:{kickoff:true,settled:true,lines:true,social:true,live:{lead:true,close:true,prop:true,last:true,out:true,inj:true,ach:true,chance:true,futures:true}}, pushSub:false, login:null, code:null };
@@ -1714,8 +1717,10 @@ function renderChips(){
   if (!gameDays().includes(S.day)) S.day='All';
   el.classList.remove('cats');
   el.style.display = S.tab==='games' ? 'flex' : 'none';
+  const sportsOn = Object.keys(SPORTS).filter(id=>S.matches.some(m=>sportId(m)===id));
+  if (S.tab==='games' && S.top){ el.innerHTML = `<button class="chip on" data-top="1">Top games</button>` + sportsOn.map(id=>`<button class="chip" data-sport="${id}">${esc(SPORTS[id].label)}</button>`).join(''); return; }
   // Games and Futures side by side; the day filter sits under Games, in the list itself
-  el.innerHTML = `<button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
+  el.innerHTML = `<button class="chip" data-top="1" aria-label="Back to top games">‹ Top</button><button class="chip ${S.gview==='games'?'on':''}" data-gview="games">Games</button>`
     + (rkOn(S.sport) ? `<button class="chip ${S.gview==='top25'?'on':''}" data-gview="top25">Top 25</button>` : '')
     + (S.fut || (!S.futAt && S.futAny) || S.gview==='futures' ? `<button class="chip ${S.gview==='futures'?'on':''}" data-gview="futures">Futures</button>` : '');
 }
@@ -1817,7 +1822,7 @@ function renderGames(){
     : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from Kalshi and US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
   if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
-  let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + gameOfDay() + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
+  let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
   if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
@@ -2449,8 +2454,8 @@ function sportLine(id){
 function openSportMenu(){
   const el = $('#smenu'), b = $('#sportBtn'); if (!el || !b) return;
   S.smenu = true; b.setAttribute('aria-expanded','true');
-  el.innerHTML = `<div class="box" role="menu" aria-label="Sport" style="top:${Math.round(b.getBoundingClientRect().bottom + 8)}px">${Object.entries(SPORTS).map(([id, sp])=>
-    `<button role="menuitemradio" aria-checked="${id===S.sport}" class="${id===S.sport?'on':''}" data-sport="${id}"><span><b class="cond">${esc(sp.menu)}</b><small>${esc(sportLine(id))}</small></span>${id===S.sport ? CHECK : ''}</button>`).join('')}</div>`;
+  el.innerHTML = `<div class="box" role="menu" aria-label="Sport" style="top:${Math.round(b.getBoundingClientRect().bottom + 8)}px"><button role="menuitemradio" aria-checked="${!!S.top}" class="${S.top?'on':''}" data-top="1"><span><b class="cond">Top games</b><small>Every sport · game of the day</small></span>${S.top ? CHECK : ''}</button>${Object.entries(SPORTS).map(([id, sp])=>
+    `<button role="menuitemradio" aria-checked="${!S.top && id===S.sport}" class="${!S.top && id===S.sport?'on':''}" data-sport="${id}"><span><b class="cond">${esc(sp.menu)}</b><small>${esc(sportLine(id))}</small></span>${!S.top && id===S.sport ? CHECK : ''}</button>`).join('')}</div>`;
   el.classList.add('open');
   el.querySelector('button.on')?.focus();
 }
@@ -2463,8 +2468,8 @@ async function setSport(id){
   closeSportMenu();
   if (!SPORTS[id]) return;
   if (location.hash) history.replaceState(null,'',location.pathname);
-  const same = id===S.sport;
-  S.sport = id; store.set('betsim_sport', id); S.game = null; S.tab = 'games'; S.gview = 'games'; S.day = 'All'; S.cat = 'Popular'; S.futOpen = null;
+  const same = id===S.sport && !S.top;
+  S.top = false; S.sport = id; store.set('betsim_sport', id); S.game = null; S.tab = 'games'; S.gview = 'games'; S.day = 'All'; S.cat = 'Popular'; S.futOpen = null;
   if (!same) fadeView();
   render(); window.scrollTo(0,0); $('#sportBtn')?.focus();
   if (college(id)) loadRanks(id).then(n=>{ if (n && S.sport===id) render(); });
@@ -2474,22 +2479,22 @@ function render(){
   wantFut();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
-  if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(SP().menu)}. Change sport">${esc(SP().label)}${CHEV_DN}</button>`;
+  if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(S.top ? 'Top games' : SP().menu)}. Change sport">${esc(S.top ? 'TOP GAMES' : SP().label)}${CHEV_DN}</button>`;
   else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
-  $('#eyebrow').textContent = pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
+  $('#eyebrow').textContent = pickSport && S.top ? 'Play money · All sports' : pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
   const nMsg = Number(X.inbox?.unread || 0), mb = $('#msgBadge'); mb.textContent = nMsg; mb.classList.toggle('show', nMsg>0);
   renderChips();
   const focused = document.activeElement?.id === 'q';
   const vkey = viewKey(), same = vkey === S.lastView, keep = same ? keepRows() : null, y0 = scrollY; S.lastView = vkey;
-  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : S.bview==='cash' ? renderCashTab() : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? (S.game ? renderGame() : S.top ? renderTopGames() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderTop() : S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers()) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? renderGraphs() : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), renderInsightsTab()) : S.bview==='feed' ? renderFeed() : S.bview==='cash' ? renderCashTab() : renderBets()) : renderProfile();
   if (keep) keepRows(keep);
   if (same && Math.abs(scrollY - y0) > 1) window.scrollTo(0, y0);
   if (focused) { const q=$('#q'); q.focus({ preventScroll:true }); q.setSelectionRange(q.value.length, q.value.length); }
 }
 // which screen is showing: a redraw of the same screen keeps its scroll positions, a new screen starts at the top
-function viewKey(){ return [S.tab, S.game?.id, S.ppage, S.gview, S.futOpen, S.futPick, S.futTeamPg, S.dview, S.bview, X.dmWith, X.lgTab].join('|'); }
+function viewKey(){ return [S.tab, S.top, S.game?.id, S.ppage, S.gview, S.futOpen, S.futPick, S.futTeamPg, S.dview, S.bview, X.dmWith, X.lgTab].join('|'); }
 // sideways-scrolling rows inside the view are rebuilt on each redraw; note where each was scrolled to, then put it back
 function keepRows(saved){
   const v = $('#view'), rows = [...v.querySelectorAll('.ichips,.lstrip,.dmq,.fgrp,.tagrow,.plchips,.plladder,.stkscroll,[data-keepx]')];
@@ -2889,19 +2894,61 @@ function momentClick(k){
   if (k==='bets' || k==='sweat'){ closeMoment(); S.tab='bets'; S.bview = k==='sweat' ? 'sweat' : 'list'; S.game=null; fadeView(); render(); window.scrollTo(0,0); return; }
   if (k==='share'){ const id = S.ticketBet || S.bets?.find(x=>x.status==='pending')?.id; closeMoment(); if (id != null) openShare(String(id)); }
 }
-// ---------- game of the day (Games tab) ----------
-// One upcoming game per sport: the closest matchup on the earliest day that the BetSim model covers. The model plays it
-// 10,000 times in the browser (fixed seeds, so everyone sees the same result) and the card shows how those games finished,
-// next to the market's real prices. Everything from the model is an estimate, labelled as one; it never sets a price.
+// ---------- top games: the screen the app opens on ----------
+// Every sport on one screen: games in progress, the game of the day, then the next day's best games in start-time order.
+// A sport's best games: its closest matchups by the market's prices; for college sports, games with a ranked team when the
+// rankings are loaded.
+function topPicks(skip){
+  const now = Date.now(), out = [];
+  for (const id of Object.keys(SPORTS)){
+    let c = S.matches.filter(m=>sportId(m)===id && m.id!==skip && m.status==='open' && !started(m) && new Date(m.commence_time) - now < 30*3600e3 && (S.lines[m.id] || []).length);
+    if (rkOn(id)){ const r = c.filter(ranked); if (r.length) c = r; }
+    const gap = m => { const L = S.lines[m.id], a = L.find(o=>o.market_key==='h2h' && o.label===m.away), h = L.find(o=>o.market_key==='h2h' && o.label===m.home); return a && h ? Math.abs(1/a.price - 1/h.price) : 1; };
+    out.push(...c.map(m=>({ m, g: gap(m) })).sort((a, b)=>a.g - b.g || a.m.id - b.m.id).slice(0, 3).map(x=>x.m));
+  }
+  return out.sort((a, b)=>new Date(a.commence_time) - new Date(b.commence_time) || a.id - b.id);
+}
+function renderTopGames(){
+  if (!X.topInit){ X.topInit = true; // team colours and rankings for every sport on this screen
+    Promise.all(Object.keys(SPORTS).filter(id=>id!=='nfl' && S.matches.some(m=>sportId(m)===id)).flatMap(id=>[loadTeams(id), college(id) ? loadRanks(id) : 0])).then(r=>{ if (r.some(Boolean) && S.top) softRender(); }, ()=>{}); }
+  const live = S.matches.map(m=>({ m, g: gameState(m) })).filter(x=>x.g.state==='in');
+  const gd = gameOfDay(), picks = topPicks(GD[gdKey()]?.mid);
+  let html = xBreakBanner();
+  if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span> · BET IN-GAME</div>` + liveStrip(live, []);
+  html += gd + xChecklist();
+  let last = '';
+  for (const m of picks){
+    const sp = sportId(m), k = dayKey(m.commence_time) + '|' + m.commence_time + '|' + sp;
+    if (k!==last){ last = k; const today = dayKey(m.commence_time)===dayKey(Date.now());
+      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span><span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span></div>`; }
+    html += gameCard(m);
+  }
+  const counts = Object.keys(SPORTS).map(id=>[id, S.matches.filter(m=>sportId(m)===id && m.status==='open').length]).filter(x=>x[1]);
+  if (!live.length && !picks.length && !gd) html += `<div class="empty"><b>No games in the next day</b>Pick a sport to see what’s on the board.</div>`;
+  html += `<div class="tgall">${counts.map(([id, n])=>`<button class="btn ghost" data-sport="${id}">All ${esc(SPORTS[id].label)} · ${n} game${n===1?'':'s'} ›</button>`).join('')}</div>`;
+  return html + '<p class="disclaimer">Real odds, play money only — no real wagering.</p>';
+}
+// ---------- game of the day (Top games screen) ----------
+// One game for the whole app, on the Top games screen: from each sport the BetSim model covers, the two closest matchups on
+// its next game day are played 10,000 times in the browser (fixed seeds, so everyone sees the same result); the game where the
+// model and the market's price disagree most is the game of the day. The card shows how those games finished next to the
+// market's real prices. Everything from the model is an estimate, labelled as one; it never sets a price.
 const GD = {};
-const gdKey = () => S.sport + '|' + new Date().toDateString();
+const gdKey = () => new Date().toDateString();
 function gdCands(){
-  const now = Date.now(), f = (L, k, l) => L.find(o=>o.market_key===k && o.label===l && o.active !== false);
-  const c = S.matches.filter(m=>inSport(m) && m.status==='open' && !started(m) && new Date(m.commence_time) - now < 36*3600e3).map(m=>{
-    const L = S.lines[m.id] || [], ha = f(L, 'h2h', m.away), hh = f(L, 'h2h', m.home), sa = f(L, 'spreads', m.away), sh = f(L, 'spreads', m.home);
-    return ha && hh && sa && sh ? { m, gap: Math.abs(1/ha.price - 1/hh.price), day: etDay(m.commence_time) } : null; }).filter(Boolean);
-  const first = c.map(x=>x.day).sort()[0];
-  return c.filter(x=>x.day===first).sort((a, b)=>a.gap - b.gap || a.m.id - b.m.id).slice(0, 4).map(x=>x.m);
+  const now = Date.now(), f = (L, k, l) => L.find(o=>o.market_key===k && o.label===l && o.active !== false), out = [];
+  for (const id of Object.keys(SPORTS)){ if (!simOn(id)) continue;
+    const c = S.matches.filter(m=>sportId(m)===id && m.status==='open' && !started(m) && new Date(m.commence_time) - now < 36*3600e3).map(m=>{
+      const L = S.lines[m.id] || [], ha = f(L, 'h2h', m.away), hh = f(L, 'h2h', m.home), sa = f(L, 'spreads', m.away), sh = f(L, 'spreads', m.home);
+      return ha && hh && sa && sh ? { m, gap: Math.abs(1/ha.price - 1/hh.price), day: etDay(m.commence_time) } : null; }).filter(Boolean);
+    const first = c.map(x=>x.day).sort()[0];
+    out.push(...c.filter(x=>x.day===first).sort((a, b)=>a.gap - b.gap || a.m.id - b.m.id).slice(0, 2).map(x=>x.m)); }
+  return out;
+}
+// how far the model is from the market on the side the model favours, in points of win chance
+function gdEdge(m, s){
+  const L = S.lines[m.id] || [], f = l => L.find(o=>o.market_key==='h2h' && o.label===l), home = s.hw >= s.aw, a = f(home ? m.home : m.away), b = f(home ? m.away : m.home);
+  return a && b ? Math.abs((home ? s.hw : s.aw)/s.n - (1/a.price)/((1/a.price) + (1/b.price))) : 0;
 }
 async function gdSim(mid, d){
   const ck = `betsim_gd_${mid}_${d.built_at || ''}`;
@@ -2919,15 +2966,22 @@ async function gdSim(mid, d){
 async function gdLoad(){
   const key = gdKey(); if (GD[key]) return; const g = GD[key] = { st:'load' };
   try {
-    for (const m of gdCands()){
+    // today's pick is remembered for the session, so coming back doesn't play every candidate again
+    const saved = Number(sessionStorage.getItem('betsim_gdpick_' + key)), all = gdCands(), list = all.some(m=>m.id===saved) ? all.filter(m=>m.id===saved) : all;
+    let best = null;
+    for (const m of list){
       const d = await simModel(m.id); if (!d) continue;
-      g.sum = await gdSim(m.id, d); g.mid = m.id;
-      const { data } = await sb.from('line_history').select('label,point,price,at').eq('match_id', m.id).eq('market_key', 'spreads').order('at').order('id');
-      g.hist = data || []; g.st = 'ok'; break;
+      const sum = await gdSim(m.id, d), edge = gdEdge(m, sum);
+      if (!best || edge > best.edge) best = { m, sum, edge };
+    }
+    if (best){
+      g.sum = best.sum; g.mid = best.m.id; try { sessionStorage.setItem('betsim_gdpick_' + key, String(g.mid)); } catch {}
+      const { data } = await sb.from('line_history').select('label,point,price,at').eq('match_id', g.mid).eq('market_key', 'spreads').order('at').order('id');
+      g.hist = data || []; g.st = 'ok';
     }
   } catch {}
   if (g.st!=='ok') g.st = 'none';
-  if (S.tab==='games' && !S.game && S.gview!=='futures') softRender();
+  if (S.tab==='games' && !S.game && S.top) softRender();
 }
 function gdCurve(M, c, avg, W, unit){
   // M: [[margin for the featured team, games]], c: margin needed to cover the market spread, avg: the model's average margin
@@ -2958,8 +3012,8 @@ function gdCurve(M, c, avg, W, unit){
 }
 function gameOfDay(){
   const g = GD[gdKey()];
-  if (!g){ if (simOn(S.sport) && gdCands().length) setTimeout(gdLoad, 0); return ''; }
-  if (g.st==='load') return `<div class="card gd"><div class="gdh"><b>GAME OF THE DAY</b></div><div class="loading small" role="status">Playing tonight’s game 10,000 times…</div></div>`;
+  if (!g){ if (gdCands().length) setTimeout(gdLoad, 0); return ''; }
+  if (g.st==='load') return `<div class="card gotd"><div class="gdh"><b>GAME OF THE DAY</b></div><div class="loading small" role="status">Playing today’s closest games 10,000 times each…</div></div>`;
   const m = g.st==='ok' && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
   const home = s.hw >= s.aw, T = home ? m.home : m.away, O = home ? m.away : m.home, wins = home ? s.hw : s.aw, pct = Math.round(wins/s.n*100);
@@ -2977,7 +3031,7 @@ function gameOfDay(){
   const mv = moved ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>${esc(nick(T))} opened <b>${signed(Number(a.point))}</b>, now <b>${signed(Number(z.point))}</b>.</p>${whyBit({ match_id:m.id, market_key:'spreads', label:T, home:m.home, away:m.away, commence_time:m.commence_time, from_point:a.point, to_point:z.point, from_price:a.price, to_price:z.price, changed_at:(ch || z).at })}</div>`
     : a ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>The spread hasn’t moved since it opened at ${signed(Number(a.point))}.</p></div>` : '';
   const sa = f('spreads', m.away), sh = f('spreads', m.home);
-  return `<article class="card gd"><div class="gdh"><b>GAME OF THE DAY</b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
+  return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
     <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>
     <div class="gdmod"><div class="gdt"><span>WE PLAYED THIS GAME ${s.n.toLocaleString()} TIMES</span><i class="gdest">BETSIM MODEL · ESTIMATE</i></div>
       <div class="gdhero"><b class="cond">${pct}%</b><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
@@ -3534,11 +3588,13 @@ document.addEventListener('click', async e=>{
   if (t.dataset.tab || t.dataset.bview || t.dataset.dview || t.dataset.gview || t.dataset.day || t.dataset.cat || t.dataset.ppage!=null || t.dataset.bet || t.dataset.bfilter || t.dataset.game || t.dataset.back || ['slipBar','closeSlip','addMore'].includes(t.id)) sfx('nav');
   if (await xClick(t)) return;
   if (t.id==='sportBtn'){ S.smenu ? closeSportMenu(true) : openSportMenu(); return; }
+  if (t.dataset.top){ closeSportMenu(); if (location.hash) history.replaceState(null,'',location.pathname); const was = S.top && S.tab==='games' && !S.game;
+    S.top = true; S.tab = 'games'; S.game = null; S.gview = 'games'; S.day = 'All'; S.futOpen = null; if (!was) fadeView(); render(); window.scrollTo(0,0); return; }
   if (t.dataset.sport){ await setSport(t.dataset.sport); return; }
   if (t.dataset.why){ const k = t.dataset.why; X.whyOpen ??= new Set(); X.whyOpen.has(k) ? X.whyOpen.delete(k) : X.whyOpen.add(k); render(); return; }
   if (t.dataset.pbp){ const k = t.dataset.pbp; X.pbpOpen ??= new Set(); X.pbpOpen.has(k) ? X.pbpOpen.delete(k) : X.pbpOpen.add(k); render(); return; }
   if (t.id==='toastUndo'){ const u=S.undo; S.undo=null; $('#toast').classList.remove('show'); u?.(); }
-  else if (t.dataset.tab){ S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; render(); window.scrollTo(0,0);
+  else if (t.dataset.tab){ if (t.dataset.tab==='games' && S.tab==='games' && !S.game) S.top = true; S.ppage=null; fadeView(); S.tab=t.dataset.tab; if (location.hash) history.replaceState(null,'',location.pathname); S.game=null; render(); window.scrollTo(0,0);
     const vk = viewKey();
     if (S.tab==='bets') loadBets().then(()=>softRender(vk)).catch(e=>console.warn(e));
     if (S.tab==='discover') discLoad().then(()=>{ if (viewKey()===vk){ discSeen(); softRender(vk); } }).catch(e=>console.warn(e)); }
