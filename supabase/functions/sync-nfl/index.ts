@@ -696,11 +696,15 @@ async function eventMarkets(matchId: number, force = false) {
   // Freshness: NFL every 6h, or every hour in the 6h before kickoff; other sports every 12h, or every 3h close to the start
   const toKick = new Date(m.commence_time).getTime() - Date.now();
   const maxAge = toKick < 6 * 3600e3 ? sp.freshNear : sp.freshFar;
-  if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
+  // Once a game day (US Eastern), the player markets Kalshi covers are also bought from the books, for the players Kalshi
+  // doesn't list (the books list more, mostly long shots): Kalshi keeps pricing its own players every 5 minutes
+  const kalP = kalshiKeys(m).filter(isPlayerKey), fillDue = kalP.length > 0 && etDate(new Date()) === etDate(m.commence_time)
+    && (!m.kalshi_fill_at || etDate(m.kalshi_fill_at) !== etDate(new Date()));
+  if (!force && !fillDue && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
   // On days without games, refresh props less often (every 12h)
-  if (!force && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus(sp)).gameDay) {
+  if (!force && !fillDue && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus(sp)).gameDay) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
 
@@ -728,17 +732,25 @@ async function eventMarkets(matchId: number, force = false) {
     const keys = new Set<string>();
     // markets Kalshi covers for this game aren't bought (its prices are already on the board)
     const kal = kalshiKeys(m);
-    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key, sp) && !kal.includes(mk.key)) keys.add(mk.key);
+    for (const b of avail.bookmakers ?? []) for (const mk of b.markets ?? []) if (!FEATURED.includes(mk.key) && supported(mk.key, sp) && (!kal.includes(mk.key) || (fillDue && kalP.includes(mk.key)))) keys.add(mk.key);
     if (!keys.size) return { ok: true, markets: 0, kalshi: kal.length };
+    const fill = [...keys].filter((k) => kal.includes(k));
     const { data: ev, cost } = await oddsGet(`/sports/${SPORT}/events/${m.external_id}/odds`, {
       bookmakers: BOOKS.join(","), markets: [...keys].join(","), oddsFormat: "decimal", dateFormat: "iso",
     }, "props", SPORT);
-    const rows = outcomeRows(m.id, ev.bookmakers, (k) => keys.has(k), ts);
+    let rows = outcomeRows(m.id, ev.bookmakers, (k) => keys.has(k), ts);
+    if (fill.length) {
+      // gap fill: only the players Kalshi doesn't list for that market (Kalshi's own are left alone)
+      const { data: kr } = await db.from("outcomes").select("market_key, player").eq("match_id", m.id).eq("book", "Kalshi").in("market_key", fill).eq("active", true);
+      const has = new Set((kr ?? []).map((r: any) => `${r.market_key}|${norm(r.player)}`));
+      rows = rows.filter((r) => !fill.includes(r.market_key) || !has.has(`${r.market_key}|${norm(r.player ?? "")}`));
+    }
     await upsertRows(rows);
-    await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${[...FEATURED, ...kal].join(",")})`).neq("book", "Kalshi").lt("updated_at", ts);
+    await db.from("outcomes").update({ active: false }).eq("match_id", m.id).not("market_key", "in", `(${[...FEATURED, ...kal.filter((k) => !fill.includes(k))].join(",")})`).neq("book", "Kalshi").lt("updated_at", ts);
+    if (fill.length) await db.from("matches").update({ kalshi_fill_at: ts }).eq("id", m.id);
     const markets = new Set(rows.map((r) => r.market_key)).size;
     await db.from("matches").update({ props_markets: markets || null }).eq("id", m.id);
-    return { ok: true, markets, kalshi: kal.length, outcomes: rows.length, credits: cost + 1, updated_at: ts };
+    return { ok: true, markets, kalshi: kal.length, gap_fill: fill.length, outcomes: rows.length, credits: cost + 1, updated_at: ts };
   } catch (e) {
     await db.from("matches").update({ props_updated_at: m.props_updated_at }).eq("id", m.id); // allow retry
     throw e;

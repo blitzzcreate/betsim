@@ -502,7 +502,7 @@ async function pregame(body: any) {
       if ((data ?? []).length < 1000) break;
     }
   }
-  const write: any[] = [], keep = new Set<string>(), cover = new Map<number, string[]>(), h2hOf = new Map<number, any[]>();
+  const write: any[] = [], keep = new Set<string>(), cover = new Map<number, string[]>(), h2hOf = new Map<number, any[]>(), rowsOf = new Map<number, any[]>();
   for (const m of on) {
     const abbr = new Map<string, string>();
     for (const mk of byEvent.get(`${sp.pre}GAME-${m.kalshi}`) ?? []) {
@@ -512,6 +512,7 @@ async function pregame(body: any) {
     const rows = preRows(id, sp, m, byEvent, (a) => abbr.get(a) ?? null, gate, ts);
     cover.set(m.id, [...new Set(rows.map((r) => r.market_key))].sort());
     h2hOf.set(m.id, rows.filter((r) => r.market_key === "h2h"));
+    rowsOf.set(m.id, rows);
     for (const r of rows) {
       const k = `${m.id}|${r.sel_key}`, o = old.get(k); keep.add(k);
       // prices are stored to 3 decimals
@@ -526,8 +527,16 @@ async function pregame(body: any) {
   for (const c of chunks(gone, 300)) await db.from("outcomes").update({ active: false }).in("id", c);
   for (const m of on) {
     const keys = cover.get(m.id)!, was: string[] = m.kalshi_keys ?? [];
-    // the books' picks for a market Kalshi now covers come off the board (the same line was overwritten above)
-    if (keys.length) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).in("market_key", keys).neq("book", "Kalshi").eq("active", true);
+    // the books' picks for a market Kalshi now covers come off the board (the same line was overwritten above); in a player
+    // market only those of players Kalshi lists: the rest stay (sync-nfl buys them once a game day to fill the gaps)
+    const gameKeys = keys.filter((k) => !/^(player|batter|pitcher)_/.test(k)), playerKeys = keys.filter((k) => !gameKeys.includes(k));
+    if (gameKeys.length) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).in("market_key", gameKeys).neq("book", "Kalshi").eq("active", true);
+    if (playerKeys.length) {
+      const listed = new Set(rowsOf.get(m.id)!.filter((r) => r.player).map((r) => `${r.market_key}|${pnorm(r.player)}`));
+      const { data: theirs } = await db.from("outcomes").select("id, market_key, player").eq("match_id", m.id).in("market_key", playerKeys).neq("book", "Kalshi").eq("active", true);
+      const off = (theirs ?? []).filter((r: any) => listed.has(`${r.market_key}|${pnorm(r.player)}`)).map((r: any) => r.id);
+      for (const c of chunks(off, 300)) await db.from("outcomes").update({ active: false }).in("id", c);
+    }
     const upd: any = { kalshi_pre_at: ts, kalshi_keys: keys.length ? keys : null };
     if (keys.some((k) => ["h2h", "spreads", "totals"].includes(k))) upd.odds_updated_at = ts;
     // a market Kalshi stopped covering: the books' version is fetched again the next time the game is opened
