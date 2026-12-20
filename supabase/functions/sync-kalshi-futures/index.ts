@@ -375,13 +375,15 @@ export function histDays(candles: any[]) {
   }
   return out;
 }
-async function history(exts: string[]) {
+// today (US Eastern, where Kalshi's days end) as a unix day, for the price now
+const todayET = () => Math.floor((Date.now() - 5 * 3600e3) / 86400e3);
+async function history(exts: string[], ttlMs = HIST_TTL_MS) {
   const want = [...new Set(exts.filter((e) => typeof e === "string" && /^[A-Z0-9][A-Z0-9.\-]{5,80}$/.test(e)))].slice(0, 400);
   if (!want.length) return { ok: true, n: 0 };
   const fresh = new Set<string>();
   for (const c of chunks(want, 150)) {
     const { data } = await db.from("fut_history").select("ext,at").in("ext", c);
-    for (const r of data ?? []) if (Date.now() - Date.parse(r.at) < HIST_TTL_MS) fresh.add(r.ext);
+    for (const r of data ?? []) if (Date.now() - Date.parse(r.at) < ttlMs) fresh.add(r.ext);
   }
   const todo = want.filter((e) => !fresh.has(e)), end = Math.floor(Date.now() / 1000), start = end - HIST_DAYS * 86400;
   let done = 0, i = 0;
@@ -389,9 +391,13 @@ async function history(exts: string[]) {
   await Promise.all(Array.from({ length: 5 }, async () => {
     while (i < todo.length && Date.now() - t0 < 100e3) {
       const t = todo[i++];
-      const d = await get(`${KALSHI}/series/${t.split("-")[0]}/markets/${t}/candlesticks?start_ts=${start}&end_ts=${end}&period_interval=1440`).catch(() => null);
+      const [d, mk] = await Promise.all([get(`${KALSHI}/series/${t.split("-")[0]}/markets/${t}/candlesticks?start_ts=${start}&end_ts=${end}&period_interval=1440`).catch(() => null),
+        get(`${KALSHI}/markets/${t}`).catch(() => null)]);
       if (!d) continue;
-      await db.from("fut_history").upsert({ ext: t, at: new Date().toISOString(), days: histDays(d.candlesticks) });
+      // the day in progress isn't a candle yet: its point is the price now
+      const days = histDays(d.candlesticks), x = mk?.market, b = n(x?.yes_bid_dollars), a = n(x?.yes_ask_dollars);
+      if (x?.status === "active" && b != null && a != null && a > 0 && a - b <= 0.2) { const td = todayET(); while (days.length && days[days.length - 1][0] >= td) days.pop(); days.push([td, Math.round((a + b) / 2 * 1000) / 10]); }
+      await db.from("fut_history").upsert({ ext: t, at: new Date().toISOString(), days });
       done++;
     }
   }));
@@ -415,7 +421,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) { /* cron sends {} */ }
   const sp = typeof body.sport === "string" && SPORT[body.sport] ? body.sport : null;
   try {
-    if (body.action === "history") return json(await history(Array.isArray(body.exts) ? body.exts : []));
+    if (body.action === "history") return json(await history(Array.isArray(body.exts) ? body.exts : [], Math.max(1800e3, Math.min(HIST_TTL_MS, Number(body.ttl_min) * 60e3 || HIST_TTL_MS))));
     if (body.action === "warm") return json(sp ? await warm(sp) : { ok: false, reason: "sport" });
     return json(await run(sp));
   }

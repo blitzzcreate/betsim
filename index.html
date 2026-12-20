@@ -1259,7 +1259,7 @@ const futBadge = (t, person) => { const c=teamColor(t); return `<i class="bdg" s
 // Loaded for the picks on screen from fut_history; anything missing or over 6 hours old is fetched by sync-kalshi-futures.
 // Polymarket's history can't be read, so its picks have no chart.
 const fhOk = e => !!e && !String(e).startsWith('pm:');
-async function loadFutHist(exts){
+async function loadFutHist(exts, ttlMin = 360){
   S.fh ??= new Map();
   const want = [...new Set(exts.filter(e=>fhOk(e) && !S.fh.has(e)))];
   if (!want.length) return false;
@@ -1268,14 +1268,15 @@ async function loadFutHist(exts){
     const { data } = await sb.from('fut_history').select('ext,at,days').in('ext', list.slice(i, i+100)); for (const r of data || []) got.set(r.ext, r); } };
   try {
     await read(want);
-    const stale = want.filter(e=>{ const r = got.get(e); return !r || Date.now() - new Date(r.at) > 6*3600e3; });
-    if (stale.length){ try { await sb.functions.invoke('sync-kalshi-futures', { body: { action:'history', exts: stale.slice(0, 150) } }); } catch {} await read(stale); }
+    const stale = want.filter(e=>{ const r = got.get(e); return !r || Date.now() - new Date(r.at) > ttlMin*60e3; });
+    if (stale.length){ try { await sb.functions.invoke('sync-kalshi-futures', { body: { action:'history', exts: stale.slice(0, 150), ttl_min: ttlMin } }); } catch {} await read(stale); }
   } catch {}
   for (const e of want) S.fh.set(e, got.get(e)?.days || []);
   return true;
 }
+// one pick on its own (its page, an open bet) is read again when over an hour old, a list when over 6 hours
 function wantFutHist(exts){ const need = exts.filter(e=>fhOk(e) && !S.fh?.has(e)); if (!need.length) return; const vk = viewKey();
-  setTimeout(()=>loadFutHist(need).then(ch=>{ if (ch) softRender(vk); }), 0); }
+  setTimeout(()=>loadFutHist(need, need.length <= 3 ? 60 : 360).then(ch=>{ if (ch) softRender(vk); }), 0); }
 // a pick's chance each day: an Under is the No side
 const futSeries = o => (S.fh?.get(o?.ext) || []).map(([d, v])=>[d, o.label==='Under' ? Math.round((100 - v)*10)/10 : v]);
 const fhDay = d => new Date(d*86400e3).toLocaleDateString(undefined, { month:'short', day:'numeric', timeZone:'UTC' });
@@ -1289,12 +1290,12 @@ function fhSpark(vals, w, h, label){
 }
 const futRow = (o, closed, person) => { const name = o.player || o.label, v = futSeries(o).map(p=>p[1]);
   const spark = fhOk(o.ext) ? fhSpark(v.slice(-61), 60, 26, v.length > 1 ? `${name}: ${v[0]}% to ${v.at(-1)}% over ${v.slice(-61).length} days` : '') : '';
-  const body = `${esc(name)}<small>${futChance(o.price)} chance at this price</small>`;
+  const body = `${esc(name)}<small>${futChance(o.price)} chance${fhOk(o.ext) ? '' : ' at this price'}</small>`;
   return `<div class="frow">${futBadge(name, person)}${fhOk(o.ext) ? `<button class="cond fpick" data-futpick="${o.id}" aria-label="${esc(name)}: price chart">${body}</button>` : `<span class="cond">${body}</span>`}${spark}${oddBtn(o, o.player ? o.label : null, closed)}</div>`; };
 // the three picks whose chance moved most in 30 days, among the markets on screen
 function futMovers(list){
-  const c = [];
-  for (const f of list) if (futKind(f.m)!=='ou') for (const o of f.outs){ const v = futSeries(o).slice(-31); if (v.length < 8) continue;
+  const c = [], mineOnly = list.filter(f=>futSport(f.m)===S.sport);
+  for (const f of mineOnly.length ? mineOnly : list) if (futKind(f.m)!=='ou') for (const o of f.outs){ const v = futSeries(o).slice(-31); if (v.length < 8) continue;
     const a = v[0][1], b = v.at(-1)[1]; if (Math.max(a, b) < 3) continue; c.push({ o, f, a, b, d: b - a, vals: v.map(p=>p[1]) }); }
   const top = c.filter(x=>Math.abs(x.d) >= 1).sort((x, y)=>Math.abs(y.d) - Math.abs(x.d)).slice(0, 3);
   if (top.length < 2) return '';
@@ -1390,7 +1391,7 @@ function renderFutures(){
 function futBetChart(x, o){
   if (!o || !fhOk(o.ext)) return '';
   wantFutHist([o.ext]);
-  const day0 = Math.floor(new Date(x.created_at).getTime()/86400e3), v = futSeries(o).filter(p=>p[0] >= day0 - 1);
+  const day0 = Math.floor((new Date(x.created_at).getTime() - 5*3600e3)/86400e3), v = futSeries(o).filter(p=>p[0] >= day0 - 1); // Kalshi's days are US Eastern
   const then = 100/Number(x.odds); if (v.length < 2) return '';
   const vals = v.map(p=>p[1]), top = Math.max(...vals, then)*1.15, W = 300, H = 70, Y = c => H - 4 - c/top*(H - 10), up = vals.at(-1) >= then;
   return `<div class="futch"><div><span><small>CHANCE THEN</small><b>${Math.round(then)}%</b></span><span><small>CHANCE NOW</small><b style="color:${up ? 'var(--good)' : 'var(--danger)'}">${vals.at(-1)}%</b></span></div>
@@ -1403,8 +1404,9 @@ function futBetChart(x, o){
 function futLine(x){
   if (x.status!=='pending' || x.legs || !isFut(x) || x.outcome_id == null || !S.fut) return '';
   const o = S.byId.get(x.outcome_id), got = Number(x.odds), now = o?.active ? Number(o.price) : null;
-  const say = now == null ? ['', 'This pick isn’t being priced right now.'] : now < got ? ['sw-ok', 'This pick now pays less, so you got the better price.']
-            : now > got ? ['sw-no', 'This pick now pays more than when you bet.'] : ['', 'Same price as when you bet.'];
+  const same = now != null && fmtOdds(now) === fmtOdds(got);
+  const say = now == null ? ['', 'This pick isn’t being priced right now.'] : same ? ['', 'Same price as when you bet.'] : now < got ? ['sw-ok', 'This pick now pays less, so you got the better price.']
+            : ['sw-no', 'This pick now pays more than when you bet.'];
   return `<div class="futc"><div><span><small>YOU GOT</small><b>${fmtOdds(got)}</b></span><span><small>PRICE NOW</small><b>${now == null ? '—' : fmtOdds(now)}</b></span></div>${futBetChart(x, o)}<small class="${say[0]}">${say[1]}</small></div>`;
 }
 // My Bets: every open futures bet in one card, the price you took next to the price now. Tap a row to jump to the bet.
