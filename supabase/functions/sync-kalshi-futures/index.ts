@@ -228,7 +228,11 @@ const laterTitle = (title: string, evs: any[], closes: string | null) =>
 const titleOf = (spec: Spec, ev: any) => {
   if (!spec.each) return spec.title;
   const t = String(ev.title ?? "").replace(/^Men'?s\s*/i, "").replace(/\s*Qualifiers?$/i, "");
-  return `March Madness: reach the ${t}`;
+  // the names fans use; Kalshi's first round (76 teams from 2027) is making the tournament
+  const fan: Record<string, string> = { "Opening Round": "play in the Opening Round", "Round of 76": "make the tournament", "Round of 68": "make the tournament",
+    "Round of 64": "reach the Round of 64", "Round of 32": "reach the Round of 32", "Round of 16": "reach the Sweet 16", "Round of 8": "reach the Elite Eight",
+    "Semifinals": "reach the Final Four", "Championship Game": "reach the title game" };
+  return `March Madness: ${fan[t] ?? "reach the " + t}`;
 };
 
 async function run(only: string | null) {

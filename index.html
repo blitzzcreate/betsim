@@ -585,6 +585,7 @@
   .hstamp{margin-left:auto;align-self:center;color:var(--good);font-size:24px;transform:rotate(-10deg)}.swhit.new .hstamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1) .2s both}
   .hbig{display:flex;align-items:baseline;gap:8px;margin:4px 0 6px}.hbig b{font-size:46px;line-height:1}.hbig small{font-size:14px;color:var(--muted)}
   @media (prefers-reduced-motion: reduce){.momc,.tk,.rcl,.rcs,.cstamp.slam,.swhit.new,.swhit.new .hstamp{animation:none !important}}
+  .fthin{margin:4px 2px 8px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;line-height:1.45;color:var(--muted)}.fthin b{color:var(--warn)}
   /* top games */
   .tgh{display:flex;align-items:center;gap:10px;margin:18px 2px 0}.tgh>b{font-size:20px;flex:1}.tgh .seg{margin:0;flex:none}.tgh .seg button{padding:6px 12px;font-size:13px}
   .favb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:600 13px inherit}.favb.on{color:var(--warn);border-color:var(--warn)}
@@ -1563,7 +1564,15 @@ const futList = (F, closed, top) => { const held = futHeld(F, !top);
   if (futKind(F.m)==='ou') return futWins(F, closed, top ? 3 : 0);
   const row = h=>futHeldRow(h, futPerson(F.m));
   // near-certain picks lead (they are the favourites); thin ones go last
-  return held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
+  return futThinNote(F) + held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
+// When the likely winners aren't trading (no seller near a buyer), the priced picks are only long shots: say so and name them,
+// so a list topped by 5% picks isn't read as a wide-open race
+function futThinNote(F){
+  const thin = (F.m.futures_held || []).filter(h=>h.why==='thin'), best = Math.max(0, ...F.outs.map(o=>100/Number(o.price)));
+  if (thin.length < 3 || best >= 20 || (F.m.futures_held || []).some(h=>h.why==='sure')) return '';
+  const names = thin.map(h=>futPerson(F.m) ? h.label : nick(h.label)), shown = names.slice(0, 8).join(', ') + (names.length > 8 ? ` and ${names.length - 8} more` : '');
+  return `<p class="fthin"><b>The favourites aren’t trading right now</b>, so the prices below are only for long shots. Not trading: ${esc(shown)}.</p>`;
+}
 function renderFutures(){
   if (!S.futAt) return '<div class="empty"><b>Loading futures…</b>Getting the latest prices.</div>';
   if (S.futPick){ const o = S.byId.get(S.futPick); if (o) wantFutHist([o.ext]); const pg = futPickPage(); if (pg) return pg; }
