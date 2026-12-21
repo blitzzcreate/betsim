@@ -6332,8 +6332,9 @@ function closeSum(){
 }
 
 // ---- 11A: the monthly season: a rank by return on what you staked this month ----
-const SEASON_T = [['BRONZE', -Infinity, 'tz-b'], ['SILVER', 0, 'tz-s'], ['GOLD', 5, 'tz-g'], ['PLATINUM', 10, 'tz-p'], ['DIAMOND', 20, 'tz-d']];
-const tierOf = r => { let i = 0; SEASON_T.forEach((t, k)=>{ if (r >= t[1]) i = k; }); return i; };
+// a return under +10% is unranked
+const SEASON_T = [['BRONZE', 10, 'tz-b'], ['SILVER', 25, 'tz-s'], ['GOLD', 75, 'tz-g'], ['PLATINUM', 100, 'tz-p'], ['DIAMOND', 200, 'tz-d']];
+const tierOf = r => { let i = -1; SEASON_T.forEach((t, k)=>{ if (r >= t[1]) i = k; }); return i; };
 async function seasonLoad(){
   if (!pid || EN.seasonBusy) return; EN.seasonBusy = true;
   try { const { data, error } = await sb.rpc('get_season', { p_player: pid }); if (!error){ EN.season = data; EN.seasonAt = Date.now(); } } catch {}
@@ -6345,18 +6346,21 @@ function seasonCard(){
   const d = EN.season; if (!d?.seasons) return '';
   const cur = d.seasons.find(x=>x.k===0) || { n:0, staked:0, profit:0 }, n = Number(cur.n), min = Number(d.min) || 20, ret = Number(cur.staked) ? Number(cur.profit)/Number(cur.staked)*100 : 0;
   const head = `<div class="lmh"><span class="eacc">${esc(String(d.month).toUpperCase())} SEASON</span><span class="muted small">${d.days_left} day${d.days_left===1 ? '' : 's'} left</span></div>`;
-  const ladder = `<div class="sladder">${SEASON_T.map((t, k)=>`<div><i class="${n >= min && k <= tierOf(ret) ? t[2] : ''}"></i><b class="cond ${n >= min && k===tierOf(ret) ? 'on' : ''}">${t[0]}</b><small>${k ? (t[1] > 0 ? '+' : '') + t[1] + '%' : 'below 0%'}</small></div>`).join('')}</div>`;
-  const past = d.seasons.filter(x=>x.k > 0 && Number(x.n) >= min).map(x=>{ const r = Number(x.profit)/Number(x.staked)*100, t = SEASON_T[tierOf(r)];
-    return `<div>${SHIELD(t[2], t[0][0], 40)}<b class="cond">${esc(String(x.month).toUpperCase())}</b><small>${t[0][0] + t[0].slice(1).toLowerCase()} · ${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%</small></div>`; }).join('');
+  const ladder = `<div class="sladder">${SEASON_T.map((t, k)=>`<div><i class="${n >= min && k <= tierOf(ret) ? t[2] : ''}"></i><b class="cond ${n >= min && k===tierOf(ret) ? 'on' : ''}">${t[0]}</b><small>+${t[1]}%</small></div>`).join('')}</div>`;
+  const past = d.seasons.filter(x=>x.k > 0 && Number(x.n) >= min).map(x=>{ const r = Number(x.profit)/Number(x.staked)*100, t = SEASON_T[tierOf(r)] || ['UNRANKED', 0, 'tz-u'];
+    return `<div>${SHIELD(t[2], t[2]==='tz-u' ? '–' : t[0][0], 40)}<b class="cond">${esc(String(x.month).toUpperCase())}</b><small>${t[0][0] + t[0].slice(1).toLowerCase()} · ${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%</small></div>`; }).join('');
   let body;
   if (n < min) body = `<div class="srank">${SHIELD('tz-u', '?')}<div><b class="cond muted" style="font-size:36px">UNRANKED</b><small>Settle ${min - n} more bet${min - n===1 ? '' : 's'} this month to get a rank</small></div></div>
       <div class="achp big"><i style="width:${Math.round(n/min*100)}%"></i></div><div class="tnr"><small>${n} settled</small><small>${min}</small></div>`;
-  else { const i = tierOf(ret), t = SEASON_T[i], nx = SEASON_T[i + 1], lo = i ? t[1] : Math.min(ret, -10), p = nx ? Math.max(3, Math.min(100, Math.round((ret - lo)/(nx[1] - lo)*100))) : 100;
+  else if (tierOf(ret) < 0) body = `<div class="srank">${SHIELD('tz-u', '–')}<div><b class="cond muted" style="font-size:36px">UNRANKED</b><small><b>${ret >= 0 ? '+' : '−'}${Math.abs(ret).toFixed(1)}% return</b> · ${n} bets this month</small></div></div>
+      <div class="tnr"><small>${ret >= 0 ? '+' : '−'}${Math.abs(ret).toFixed(1)}%</small><small>Bronze · +10%</small></div><div class="achp big tz-b"><i style="width:${Math.max(3, Math.round(Math.max(0, ret)/10*100))}%"></i></div>
+      <p class="small" style="margin:6px 0 0"><b>${(10 - ret).toFixed(1)}% more</b> <span class="muted">to reach Bronze</span></p>`;
+  else { const i = tierOf(ret), t = SEASON_T[i], nx = SEASON_T[i + 1], lo = t[1], p = nx ? Math.max(3, Math.min(100, Math.round((ret - lo)/(nx[1] - lo)*100))) : 100;
     body = `<div class="srank">${SHIELD(t[2], t[0][0])}<div><b class="cond ${t[2]}" style="font-size:44px">${t[0]}</b><small><b>${ret >= 0 ? '+' : '−'}${Math.abs(ret).toFixed(1)}% return</b> · ${n} bets this month</small></div></div>
-      ${nx ? `<div class="tnr"><small>${t[0][0] + t[0].slice(1).toLowerCase()}${i ? ' · ' + (t[1] > 0 ? '+' : '') + t[1] + '%' : ''}</small><small>${nx[0][0] + nx[0].slice(1).toLowerCase()} · +${nx[1]}%</small></div><div class="achp big ${t[2]}"><i style="width:${p}%"></i></div>
+      ${nx ? `<div class="tnr"><small>${t[0][0] + t[0].slice(1).toLowerCase()} · +${t[1]}%</small><small>${nx[0][0] + nx[0].slice(1).toLowerCase()} · +${nx[1]}%</small></div><div class="achp big ${t[2]}"><i style="width:${p}%"></i></div>
         <p class="small" style="margin:6px 0 0"><b>${(nx[1] - ret).toFixed(1)}% more</b> <span class="muted">to reach ${nx[0][0] + nx[0].slice(1).toLowerCase()}</span></p>` : '<p class="small" style="margin:6px 0 0"><b>The top tier.</b> <span class="muted">Hold it to the end of the month.</span></p>'}`; }
   return `<div class="card season">${head}${body}${ladder}${past ? `<div class="gcap" style="margin-top:14px">PAST SEASONS</div><div class="spast">${past}</div>` : ''}
-    <p class="muted small" style="margin:12px 0 0">Ranked by return: profit divided by what you staked on bets settled this month. ${min} bets to qualify. Resets on the 1st; you keep the badge you finish with.</p></div>`;
+    <p class="muted small" style="margin:12px 0 0">Ranked by return: profit divided by what you staked on bets settled this month. ${min} bets and a return of +10% or more to get a rank. Resets on the 1st; you keep the badge you finish with.</p></div>`;
 }
 
 // ---- 12C: your year on BetSim, as one card to share ----
