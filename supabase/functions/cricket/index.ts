@@ -36,6 +36,8 @@ async function openMarkets(series: string) {
   }
   return out;
 }
+// a match row always carries its winner's prices
+const oddsOf = (rows: L.Row[], home: string, away: string, ts: string) => { const o = (l: string) => rows.find((r) => r.label === l)?.price ?? null; return { odds_home: o(home), odds_away: o(away), odds_draw: o("Draw"), bookmaker: rows[0]?.book ?? null, odds_updated_at: ts }; };
 const byEvent = (mks: any[]) => { const m = new Map<string, any[]>(); for (const x of mks) (m.get(x.event_ticker) ?? m.set(x.event_ticker, []).get(x.event_ticker)!).push(x); return m; };
 async function espnDay(day: string) {
   try {
@@ -104,10 +106,10 @@ async function sync() {
     if (!m) {
       if (!L.worthIt(home, away, e)) continue;
       // priced on every side, or it isn't put on the board
-      if (!L.winnerRows(0, ser.fmt, home, away, mks, ser.women, GATE, ts).length) continue;
+      const w0 = L.winnerRows(0, ser.fmt, home, away, mks, ser.women, GATE, ts); if (!w0.length) continue;
       if (e && L.sameSide(e.home, away)) [home, away] = [away, home];
       const info = { fmt: ser.fmt, women: !!ser.women, comp: info0?.comp ?? ser.fmt, ...(e ? link(e, home, away) : {}) };
-      const { data, error } = await db.from("matches").insert({ sport: "Cricket", league: info.comp, home, away, status: "open", source: "odds_api", external_id: ev, kalshi: ev, sport_key: KEY, commence_time: at, info }).select(COLS).single();
+      const { data, error } = await db.from("matches").insert({ sport: "Cricket", league: info.comp, home, away, status: "open", source: "odds_api", external_id: ev, kalshi: ev, sport_key: KEY, commence_time: at, info, ...oddsOf(w0, home, away, ts) }).select(COLS).single();
       must({ error }, "add match"); m = data; all.push(m); added++;
     } else {
       const upd: any = {};
@@ -119,7 +121,7 @@ async function sync() {
     const w = L.winnerRows(m.id, ser.fmt, m.home, m.away, mks, ser.women, GATE, ts);
     onKalshi.set(m.id, { m, women: ser.women }); rows.push(...w);
     const o = (l: string) => w.find((r) => r.label === l)?.price ?? null;
-    if (w.length && (Number(m.odds_home) !== o(m.home) || Number(m.odds_away) !== o(m.away))) must(await db.from("matches").update({ odds_home: o(m.home), odds_away: o(m.away), odds_draw: o("Draw"), bookmaker: "Kalshi", odds_updated_at: ts }).eq("id", m.id), "match odds");
+    if (w.length && (Number(m.odds_home) !== o(m.home) || Number(m.odds_away) !== o(m.away))) must(await db.from("matches").update(oddsOf(w, m.home, m.away, ts)).eq("id", m.id), "match odds");
   }
   // 4. extra bets on those matches, matched by the two sides and the day
   if (hourly || new Date(now).getUTCMinutes() % 15 < 5) {
@@ -234,14 +236,14 @@ async function feed() {
       asked++;
       const d = await odds(`/sports/${s.key}/events/${ev.id}/odds`, { bookmakers: (want === "totals" ? BOOKST : BOOKS3).join(","), markets: want, oddsFormat: "decimal", dateFormat: "iso" });
       if (!m) {
-        if (!L.bookRows(0, home, away, d, want, BOOKS3, ts).length) continue;
+        const w0 = L.bookRows(0, home, away, d, want, BOOKS3, ts); if (!w0.length) continue;
         const e = L.espnFor({ home, away, commence_time: ev.commence_time, fmt }, await espnDay(ev.commence_time.slice(0, 10)));
         const info = { fmt, women, comp: s.title, ...(e ? link(e, home, away) : {}) };
-        const { data, error } = await db.from("matches").insert({ sport: "Cricket", league: info.comp, home, away, status: "open", source: "odds_api", external_id: `odds:${ev.id}`, sport_key: KEY, commence_time: ev.commence_time, info }).select(COLS).single();
+        const { data, error } = await db.from("matches").insert({ sport: "Cricket", league: info.comp, home, away, status: "open", source: "odds_api", external_id: `odds:${ev.id}`, sport_key: KEY, commence_time: ev.commence_time, info, ...oddsOf(w0, home, away, ts) }).select(COLS).single();
         must({ error }, "add match"); m = data; all.push(m); added++;
       }
       const r = L.bookRows(m.id, m.home, m.away, d, want, want === "totals" ? BOOKST : BOOKS3, ts); rows.push(...r); looked.push(m.id);
-      if (want === "h2h_3_way" && r.length) must(await db.from("matches").update({ odds_home: r[0].price, odds_away: r[1].price, odds_draw: r[2].price, bookmaker: r[0].book, odds_updated_at: ts }).eq("id", m.id), "match odds");
+      if (want === "h2h_3_way" && r.length) must(await db.from("matches").update(oddsOf(r, m.home, m.away, ts)).eq("id", m.id), "match odds");
     }
   }
   const st = looked.length ? await store(rows, { ids: looked, book: (b) => b !== "Kalshi" }) : { written: 0, pulled: 0 };
