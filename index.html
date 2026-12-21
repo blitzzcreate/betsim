@@ -961,6 +961,11 @@
 .tgtm .bdg{transform:scale(.8);margin:-3px}
 .tgtl{font-size:12px;color:var(--muted)}
 .tgtl b{color:var(--accent-ink);font-weight:700}
+.matbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
+.matbl th{font-size:11px;font-weight:700;color:var(--muted);text-align:right;padding:4px 2px;border-bottom:1px solid var(--line)}
+.matbl td{text-align:right;padding:5px 2px;border-bottom:1px solid var(--line)}
+.matbl th:first-child,.matbl td:first-child{text-align:left}
+.matbl tr:last-child td{border-bottom:0}
 </style>
 </head>
 <body>
@@ -6757,13 +6762,37 @@ function renderAch(){
 }
 const XPAGES = { explain:[renderExplain, null, 'EXPLAIN BETS'], week:[renderWeek, xLoadClose, 'YOUR WEEK'], recap:[renderRecap, callsLoad, 'YOUR YEAR'], ach:[renderAch, xLoadAch, 'ACHIEVEMENTS'], friends:[renderFriends, xLoadFriends, 'FRIENDS'], leagues:[renderLeagues, xLoadLeagues, 'LEAGUES'], league:[renderLeague, null, 'LEAGUE'], duel:[renderDuel, null, 'DUEL'],
   limits:[renderLimits, xLoadLimits, 'LIMITS'], break:[renderBreak, xLoadLimits, 'TAKE A BREAK'], check:[renderCheck, null, 'REALITY CHECK'], calc:[renderCalc, null, 'CALCULATOR'],
-  privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'] };
+  privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'], model:[renderModelAcc, loadModelAcc, 'MODEL ACCURACY'] };
+// ----- model accuracy: after every game, the BetSim model's chances against what happened (get_model_accuracy) -----
+async function loadModelAcc(){ const { data, error } = await sb.rpc('get_model_accuracy', { p_days: X.maDays || 60 }); if (!error) X.ma = data; }
+const MA_SP = { nba:'NBA', ncaab:'College basketball', nhl:'NHL', nfl:'NFL', ncaaf:'College football' };
+const MA_PAIR = { 'same player':'Two lines, same player', 'two players':'Two players', 'prop+side':'Player & spread or winner', 'prop+total':'Player & game total',
+  'side+total':'Spread or winner & total', 'prop+team':'Player & team total', 'side+team':'Spread or winner & team total', 'team+total':'Team total & game total' };
+function renderModelAcc(){
+  const back = `<button class="back" data-ppage="">‹ Profile</button>`, d = X.ma;
+  const intro = `<p class="muted small" style="margin:4px 2px 12px">After every game, BetSim compares what its model expected with what happened: every main line it covers, and every pair of those lines (the same-game parlay part). Last ${d?.days || 60} days.</p>`;
+  if (!d) return back + intro + '<div class="loading small">Loading…</div>';
+  if (!d.sports.length) return back + intro + '<div class="empty"><b>No games checked yet</b>Games are checked a few hours after they end.</div>';
+  const pc = v => v == null ? '—' : Math.round(Number(v)*100) + '%';
+  const card = x => {
+    const bins = (x.bins || []).map(b=>`<tr><td>${Math.round(b.lo*100)}–${Math.round(b.lo*100) + 20}%</td><td>${Number(b.n).toLocaleString()}</td><td>${pc(b.model)}</td><td><b>${pc(b.actual)}</b></td></tr>`).join('');
+    const pairs = (x.pairs || []).map(p=>`<tr><td>${esc(MA_PAIR[p.kind] || p.kind)}</td><td>${Number(p.n).toLocaleString()}</td><td>${Math.round(Number(p.expected)).toLocaleString()}</td><td><b>${Number(p.happened).toLocaleString()}</b></td></tr>`).join('');
+    const vs = x.with_market > 0 ? `<p class="small" style="margin:10px 0 0">Against the market’s own chances on the same ${Number(x.with_market).toLocaleString()} lines: <b>${Number(x.brier_model) <= Number(x.brier_market) ? 'as good or better' : 'slightly worse'}</b> <span class="muted">(error score ${Number(x.brier_model).toFixed(3)} model, ${Number(x.brier_market).toFixed(3)} market; lower is better). On average ${(Number(x.gap_market)*100).toFixed(1)} points from the market.</span></p>` : '';
+    return `<div class="card maacc"><div class="lmh"><span>${esc(MA_SP[x.sport] || x.sport)}</span><span class="muted small">${x.games} game${x.games===1?'':'s'} · ${Number(x.lines).toLocaleString()} lines</span></div>
+      <div class="gcap" style="margin-top:8px">SINGLE LINES · WHEN THE MODEL SAID…</div>
+      <table class="matbl"><thead><tr><th>Chance</th><th>Lines</th><th>Model</th><th>Happened</th></tr></thead><tbody>${bins}</tbody></table>${vs}
+      ${pairs ? `<div class="gcap" style="margin-top:14px">PAIRS OF LINES · BOTH HIT</div>
+      <table class="matbl"><thead><tr><th>Pair</th><th>Pairs</th><th>Expected</th><th>Happened</th></tr></thead><tbody>${pairs}</tbody></table>
+      <p class="muted small" style="margin:8px 0 0">Expected: how many pairs the model said would both hit. Pairs from one game rise and fall together (one high-scoring game sends many overs in together), so this needs many games before it means much.</p>` : ''}</div>`; };
+  return back + intro + d.sports.map(card).join('')
+    + '<p class="disclaimer">Lines are graded from the final score and box score, at the closing line. A player who didn’t play is left out, as the books void those bets. The market’s chance is from when the model was built, with the bookmaker’s margin taken out. The model’s numbers are estimates and never set a single-bet price.</p>';
+}
 function xProfileRows(row){
   const req = (X.fr?.incoming.length || 0) + (X.duels || []).filter(d=>d.status==='pending' && d.incoming).length, live = (X.duels || []).filter(d=>d.status==='active').length, L = X.limits || {};
   const nl = ['daily_limit','max_bet','max_legs'].filter(k=>L[k]!=null).length;
   return `<div class="list">${row('friends','Friends & duels', req ? req+' waiting' : live ? live+' live duel'+(live>1?'s':'') : X.fr ? X.fr.friends.length+' friend'+(X.fr.friends.length===1?'':'s') : '')}${row('leagues','Leagues', X.leagues ? (X.leagues.length || 'None')+'' : '')}${row('privacy','Public profile', Y.prefs ? (Y.prefs.is_public ? 'On' : 'Off') : '')}</div>
     <div class="list">${row('limits','Limits', nl ? nl+' set' : 'Off')}${row('break','Take a break', onBreak() ? 'Until '+onBreak().toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '')}${row('check','Reality check','')}</div>
-    <div class="list">${row('ach','Achievements', (()=>{ const h = achEarned(); return S.bets ? achList(h).filter(a=>a.got || h[a.k] != null).length+' of '+achList().length : ''; })())}${row('calc','Calculator','Payouts and odds')}</div>`;
+    <div class="list">${row('ach','Achievements', (()=>{ const h = achEarned(); return S.bets ? achList(h).filter(a=>a.got || h[a.k] != null).length+' of '+achList().length : ''; })())}${row('calc','Calculator','Payouts and odds')}${row('model','Model accuracy','')}</div>`;
 }
 
 // ===== sweat screen, closing line, calculator, reactions, league chat =====
