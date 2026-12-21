@@ -5243,7 +5243,7 @@ function xIntro(done){
   X.introDone = done; let el = $('#xIntro'); if (!el){ el = document.createElement('div'); el.id = 'xIntro'; el.className = 'intro'; document.body.appendChild(el); }
   document.documentElement.classList.add('introOpen');
   const all = introSlides(), s = all[X.intro], ask = s===NOTIFY_SLIDE;
-  if (s===VIS_SLIDE){ const v = X.introVis || 'private';
+  if (s===VIS_SLIDE){ const v = X.introVis || 'public';
     const ch = (k, t, d) => `<button class="vis ${v===k?'on':''}" data-introvis="${k}" role="radio" aria-checked="${v===k}">${visIc(k)}<span><b>${t}</b><small>${d}</small></span><i></i></button>`;
     el.innerHTML = `<div class="mid"><div class="tile">${visIc('people', 52)}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p>
       <div class="visgrp" role="radiogroup" aria-label="Who can see your profile">${ch('private','Private','Only friends you accept can see your profile.')}${ch('public','Public','Anyone with your link can see your record, graph and picks. Stakes stay hidden unless you switch them on.')}</div>
@@ -5261,7 +5261,7 @@ function introStep(k){
   if (k==='skip' && at!==NOTIFY_SLIDE && ni > X.intro){ X.intro = ni; return xIntro(X.introDone); } // skipping the tour still offers notifications
   if (k==='allow') togglePush('allow').catch(()=>toast('Couldn’t turn on notifications. Try again in Profile → Notifications.')); // asks for permission inside this tap
   if (k!=='vis'){ X.intro = all.length-1; return xIntro(X.introDone); } // then the profile question, which always comes last
-  store.set('betsim_wantpublic', X.introVis==='public' ? '1' : ''); applyWantPublic();
+  store.set('betsim_wantpublic', (X.introVis || 'public')==='public' ? '1' : ''); applyWantPublic();
   store.set('betsim_intro','1'); $('#xIntro')?.remove(); document.documentElement.classList.remove('introOpen'); X.introDone?.();
 }
 const COACH = [['[data-gid]','Tap a game','See every bet on it: spread, total, touchdown scorers and more.'],
