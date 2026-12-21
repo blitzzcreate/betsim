@@ -925,7 +925,9 @@
 .gds .gdleg{margin:4px 0 0}
 .gds .gdb{gap:6px;margin:10px 0 0}
 .gds .hb.gdcb2{border:1px solid var(--accent-ink)}
-.gds .gdcb2 b{font:700 13px Inter,sans-serif;letter-spacing:.3px}
+.gds .hb.gdcb2{flex:1.2;padding:4px 6px;min-width:0}
+.gds .gdcb2 b{font:700 13px Inter,sans-serif;letter-spacing:.2px;white-space:nowrap}
+.gds .gdcb2 small{font:600 11px Inter,sans-serif;white-space:nowrap;line-height:1.2}
 .gds .gdcb2.on{background:color-mix(in srgb,var(--accent) 18%,var(--card2))}
 .gds .gdcall{margin-top:10px}
 .tglh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px}
@@ -3281,7 +3283,7 @@ function gdCallBtn(m){
   if (!pid) return '';
   if ((!EN.calls || Date.now() - EN.callsAt > 600e3) && !EN.callsBusy) setTimeout(callsLoad, 0);
   const c = EN.calls || {}, s = Number(c.streak) || 0, team = c.today==='home' ? m.home : c.today==='away' ? m.away : null;
-  return `<button class="hb gdcb2 ${X.gdCall ? 'on' : ''}" data-gdcall="1" aria-expanded="${!!X.gdCall}"><b>${team ? 'CALL: ' + esc(tAbbr(team)) : 'FREE CALL'}</b><small>${s ? `${s} in a row` : 'Pick a winner'}</small></button>`;
+  return `<button class="hb gdcb2 ${X.gdCall ? 'on' : ''}" data-gdcall="1" aria-expanded="${!!X.gdCall}"><b>${team ? 'CALL: ' + esc(tAbbr(team)) : 'FREE CALL'}</b><small>${s ? `${s} in a row` : 'Pick winner'}</small></button>`;
 }
 // the short Game of the day: who the model favours and how often, the three main bets, and your free call; the full card opens from it
 function gdShort(){
@@ -3384,7 +3386,7 @@ function renderTopGames(){
       X.pop ? 0 : xLoadPop().then(()=>1), S.movers ? 0 : loadMovers().then(()=>1)]).then(r=>{ if (r.some(Boolean) && S.top) softRender(); }, ()=>{}); }
   const live = S.matches.map(m=>({ m, g: gameState(m) })).filter(x=>x.g.state==='in');
   const gd = gdShort(), picks = topPicks(GD[gdKey()]?.mid), compact = store.get('betsim_topview') !== 'full';
-  let html = xBreakBanner() + myStrip() + rankBanner() + hiCard() + weekCard() + yrCard();
+  let html = xBreakBanner() + myStrip() + rankBanner() + hiCard() + weekCard();
   if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span> · BET IN-GAME</div>` + liveStrip(live, []);
   const ups = upsets(live); if (ups.length) html += upStrip(ups);
   html += gd + xChecklist() + tgStreaks([GD[gdKey()]?.mid, ...picks.map(x=>x.m.id)]) + tgCrowd() + tgLast() + tgFut();
