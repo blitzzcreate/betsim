@@ -122,7 +122,27 @@ over 1.07 → 1.10). The cost: margins spread a little wider (12.7 points agains
 The QB-and-total pair is still priced somewhat low (more lift than real); the settings that close the rest of it widen the margin further, raise the
 total's spread, or cut the link between the two passing games. Shared running noise (`gameRunSd`) was tried and left off: it overshoots
 rushing yards & total over and widens the total.
-College football keeps the earlier passing settings; this change was measured on NFL games only.
+## College football backtest (2026 season, 435 FBS games with DraftKings closing lines)
+
+Player inputs only from earlier games that season; stand-in player lines as for the NFL. December 2026 settings (`NCAAF`): each offense's
+running night (`runSd` 0.2), less passing noise (0.08 own and shared), and each team's form for the night (`formSd` 0.04), as
+college margins spread wider than the NFL's. Before → now:
+
+| | Before | Now | Actual |
+|---|---|---|---|
+| Margin spread (SD) | 12.8 | 14.5 | 15.6 |
+| Total spread (SD) | 14.3 | 15.4 | 15.0 |
+| Home win chance vs no-vig moneyline (not tuned) | 0.036 | 0.024 | |
+| QB passing yards over & game total over | 1.34 | 1.27 | 1.26 |
+| Running back's rushing yards over & game total over | 1.05 | 1.12 | 1.16 |
+| Running back's rushing yards over & his team wins | 1.22 | 1.28 | 1.27 |
+| QB passing yards over & his team wins | 1.06 | 1.02 | 1.05 |
+| Receiver's yards over & his team wins | 1.05 | 1.03 | 0.99 |
+| QB passing yards over & his top receiver's yards over | 1.44 | 1.44 | 1.39 |
+| QB passing yards over & his running back's rushing yards over | 0.93 | 0.89 | 0.90 |
+
+Summed over all the pairs, the gap to real games fell from 0.50 to 0.27. College box scores have no targets: they are estimated
+from catches (`teamModel`).
 
 ## Cost
 

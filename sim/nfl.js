@@ -25,8 +25,9 @@ export const NFL = {
   prSd: 0, gamePrSd: 0, pick6: 0, fumTD: 0, retTD: 0,
   runSd: 0.15, gameRunSd: 0,                          // the night's running: each offense's own (and a shared part, off), on yards per carry between the 20s       // off: pass-rate noise; interception/fumble return and kick/punt return scores
 };
-// college keeps the passing/script values from before the NFL total-correlation fix (that fix was measured on NFL games only)
-export const NCAAF = { ...NFL, script: 0.015, passSd: 0.12, gamePassSd: 0.1, finSd: 0, runSd: 0, college: true, playSec: 23, start: 70, passRate: 0.52, ypc: 4.8, ypr: 12.2, cmp: 0.62, fgRange: 33, fg: [0.97, 0.9, 0.78, 0.62, 0.45], pat: 0.97 };
+// college: its own settings, fitted on 435 FBS games of the 2026 season (sim/README.md): running nights (runSd), less passing noise,
+// and team form for the night (formSd), as college margins spread wider than the NFL's
+export const NCAAF = { ...NFL, script: 0.015, passSd: 0.08, gamePassSd: 0.08, finSd: 0, runSd: 0.2, formSd: 0.04, college: true, playSec: 23, start: 70, passRate: 0.52, ypc: 4.8, ypr: 12.2, cmp: 0.62, fgRange: 33, fg: [0.97, 0.9, 0.78, 0.62, 0.45], pat: 0.97 };
 export const LEAGUES = { nfl: NFL, ncaaf: NCAAF };
 export const STATS = ['pyd', 'ptd', 'pint', 'patt', 'pcmp', 'ryd', 'rtd', 'ratt', 'rec', 'reyd', 'retd', 'tgt', 'td'];
 const gauss = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
