@@ -1529,11 +1529,11 @@ const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 const futNfl = m => /^[a-z]+x:/.test(String(m?.sport_key || ''));
 const futSport = m => futNfl(m) ? m.sport_key.split(':')[0].slice(0, -1) : null;
 const futType = m => futNfl(m) ? m.sport_key.split(':')[1] : 'champ';
-const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes' })[futType(m)] || 'one';
+const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes', qual:'yes' })[futType(m)] || 'one';
 const futPerson = m => ['award','leader','mile'].includes(futType(m));
-const FGROUPS = [['champ','Champions'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones']];
-const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm' })[futType(m)] || 'race';
-const FORDER = ['champ','conf','seed','playoffs','div','mm','round','award','leader','mile','wins'];
+const FGROUPS = [['champ','Champions'], ['qual','Olympics'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones']];
+const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm', qual:'qual' })[futType(m)] || 'race';
+const FORDER = ['champ','qual','conf','seed','playoffs','div','mm','round','award','leader','mile','wins'];
 const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'], MILES = ['pass-yds','pass-tds','rush-yds','rush-tds','rec-yds','receptions'];
 const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2]), MILES.indexOf(m.sport_key.split(':')[2])) : 0;
 // what a line counts: wins for a team, yards, touchdowns or catches for a player's milestone
@@ -1779,7 +1779,8 @@ function renderFutures(){
   const F = S.futOpen ? futOf(S.futOpen) : null;
   const groups = FGROUPS.filter(g=>L.some(f=>futGroup(f.m)===g[0]));
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
-  const note = `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
+  const note = G==='qual' ? '<p class="disclaimer">The chance is worked out from the price, which includes the seller’s margin. Several countries qualify, so more than one pick can win. A pick wins if the country receives and accepts a place in men’s cricket at the 2028 Los Angeles Olympics before 2028. Prices come from Kalshi, a prediction market, and bets settle from its official result. A country no one is selling, like one that is nearly certain, is listed without a price. Play money only.</p>'
+    : `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
     + (G==='champ' ? 'Champion prices come from Kalshi, a prediction market: the price is what a winning share costs there right now. Futures settle when the champion is decided: that team’s bets win, every other team’s lose. A team’s picks pause while it’s playing.'
       : 'Prices come from Kalshi, and a few markets it doesn’t list from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. A team’s picks pause while it’s playing (NFL futures pause during NFL games).')
     + ' Play money only.</p>';
@@ -5338,6 +5339,8 @@ const CRK = { 'India':['IND','1B4FBF','FF8F1C'],'Australia':['AUS','FFCD00','008
   'Rajasthan Royals':['RR','D6006E','254AA5','Rajasthan'],'Delhi Capitals':['DC','17479E','EF1B23','Delhi'],'Punjab Kings':['PBKS','D71920','A7A9AC','Punjab'],'Gujarat Titans':['GT','1B2133','C5A46D','Gujarat'],'Lucknow Super Giants':['LSG','0057E2','F28B00','Lucknow'],
   'Sydney Sixers':['SIX','D5148C','111111','Sixers'],'Sydney Thunder':['THU','78BE20','111111','Thunder'],'Melbourne Stars':['STA','00A651','111111','Stars'],'Melbourne Renegades':['REN','D71920','111111','Renegades'],'Perth Scorchers':['SCO','F26722','111111','Scorchers'],
   'Adelaide Strikers':['STR','0084D6','111111','Strikers'],'Brisbane Heat':['HEA','20A39E','E4002B','Heat'],'Hobart Hurricanes':['HUR','6C3FA0','111111','Hurricanes'] };
+const CK_OLY = [['Great Britain','GBR','0B2A5B','CE1124'],['Oman','OMA','C8102E','FFFFFF'],['Canada','CAN','C8102E','FFFFFF'],['Trinidad and Tobago','TTO','C8102E','111111'],['Guyana','GUY','00843D','FFD100'],['Barbados','BAR','00267F','FFC726'],['Jamaica','JAM','007749','FFB81C'],
+  ['Antigua and Barbuda','ANT','CE1126','0072C6'],['Saint Kitts and Nevis','SKN','009739','C8102E'],['Saint Lucia','LCA','3E7FB1','FFCF00'],['Saint Vincent and the Grenadines','VIN','002674','009E60'],['Grenada','GRN','CE1126','007A5E'],['Dominica','DMA','006B3F','FCD116']];
 const CK_PAL = ['2F6DB5','B5442F','2F8F5B','8A4FB0','B0812F','2F8F9B','B03A6B','5B6B2F','3F5AA8','96502E'];
 const ckBase = t => String(t || '').replace(/ Women$/, '');
 const ckAb = t => { const w = ckBase(t).replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map(x=>x[0]).join('').slice(0, 4) : (w[0] || '?').slice(0, 3)).toUpperCase(); };
@@ -5345,6 +5348,8 @@ const ckAb = t => { const w = ckBase(t).replace(/[^A-Za-z ]/g, '').split(/\s+/).
 function ckTeams(ms){
   const L = [];
   for (const [d, [a, c, c2, s]] of Object.entries(CRK)) for (const w of [0, 1]) L.push({ d: d + (w ? ' Women' : ''), l:'', n:'', s: (s || d) + (w ? ' W' : ''), a, c, c2 });
+  // the other countries in the Olympic qualifying market
+  for (const [d, a, c, c2] of CK_OLY) L.push({ d, l:'', n:'', s:d, a, c, c2 });
   for (const m of ms) if (ck(m)) for (const [t, ab] of [[m.home, m.info?.hab], [m.away, m.info?.aab]]) if (!CRK[ckBase(t)]){
     let h = 0; for (const x of ckBase(t)) h = (h*31 + x.charCodeAt(0)) >>> 0;
     L.push({ d:t, l:'', n:'', s: t.replace(/ Women$/, ' W'), a: (ab || ckAb(t)).slice(0, 5).toUpperCase(), c: CK_PAL[h % CK_PAL.length], c2:'FFFFFF' }); }
@@ -6259,7 +6264,7 @@ function exInfo(o, m){
   const refund = who => hoops(sp) || sp==='nhl' || sp==='mlb' ? `If ${esc(who)} doesn’t play, your stake is refunded.` : `If ${esc(who)} doesn’t record a stat in the game, your stake is refunded.`;
   let means;
   if (type==='fut'){
-    const title = m?.home || 'this market', [main, season] = title.split(' · '), person = futPerson(m), who = n => /^any other/i.test(n) ? 'a team that isn’t listed here' : esc(person ? n : 'the ' + n);
+    const title = m?.home || 'this market', [main, season] = title.split(' · '), person = futPerson(m), who = n => /^any other/i.test(n) ? 'a team that isn’t listed here' : esc(person || futType(m)==='qual' ? n : 'the ' + n);
     if (isOU && o.player){ const n = over ? exOver(p) : exUnder(p); means = `You need <b>${who(o.player)} to finish with ${ou(n) || 'no'} ${esc(exLower(main))}</b>.`;
       if (Number.isInteger(p)) notes.push(`If it lands on exactly ${p}, your stake is refunded.`); }
     else if (/^(yes|no)$/i.test(o.label) && o.player){ const [ctx, act] = main.includes(': ') ? main.split(': ') : ['', main], a = act.replace(/^To /, '');
@@ -6267,6 +6272,7 @@ function exInfo(o, m){
     else { const low = main.replace(/^(College|Points|Assists|Rebounds|Threes|Goals|Steals|Blocks)\b/, w=>w.toLowerCase());
       const ph = /(Trophy|Award)/.test(main) ? `to win the ${main}` : /(of the Year|^MVP$|Most Improved Player)/.test(main) ? `to win ${main}` : /(champion|winner|leader|seed)$/i.test(main) ? `to be the ${low}` : `to win: ${main}`;
       means = `You need <b>${who(o.label)} ${esc(ph)}</b>.`; }
+    if (futType(m)==='qual') notes.push('This is men’s cricket. The country has to receive and accept a place before 2028. Several countries qualify, so other picks can win too.');
     if (season) notes.push(`This market is for the ${esc(season)}.`);
     notes.push('It settles when the result is official, which can be months away. You can cash out before then, at the price at that time.');
     return { type, means, notes };

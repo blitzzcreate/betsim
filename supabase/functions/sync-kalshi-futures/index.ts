@@ -17,12 +17,13 @@ const MAX_SPREAD = 0.10;
 const MIN_INTERVAL_MS = 3 * 60 * 1000;
 const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4 };
 
-// type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm)
+// type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm, qual)
 // kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
+// dated: the title already says the year, so no season is added to it
 // each: every open event in the series is its own market (March Madness rounds)
 export type Spec = {
   sport: string; type: string; name: string; title: string; kind: "one" | "yes" | "ou"; who: "team" | "person";
-  src: "kalshi" | "poly"; series?: string; each?: boolean; poly?: { tag: string; title: RegExp }; unit?: string;
+  src: "kalshi" | "poly"; series?: string; each?: boolean; dated?: boolean; poly?: { tag: string; title: RegExp }; unit?: string;
 };
 const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   nfl: { key: "americanfootball_nfl", sport: "American Football", league: "NFL" },
@@ -75,6 +76,8 @@ export function specs(): Spec[] {
     ["alroy", "AL Rookie of the Year", "KXMLBALROY"], ["nlroy", "NL Rookie of the Year", "KXMLBNLROY"]]) k("mlb", "award", n, t, s, "one", "person");
   // Cricket
   k("cricket", "champ", "ipl", "IPL champion", "KXIPL");
+  // countries by Kalshi's own names ("person": never matched to our teams, and a country's matches don't pause it)
+  k("cricket", "qual", "oly", "To qualify for the 2028 Olympics", "KXSOCRICKETQUAL", "yes", "person", { dated: true });
   // College football
   k("ncaaf", "champ", "title", "College football champion", "KXNCAAF");
   k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");
@@ -288,7 +291,7 @@ async function run(only: string | null) {
           for (const e of evs) {
             const ms = e.markets ?? [];
             if (!ms.length) continue;
-            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: laterTitle(titleOf(spec, e), [e], decided(ms)), closes: decided(ms),
+            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: spec.dated ? spec.title : laterTitle(titleOf(spec, e), [e], decided(ms)), closes: decided(ms),
               shares: ms.map((x: any) => kalshiShare(x, e)) });
           }
           // one market per spec unless each: the current season (the one decided first); a later season shows only once it has settled
