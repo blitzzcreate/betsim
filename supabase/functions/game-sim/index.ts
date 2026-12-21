@@ -374,7 +374,12 @@ async function check(key: string, limit = 2) {
     const { data: mod } = await db.from("sim_models").select("model,inputs,built_at").eq("match_id", m.id).maybeSingle();
     const mark = (lines: number) => db.from("model_checks").upsert({ match_id: m.id, sport: CFG[key].id, played_at: m.commence_time, built_at: mod?.built_at ?? null, lines });
     if (!mod?.model?.home) { await mark(0); continue; }
-    const { data: os } = await db.from("outcomes").select("id,market_key,label,point,player,price").eq("match_id", m.id).neq("market_key", "live").limit(1000);
+    // a game holds well over 1,000 lines (alternates, periods): read them all, page by page
+    const os: any[] = [];
+    for (let from = 0; from < 10000; from += 1000) {
+      const { data } = await db.from("outcomes").select("id,market_key,label,point,player,price,updated_at").eq("match_id", m.id).neq("market_key", "live").order("id").range(from, from + 999);
+      os.push(...(data ?? [])); if (!data || data.length < 1000) break;
+    }
     // the real game as a one-game "simulation", so each line is graded the same way the model counts it (results are only
     // recorded for picks someone bet on). A player missing from the box score didn't play: books void those lines.
     const ev = mod.model.meta?.espn_event; if (!ev) { await mark(0); continue; }
@@ -385,8 +390,14 @@ async function check(key: string, limit = 2) {
     const val = (b: any, k: string) => { const st = b.stats ?? b; if (k === "td" && st.td == null) return Number(st.rtd || 0) + Number(st.retd || 0); return Number(st[k] || 0); };
     for (const k of new Set([...Object.keys(box[0].stats ?? box[0]), "td", "sv", "pts", "reb", "ast", "tpm", "stl", "blk", "tov", "g", "a", "sog", ...["pyd","ptd","pint","patt","pcmp","ryd","rtd","ratt","rec","reyd","retd","tgt"]]))
       real.stat[k] = Float64Array.from(box, (b: any) => val(b, k));
-    const pick = (os ?? []).filter((o: any) => A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
-      && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label)));
+    // when a line moves the old one stays stored: keep the last version of each (the closing line)
+    const last = new Map<string, any>();
+    for (const o of os) if (A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
+      && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label))) {
+      const k = `${o.market_key}|${o.player ?? ""}|${o.label}`, was = last.get(k);
+      if (!was || new Date(o.updated_at) > new Date(was.updated_at) || (o.updated_at === was.updated_at && o.id > was.id)) last.set(k, o);
+    }
+    const pick = [...last.values()];
     const game = A.fromJSON(mod.model), ix = A.playerIndex(game), res = A.simulate(game, 3000, { seed: 77 });
     // the market when the model was built: implied chances of both sides, without the bookmaker's margin
     const inp: any[] = (() => { try { return JSON.parse(mod.inputs || "[]"); } catch { return []; } })();
