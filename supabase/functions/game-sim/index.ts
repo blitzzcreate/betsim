@@ -7,7 +7,8 @@
 //  3. live chances of open bets (bet_live_chance, for the alerts notify sends)
 //  4. swings: for settled bets, the bet's chance to win through the game (bet_swings), for the replay chart and achievements
 //  5. NBA only: the Sim Bot's same-game parlay
-// Body: { sport, action?: 'ingest' (from, to) | 'build' (match_id) | 'bot' }. No secrets in this file.
+//  6. accuracy (action 'check'): after each game, the model's chances on every main line and pair against what happened
+// Body: { sport, action?: 'ingest' (from, to) | 'build' (match_id) | 'bot' | 'check' (limit) }. No secrets in this file.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SPORTS } from "./sports.js";
 
@@ -357,6 +358,59 @@ async function swings(key: string, limit = 1) {
 // ---------- 4. live chances of open bets (for the "now 71% to hit" alerts sent by notify) ----------
 const ptxt = (v: any) => v == null ? "" : " " + (Number(v) > 0 ? "+" : "") + Number(v);
 const legLabel = (l: any) => `${l.sel_player ? l.sel_player + " " : ""}${l.sel_label}${l.market_key?.includes("spread") ? ptxt(l.sel_point) : l.sel_point != null ? " " + Number(l.sel_point) : ""}`;
+// ---------- 6. accuracy: after each game, the model's chances against what happened ----------
+// Every main line the model covers (home side, the over, each player's over or "yes"), with the market's no-vig chance from
+// when the model was built, and every pair of those picks: how often the model expected both to hit, and whether they did.
+const pkind = (k: string) => k === "h2h" || k === "spreads" ? "side" : k === "totals" ? "total" : k === "team_totals" ? "team" : "prop";
+async function check(key: string, limit = 2) {
+  const A = (SPORTS as any)[key], since = new Date(Date.now() - 21 * 864e5).toISOString();
+  const { data: ms } = await db.from("matches").select("id,home,away,commence_time,sport_key").eq("sport_key", key).neq("status", "open")
+    .gte("commence_time", since).lte("commence_time", new Date(Date.now() - 4 * 3600e3).toISOString()).order("commence_time", { ascending: false }).limit(200);
+  if (!ms?.length) return [];
+  const { data: done } = await db.from("model_checks").select("match_id").in("match_id", ms.map((m: any) => m.id));
+  const seen = new Set((done ?? []).map((d: any) => d.match_id)), out: unknown[] = [];
+  for (const m of ms) {
+    if (seen.has(m.id) || out.length >= limit) continue;
+    const { data: mod } = await db.from("sim_models").select("model,inputs,built_at").eq("match_id", m.id).maybeSingle();
+    const mark = (lines: number) => db.from("model_checks").upsert({ match_id: m.id, sport: CFG[key].id, played_at: m.commence_time, built_at: mod?.built_at ?? null, lines });
+    if (!mod?.model?.home) { await mark(0); continue; }
+    const { data: os } = await db.from("outcomes").select("id,market_key,label,point,player,price,result").eq("match_id", m.id).in("result", ["won", "lost"]).limit(1000);
+    const pick = (os ?? []).filter((o: any) => A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
+      && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label)));
+    if (pick.some((o: any) => o.result == null)) continue;
+    const game = A.fromJSON(mod.model), ix = A.playerIndex(game), res = A.simulate(game, 3000, { seed: 77 });
+    // the market when the model was built: implied chances of both sides, without the bookmaker's margin
+    const inp: any[] = (() => { try { return JSON.parse(mod.inputs || "[]"); } catch { return []; } })();
+    const imp = (k: string, pl: string, lab: string, pt: number) => inp.find(r => r[0] === k && r[1] === pl && r[2] === lab && (k === "h2h" || Number(r[3]) === pt))?.[4];
+    const other = (o: any) => o.market_key === "h2h" || o.market_key === "spreads" ? m.away : o.label === "Over" ? "Under" : "No";
+    const L: any[] = [];
+    for (const o of pick) {
+      const leg = A.legFor(o, m, ix); if (!leg) continue; const h = A.legHits(res, leg); if (!h) continue;
+      const pt = o.market_key === "spreads" ? -Number(o.point) : Number(o.point);
+      const a = imp(o.market_key, o.player ?? "", o.label, Number(o.point)), b = imp(o.market_key, o.player ?? "", other(o), o.market_key === "spreads" ? pt : Number(o.point));
+      L.push({ o, h, p: A.chance(h), mkt: a && b ? a / (a + b) : null, hit: o.result === "won" ? 1 : 0 });
+    }
+    const pairs: Record<string, { n: number; mb: number; ind: number; ab: number }> = {};
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const x = L[i], y = L[j], kx = pkind(x.o.market_key), ky = pkind(y.o.market_key);
+      if (kx !== "prop" && ky !== "prop" && (kx === ky)) continue;
+      const kind = kx === "prop" && ky === "prop" ? (x.o.player === y.o.player ? "same player" : "two players") : [kx, ky].sort().join("+");
+      let w = 0, t = 0; for (let g = 0; g < res.n; g++) { const a = x.h[g], b = y.h[g]; if (a === 2 || b === 2) continue; t++; if (a === 1 && b === 1) w++; }
+      if (!t) continue;
+      const P = (pairs[kind] ||= { n: 0, mb: 0, ind: 0, ab: 0 }); P.n++; P.mb += w / t; P.ind += x.p * y.p; P.ab += x.hit && y.hit ? 1 : 0;
+    }
+    const sp = CFG[key].id;
+    await db.from("model_check_lines").delete().eq("match_id", m.id);
+    if (L.length) await db.from("model_check_lines").insert(L.map(x => ({ match_id: m.id, sport: sp, played_at: m.commence_time, kind: pkind(x.o.market_key), market_key: x.o.market_key,
+      player: x.o.player, label: x.o.label, point: x.o.point, model_p: Math.round(x.p * 10000) / 10000, market_p: x.mkt == null ? null : Math.round(x.mkt * 10000) / 10000, hit: x.hit })));
+    const pr = Object.entries(pairs).map(([kind, v]) => ({ match_id: m.id, sport: sp, played_at: m.commence_time, kind, n: v.n, model_both: Math.round(v.mb * 1000) / 1000, indep: Math.round(v.ind * 1000) / 1000, actual_both: v.ab }));
+    if (pr.length) await db.from("model_check_pairs").upsert(pr);
+    await mark(L.length);
+    out.push({ match: m.id, lines: L.length, pairs: pr.reduce((a, r) => a + r.n, 0) });
+  }
+  return out;
+}
+
 let liveGames = 0;
 async function liveChances(key: string) {
   const c = CFG[key], A = (SPORTS as any)[key];
@@ -446,6 +500,7 @@ Deno.serve(async (req) => {
   else if (body.action === "gotd") await run("gotd", gotdCall);
   // its own call for sports where a model is built on nearly every regular call (college basketball), so swings still get a turn
   else if (body.action === "swings") await run("swings", () => swings(key, 1));
+  else if (body.action === "check") await run("check", () => check(key, Math.min(4, Number(body.limit ?? 2))));
   else {
     // edge functions get ~2 s of CPU per call: basketball builds one model a call, hockey (cheaper) up to three
     // edge functions get ~2 s of CPU a call: with several live games simulated, this call skips the model build and ingests less

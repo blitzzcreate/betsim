@@ -1,0 +1,3 @@
+-- Model accuracy checks (applied 2026-12-21 as migration model_accuracy_checks): see game-sim action 'check' and get_model_accuracy().
+-- Tables: model_checks (one row per game checked), model_check_lines (model chance, market no-vig chance, result per main line),
+-- model_check_pairs (per game and pair kind: pairs, chance both hit by the model, product of each, how many both hit).

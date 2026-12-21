@@ -99,25 +99,29 @@ Each offense also draws its red-zone finishing for the night (yards inside the 2
 score differently, and the second-half shift toward running when ahead (and passing when behind) is mild.
 
 Player lines, with stand-in lines (each player's own hit rate over a line near his median, as real prop lines aren't in ESPN's history): tuned chances
-within 0.04–0.06 of the target. How picks move together (chance both hit ÷ product of each):
+within 0.03–0.05 of the target. How picks move together (chance both hit ÷ product of each):
 
 | | Model | Actual |
 |---|---|---|
-| QB passing yards over & his team wins | 1.14 | 1.11 |
-| QB passing yards over & an opponent receiver's yards over | 1.06 | 1.11 |
+| QB passing yards over & his team wins | 1.12 | 1.11 |
+| QB passing yards over & an opponent receiver's yards over | 1.05 | 1.11 |
 | QB passing yards over & his top receiver's yards over | 1.41 | 1.38 |
 | QB passing yards over & his running back's rushing yards over | 0.93 | 0.95 |
 | Two teammates' receiving yards over | 0.96 | 0.95 |
-| Running back's rushing yards over & his team wins | 1.25 | 1.27 |
-| Receiver's catches over & his team wins | 1.00 | 1.00 |
-| QB passing yards over & the game total over | 1.35 | 1.21 |
-| Running back's rushing yards over & the game total over | 1.07 | 1.11 |
-| Receiver's yards over & the game total over | 1.16 | 1.13 |
-| Receiver's catches over & the game total over | 1.09 | 1.12 |
+| Running back's rushing yards over & his team wins | 1.28 | 1.27 |
+| Receiver's catches over & his team wins | 0.99 | 1.00 |
+| QB passing yards over & the game total over | 1.31 | 1.21 |
+| Running back's rushing yards over & the game total over | 1.10 | 1.11 |
+| Receiver's yards over & the game total over | 1.14 | 1.13 |
+| Receiver's catches over & the game total over | 1.08 | 1.12 |
 
-The model still ties a quarterback's yards to the game total going over more than real games do (correlation of passing yards with the
-total, both measured from the line: 0.44 in the model, 0.39 in 582 real team-games), so it prices that parlay somewhat low (more lift).
-Settings that close the rest of the gap break the other pairs: they cut the link between the two passing games, or widen the margin too far.
+December 2026: each offense also draws its running for the night (`runSd`, yards per carry between the 20s), with a little less passing
+noise. Before, high-scoring games came almost only from big passing nights; now some come from big running nights, as in real games.
+Summed over the eleven pairs above, the gap to real games fell from 0.42 to 0.33 (QB passing yards & total over 1.34 → 1.31, rushing yards & total
+over 1.07 → 1.10). The cost: margins spread a little wider (12.7 points against 11.6 actual; the spread itself is still tuned to the market).
+The QB-and-total pair is still priced somewhat low (more lift than real); the settings that close the rest of it widen the margin further, raise the
+total's spread, or cut the link between the two passing games. Shared running noise (`gameRunSd`) was tried and left off: it overshoots
+rushing yards & total over and widens the total.
 College football keeps the earlier passing settings; this change was measured on NFL games only.
 
 ## Cost
