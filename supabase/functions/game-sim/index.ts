@@ -374,10 +374,13 @@ async function check(key: string, limit = 2) {
     const { data: mod } = await db.from("sim_models").select("model,inputs,built_at").eq("match_id", m.id).maybeSingle();
     const mark = (lines: number) => db.from("model_checks").upsert({ match_id: m.id, sport: CFG[key].id, played_at: m.commence_time, built_at: mod?.built_at ?? null, lines });
     if (!mod?.model?.home) { await mark(0); continue; }
-    // a game holds well over 1,000 lines (alternates, periods): read them all, page by page
+    // only the main lines (a game also holds thousands of alternate, period and live lines, which are skipped here: reading them
+    // all for every game was heavy on the database)
     const os: any[] = [];
-    for (let from = 0; from < 10000; from += 1000) {
-      const { data } = await db.from("outcomes").select("id,market_key,label,point,player,price,updated_at").eq("match_id", m.id).neq("market_key", "live").order("id").range(from, from + 999);
+    for (let from = 0; from < 3000; from += 1000) {
+      const { data } = await db.from("outcomes").select("id,market_key,label,point,player,price,updated_at").eq("match_id", m.id).neq("market_key", "live")
+        .not("market_key", "ilike", "%alternate%").not("market_key", "ilike", "%\\_h_").not("market_key", "ilike", "%\\_q_").not("market_key", "ilike", "%\\_p_")
+        .order("id").range(from, from + 999);
       os.push(...(data ?? [])); if (!data || data.length < 1000) break;
     }
     // the real game as a one-game "simulation", so each line is graded the same way the model counts it (results are only
