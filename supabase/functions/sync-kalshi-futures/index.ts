@@ -91,14 +91,16 @@ export function specs(): Spec[] {
 export const person = (t: string) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 // Kalshi names teams by place ("Boston", "Los Angeles L", "Ohio St."); our board uses the sportsbooks' full names, which carry
 // the colours and short names in the app. A Kalshi name maps to ours only when exactly one of our teams fits it.
-export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+// Names are cleaned once and remembered: college basketball compares ~360 schools with every price, too much work otherwise.
+const memo = <T>(f: (s: string) => T) => { const m = new Map<string, T>(); return (s: string): T => { let v = m.get(s); if (v === undefined) { v = f(s); m.set(s, v); } return v; }; };
+export const norm = memo((s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\((chi|md|oh|fl)\)/g, (_, x) => " " + ({ chi: "chicago", md: "maryland", oh: "ohio", fl: "florida" } as any)[x] + " ")
-  .replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim();
+  .replace(/\bst\.?(?=\s|$)/g, "state").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9& ]/g, " ").replace(/\s+/g, " ").trim());
 // the books and Kalshi spell some teams differently: each of our names is also tried with these spellings
 const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^csu /, "cal state "], [/^cal baptist /, "california baptist "],
   [/^fairleigh dickinson /, "fdu "], [/^college of charleston /, "charleston "], [/^chicago white sox$/, "chicago ws"], [/^athletics$/, "a s"],
   [/^oakland athletics$/, "a s"], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
-const variants = (o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))];
+const variants = memo((o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))]);
 export function fits(kal: string, ours: string) {
   const k = norm(kal);
   return variants(norm(ours)).some((o) => o === k || o.startsWith(k + " ") || (/ [a-z]$/.test(k) && o.startsWith(k)));
@@ -343,8 +345,8 @@ async function run(only: string | null) {
         }
         if (!mk.title) continue;
         // 2) prices
-        const names = teams.get(spec.sport) ?? [], on = playing.get(spec.sport) ?? new Set<string>();
-        const label = (s: Share) => spec.kind === "ou" ? (spec.who === "team" ? teamName(s.who, names) : s.who) : spec.who === "team" ? teamName(s.name, names) : s.name;
+        const names = teams.get(spec.sport) ?? [], ours = memo((t: string) => teamName(t, names)), on = playing.get(spec.sport) ?? new Set<string>();
+        const label = (s: Share) => spec.kind === "ou" ? (spec.who === "team" ? ours(s.who) : s.who) : spec.who === "team" ? ours(s.name) : s.name;
         const anyGame = on.size > 0;
         const paused = (name: string) => spec.who === "team" ? on.has(name) : spec.type === "mile" && anyGame;
         const priced = price(spec, mk.shares, label, paused);
