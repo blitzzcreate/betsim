@@ -390,11 +390,18 @@ async function check(key: string, limit = 2) {
     const val = (b: any, k: string) => { const st = b.stats ?? b; if (k === "td" && st.td == null) return Number(st.rtd || 0) + Number(st.retd || 0); return Number(st[k] || 0); };
     for (const k of new Set([...Object.keys(box[0].stats ?? box[0]), "td", "sv", "pts", "reb", "ast", "tpm", "stl", "blk", "tov", "g", "a", "sog", ...["pyd","ptd","pint","patt","pcmp","ryd","rtd","ratt","rec","reyd","retd","tgt"]]))
       real.stat[k] = Float64Array.from(box, (b: any) => val(b, k));
-    // when a line moves the old one stays stored: keep the last version of each (the closing line)
+    // the closing line: lines keep changing during the game (and old ones stay stored), so the spread and total are the last
+    // ones recorded before the start (line_history), and every other line its last version from before the start
+    const start = new Date(m.commence_time).getTime();
+    const { data: lh } = await db.from("line_history").select("market_key,label,point,at").eq("match_id", m.id).in("market_key", ["spreads", "totals"])
+      .lte("at", m.commence_time).order("at", { ascending: false }).order("id", { ascending: false }).limit(50);
+    const close = new Map<string, number>(); for (const r of lh ?? []) { const k = `${r.market_key}|${r.label}`; if (!close.has(k)) close.set(k, Number(r.point)); }
     const last = new Map<string, any>();
     for (const o of os) if (A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
       && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label))) {
-      const k = `${o.market_key}|${o.player ?? ""}|${o.label}`, was = last.get(k);
+      const k = `${o.market_key}|${o.player ?? ""}|${o.label}`, was = last.get(k), cl = close.get(`${o.market_key}|${o.label}`);
+      if (o.market_key === "spreads" || o.market_key === "totals") { if (cl != null && Number(o.point) === cl && !was) last.set(k, o); continue; }
+      if (o.market_key !== "h2h" && new Date(o.updated_at).getTime() > start) continue; // the winner has no line to move
       if (!was || new Date(o.updated_at) > new Date(was.updated_at) || (o.updated_at === was.updated_at && o.id > was.id)) last.set(k, o);
     }
     const pick = [...last.values()];
