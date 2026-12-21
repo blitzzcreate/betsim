@@ -15,7 +15,7 @@ const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
 const MAX_SPREAD = 0.10;
 const MIN_INTERVAL_MS = 3 * 60 * 1000;
-const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6 };
+const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4 };
 
 // type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm)
 // kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
@@ -31,6 +31,7 @@ const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   mlb: { key: "baseball_mlb", sport: "Baseball", league: "MLB" },
   ncaaf: { key: "americanfootball_ncaaf", sport: "American Football", league: "College football" },
   ncaab: { key: "basketball_ncaab", sport: "College Basketball", league: "College basketball" },
+  cricket: { key: "cricket", sport: "Cricket", league: "Cricket" },
 };
 export function specs(): Spec[] {
   const out: Spec[] = [];
@@ -72,6 +73,8 @@ export function specs(): Spec[] {
   k("mlb", "conf", "al", "American League pennant", "KXWSAL"); k("mlb", "conf", "nl", "National League pennant", "KXWSNL");
   for (const [n, t, s] of [["almvp", "AL MVP", "KXMLBALMVP"], ["nlmvp", "NL MVP", "KXMLBNLMVP"], ["alcy", "AL Cy Young", "KXMLBALCY"], ["nlcy", "NL Cy Young", "KXMLBNLCY"],
     ["alroy", "AL Rookie of the Year", "KXMLBALROY"], ["nlroy", "NL Rookie of the Year", "KXMLBNLROY"]]) k("mlb", "award", n, t, s, "one", "person");
+  // Cricket
+  k("cricket", "champ", "ipl", "IPL champion", "KXIPL");
   // College football
   k("ncaaf", "champ", "title", "College football champion", "KXNCAAF");
   k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");

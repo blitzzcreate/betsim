@@ -966,6 +966,16 @@
 .matbl td{text-align:right;padding:5px 2px;border-bottom:1px solid var(--line)}
 .matbl th:first-child,.matbl td:first-child{text-align:left}
 .matbl tr:last-child td{border-bottom:0}
+/* cricket */
+.ckh{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--muted)}
+.ckh>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ckh>span:last-child{flex:none}
+.ckc .cks{font-size:20px;font-variant-numeric:tabular-nums}
+.ckb{display:flex;gap:6px}.ckb .hb{flex:1;width:auto;min-width:0;height:44px}
+.cksay{margin:0;font-size:13px;font-weight:600}
+.ckv{margin:0 0 10px;font-size:12px;color:var(--muted)}.ckhead{padding-bottom:4px}
+.ckhead .tn{white-space:normal;line-height:1.05}.cksb{display:flex;flex-direction:column;align-items:flex-end}.cksb b{font-size:24px}.cksb small{font-size:11px;color:var(--muted)}
+.ckbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin-top:10px}.ckpc{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+.ckt td:first-child small{display:block;font-size:11px;color:var(--muted);line-height:1.25}.ckt .on td{font-weight:600}.ckt .live{font-style:normal}
 </style>
 </head>
 <body>
@@ -1046,10 +1056,11 @@ const SPORTS = {
   ncaab: { key:'basketball_ncaab',      label:'CBB', menu:'College basketball', src:'college basketball', espn:'basketball/mens-college-basketball', sbq:'&groups=50&limit=400', start:'tip-off', more:'Halves, alt lines, player points' },
   nhl:   { key:'icehockey_nhl',         label:'NHL', menu:'NHL',              src:'NHL',              espn:'hockey/nhl',                sbq:'',                    start:'puck drop',   more:'Goal scorers, shots, periods', spread:'PUCK LINE' },
   mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
+  cricket: { key:'cricket',              label:'Cricket', menu:'Cricket',      src:'cricket',          espn:'',                          sbq:'',                    start:'the first ball', more:'Winner, draw, totals' },
 };
-const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || 'nfl';
+const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || (/^[a-z]+x:|^$/.test(k || '') || !k ? 'nfl' : /^(americanfootball|basketball|icehockey|baseball)_/.test(k) ? 'nfl' : 'other');
 // a match's sport id (nfl, nba, ncaaf, ncaab, nhl, mlb); bets carry the sport's name instead of its key
-const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : 'nfl';
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : 'nfl';
 // college basketball shares the NBA's markets, names and box score
 const hoops = sp => sp==='nba' || sp==='ncaab';
 const college = sp => sp==='ncaaf' || sp==='ncaab';
@@ -1092,7 +1103,7 @@ async function pages(q, max = 30){
 }
 const LIVE_COLS = 'id,match_id,market_key,label,player,point,price,bid,ext,side,grp,ord,active,updated_at,prev_price,price_changed_at,book';
 const liveName = o => 'Live · ' + (String(o?.grp || '').split('|')[1] || 'In-game');
-const vs = x => isFut(x) ? (x.away || 'Futures') : `${nick(x.away)} @ ${nick(x.home)}`;
+const vs = x => isFut(x) ? (x.away || 'Futures') : ck(x) ? `${nick(x.home)} v ${nick(x.away)}` : `${nick(x.away)} @ ${nick(x.home)}`;
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
 // Teams outside the NFL: colours, short names and abbreviations from ESPN, matched to the sportsbook's team name
 const TI = { raw:[], memo:new Map(), loaded:new Set() };
@@ -1125,7 +1136,7 @@ const boardDays = id => { const d = [...new Set(S.matches.filter(m=>sportId(m)==
 async function loadTeams(id){
   // asked again when the board's days change (a call made before the games loaded only knows today)
   const days = id==='ncaaf' ? '' : boardDays(id).join(), lk = id+':'+days;
-  if (id==='nfl' || TI.loaded.has(lk)) return 0;
+  if (id==='nfl' || id==='cricket' || TI.loaded.has(lk)) return 0;
   TI.loaded.add(lk);
   const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
   if (c?.t?.length && c.days===days && Date.now()-c.at < 12*3600e3) return addTeams(c.t);
@@ -1231,6 +1242,7 @@ const NAMES = { outrights:'Futures', live:'Live bet',
 };
 // names that differ by sport
 const NAMES_SP = {
+  cricket: { h2h:'Match Winner', h2h_3_way:'Match Result', totals:'Total Runs', team_totals:'Team Runs', total_sixes:'Total Sixes', total_fours:'Total Fours' },
   nba: { player_points:'Points', player_rebounds:'Rebounds', player_assists:'Assists', player_threes:'Threes Made', player_threes_attempts:'Threes Attempted',
     player_blocks:'Blocks', player_steals:'Steals', player_blocks_steals:'Blocks + Steals', player_turnovers:'Turnovers',
     player_points_rebounds_assists:'Points + Rebounds + Assists', player_points_rebounds:'Points + Rebounds', player_points_assists:'Points + Assists', player_rebounds_assists:'Rebounds + Assists',
@@ -1264,7 +1276,7 @@ const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Info'),
   nba:['Popular','Streaks','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
   ncaab:['Popular','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Game Props'],
   nhl:['Popular','Game Lines','Alt Lines','Goal Scorers','Shots','Points','Assists','Goalies','Team Totals','Periods','Game Props'],
-  mlb:['Popular','Streaks','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'] };
+  mlb:['Popular','Streaks','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'], cricket:[] };
 const CATS = [...new Set(Object.values(CATS_SP).flat())];
 function category(k, sp = ctxSport()){
   const { base, period, alt } = parseKey(k);
@@ -1383,8 +1395,9 @@ function bookName(t, id){
 const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/New_York' }).replace(/-/g,'');
 // Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
 async function loadScores(){
+  ckScores().catch(()=>{});
   const jobs = [['nfl', 'football/nfl/scoreboard']], now = Date.now();
-  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl'){
+  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl' && id!=='cricket'){
     const days = new Set(S.matches.filter(m=>sportId(m)===id && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 8*3600e3).map(m=>etDay(m.commence_time)));
     for (const d of days) jobs.push([id, `${sp.espn}/scoreboard?dates=${d}${sp.sbq}`]);
   }
@@ -1404,6 +1417,7 @@ async function loadScores(){
   try { liveBuzz(); } catch {}
 }
 function gameState(m){
+  if (ck(m)) return ckState(m);
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
   const l = S.live?.[m.away+'|'+m.home];
   if (l && l.state==='post' && started(m)) return { ...l, detail: l.detail.replace(/^Final/,'Final') };
@@ -1422,7 +1436,7 @@ async function loadGames(quick){
   ]);
   if (m.error) return toast(m.error.message);
   if (!f.error) S.futAny = !!f.data.length;
-  S.matches = m.data; S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
+  S.matches = m.data.filter(x=>sportId(x)!=='other'); ckTeams(S.matches); S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
   const ids = m.data.map(x=>x.id), sig = ids.join();
   if (!ids.length) { S.lines = {}; S.lineMap = new Map(); return; }
   const chunks = Array.from({ length:Math.ceil(ids.length/120) }, (_, i)=>ids.slice(i*120, i*120+120));
@@ -1430,7 +1444,7 @@ async function loadGames(quick){
   const cut = delta ? new Date(new Date(S.lineAt).getTime() - 120e3).toISOString() : null;
   // a busy college Saturday has more lines than one request returns: games are asked for 120 at a time
   const parts = await Promise.all(chunks.map(c=>{
-    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', FEATURED);
+    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', [...FEATURED, 'h2h_3_way']);
     return (delta ? q.gte('changed_at', cut) : q.eq('active', true)).limit(1000);
   }));
   const error = parts.find(r=>r.error)?.error, outs = parts.flatMap(r=>r.data || []);
@@ -1863,6 +1877,7 @@ async function openGame(id){
   if (!S.game) { location.hash=''; return; }
   S.cat = isLiveGame(S.game) ? 'Game' : S.wantCat || 'Popular'; S.wantCat = null; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote=''; S.ladTeam=null; S.lchart=null;
   S.hist = []; S.outs = [];
+  if (ck(S.game)){ morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`)); return ckOpen(id); }
   morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`));
   sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', id).order('at').order('id').then(r=>{ if (!r.error && S.game?.id===id){ S.hist = r.data; render(); } });
   if (isLiveGame(S.game)){
@@ -1955,6 +1970,7 @@ function homeBtn(o, top, name){
   return `<button class="hb ${sel?'sel':''} ${S.pop===o.id?'pop':''}" data-o="${o.id}" aria-label="${esc(name)} at ${fmtOdds(o.price)}${mvLabel(o)}">${top!=null?`<b>${esc(top)}</b><small>${fmtOdds(o.price)}${mvIcon(o)}</small>`:`<b>${fmtOdds(o.price)}${mvIcon(o)}</b>`}</button>`;
 }
 function gameCard(m){
+  if (ck(m)) return ckCard(m);
   const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
   const ov = f('totals','Over'), un = f('totals','Under');
   const row = (team, tot, pre) => { const sp = f('spreads',team), ml = f('h2h',team);
@@ -1963,7 +1979,7 @@ function gameCard(m){
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
     <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
 }
-const hbCols = () => `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
+const hbCols = () => S.sport==='cricket' ? '' : `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
 const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
 const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, any line', ncaaf:'Quarters, margins, any line', mlb:'Innings, players, any line', ncaab:'Game lines', nhl:'Game lines' };
 function liveCard(m, g){
@@ -1985,11 +2001,12 @@ function liveCardOff(m, g){
     <span class="lgf">No live prices for this game right now${n ? ` · you have ${n} bet${n===1?'':'s'} on it` : ''}</span></button>`;
 }
 function liveStrip(live, fin){
-  const chip = ({ m, g }) => { const ok = g.as!=null && !Number.isNaN(g.as), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
-    return `<button class="lchip" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${r(m.away, g.as)}${r(m.home, g.hs)}</button>`; };
+  const chip = ({ m, g }) => { const ok = g.ck || (g.as!=null && !Number.isNaN(g.as)), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
+    return `<button class="lchip" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${g.ck ? r(m.home, esc(ckShort(g.ht))) + r(m.away, esc(ckShort(g.at))) : r(m.away, g.as) + r(m.home, g.hs)}</button>`; };
   return `<div class="lstrip" aria-label="Live scores">${live.map(chip).join('')}${fin.slice().reverse().map(chip).join('')}</div>`;
 }
 function gameRow(m, g){
+  if (ck(m)) return ckCard(m, g);
   if (g.state==='pre') return gameCard(m);
   if (g.state==='in' && ((g.as!=null && !Number.isNaN(g.as)) || S.liveL?.[m.id]?.length)) return liveCard(m, g);
   let right;
@@ -2033,7 +2050,7 @@ function renderGames(){
   if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length) return dayPills() + src + `<div class="empty"><b>No ${esc(SP().src)} games on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
   let html = top ? dayPills() + src : dayPills() + xBreakBanner() + xChecklist() + src + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
-  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span> · BET IN-GAME</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
+  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span>${S.sport==='cricket' ? '' : ' · BET IN-GAME'}</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
   for (const { m, g } of up){
@@ -2256,6 +2273,7 @@ function renderLiveGame(m){
 }
 function renderGame(){
   const m = S.game;
+  if (ck(m)) return ckPage(m);
   if (isLiveGame(m)) return renderLiveGame(m);
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero">${splitHead(m, true)}${favRow(m)}
@@ -2350,10 +2368,10 @@ function renderBets(){
     } else {
       const t = betTitle(x);
       title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = isFut(x) ? esc(x.home || t.market) : `${esc(t.market)} · ${esc(vs(x))}`;
-      const when = x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
+      const when = x.result && ck(x) ? esc(S.matches.find(q=>q.id===x.match_id)?.info?.note || (x.result==='draw' ? 'Match drawn' : `${nick(x.result==='home' ? x.home : x.away)} won`)) : x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
                  : x.commence_time ? (isFut(x) ? esc(new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})) : new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
       const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : 'Settles on the final box score.') : 'Settles automatically after the game.') : '';
-      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv('Game', `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result?'Score':isFut(x)?'Decided by':'Kickoff', when) : '') + kv('Stake', money(stake))
+      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv(ck(x) ? 'Match' : 'Game', ck(x) ? `${esc(x.home)} v ${esc(x.away)}` : `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result ? (ck(x) ? 'Result' : 'Score') : isFut(x)?'Decided by': ck(x) ? 'Starts' : 'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
@@ -2697,7 +2715,7 @@ function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
   if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(S.top ? 'Top games' : SP().menu)}. Change sport">${esc(S.top ? 'TOP GAMES' : SP().label)}${CHEV_DN}</button>`;
-  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? 'GAME' : 'GAME DAY';
+  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? (ck(S.game) ? 'MATCH' : 'GAME') : 'GAME DAY';
   $('#eyebrow').textContent = pickSport && S.top ? 'Play money · All sports' : pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
@@ -3201,8 +3219,8 @@ function topPicks(skip){
   const betsOn = new Map(); for (const r of X.pop || []) if (r.market_key!=='outrights') betsOn.set(r.match_id, (betsOn.get(r.match_id) || 0) + Number(r.bets || 0));
   const moved = new Map(); for (const r of S.movers || []){ if (r.market_key==='h2h' || (r.market_key==='spreads' && Math.sign(Number(r.to_point))!==Math.sign(Number(r.from_point)))) continue; const d = Math.abs(Number(r.to_point) - Number(r.from_point)); if (d > (moved.get(r.match_id) || 0)) moved.set(r.match_id, d); }
   for (const id of Object.keys(SPORTS)){
-    const c = S.matches.filter(m=>sportId(m)===id && m.id!==skip && m.status==='open' && !started(m) && (S.lines[m.id] || []).length).map(m=>{
-      const L = S.lines[m.id], a = L.find(o=>o.market_key==='h2h' && o.label===m.away), h = L.find(o=>o.market_key==='h2h' && o.label===m.home);
+    const c = S.matches.filter(m=>sportId(m)===id && m.id!==skip && m.status==='open' && !started(m) && (S.lines[m.id] || []).length && (id!=='cricket' || ckTop(m) || isFav(m.home) || isFav(m.away))).map(m=>{
+      const L = S.lines[m.id], a = L.find(o=>/^h2h(_3_way)?$/.test(o.market_key) && o.label===m.away), h = L.find(o=>/^h2h(_3_way)?$/.test(o.market_key) && o.label===m.home);
       return { m, gap: a && h ? Math.abs(1/a.price - 1/h.price) : 1, soon: new Date(m.commence_time) - now < 30*3600e3, fav: isFav(m.home) || isFav(m.away) }; })
       .filter(x=>x.soon || (x.fav && new Date(x.m.commence_time) - now < 4*864e5));
     const soon = c.filter(x=>x.soon), minGap = Math.min(1, ...soon.map(x=>x.gap)), maxBets = Math.max(0, ...soon.map(x=>betsOn.get(x.m.id) || 0));
@@ -3216,7 +3234,7 @@ function topPicks(skip){
       const nb = betsOn.get(m.id) || 0; if (nb >= 2 && nb===maxBets){ tags.push(['', 'MOST BET']); sc += 4; }
       if (x.soon && x.gap===minGap && x.gap < .08){ tags.push(['', 'CLOSEST LINE']); sc += 2; }
       x.tags = tags; x.sc = sc; }
-    const keep = c.sort((a, b)=>b.sc - a.sc || a.m.id - b.m.id).filter((x, i)=>x.fav || (x.soon && i < 3 + c.filter(q=>q.fav).length));
+    const keep = c.sort((a, b)=>b.sc - a.sc || a.m.id - b.m.id).filter((x, i)=>x.fav || (x.soon && i < (id==='cricket' ? 2 : 3) + c.filter(q=>q.fav).length));
     out.push(...keep.map(x=>({ m: x.m, tags: x.tags })));
   }
   return out.sort((a, b)=>new Date(a.m.commence_time) - new Date(b.m.commence_time) || a.m.id - b.m.id);
@@ -3347,7 +3365,7 @@ async function lnLoad(ms){
 }
 function tgLast(){
   const y = etDate(Date.now() - 864e5), fs = favSports(), ord = id => (fs.includes(id) ? 0 : 10) + Object.keys(SPORTS).indexOf(id);
-  const G = S.matches.filter(m=>m.status!=='open' && m.home_score!=null && m.away_score!=null && etDate(m.commence_time)===y)
+  const G = S.matches.filter(m=>m.status!=='open' && m.home_score!=null && m.away_score!=null && !ck(m) && etDate(m.commence_time)===y)
     .sort((a, b)=>ord(sportId(a)) - ord(sportId(b)) || new Date(a.commence_time) - new Date(b.commence_time)).slice(0, 16);
   if (!G.length) return '';
   const need = G.filter(m=>!EN.ln?.[m.id]); if (need.length && !EN.lnBusy){ EN.lnBusy = true; lnLoad(need); }
@@ -3380,10 +3398,11 @@ function tgFut(){
 function tgTile(m, tags){
   const L = S.lines[m.id] || [], sa = L.find(o=>o.market_key==='spreads' && o.label===m.away), sh = L.find(o=>o.market_key==='spreads' && o.label===m.home), ov = L.find(o=>o.market_key==='totals' && o.label==='Over');
   const fv = sa && sh ? (Number(sh.point) < 0 ? [m.home, sh] : Number(sa.point) < 0 ? [m.away, sa] : null) : null;
-  const line = fv ? `${tAbbr(fv[0])} ${signed(Number(fv[1].point))}` : sa ? 'Pick’em' : '', sp = sportId(m), ft = favIn(m);
+  const w = ck(m) ? ckWin(m) : null, cf = w?.h && w?.a ? (w.h.price <= w.a.price ? [m.home, w.h] : [m.away, w.a]) : null;
+  const line = cf ? `${tAbbr(cf[0])} ${fmtOdds(cf[1].price)}` : fv ? `${tAbbr(fv[0])} ${signed(Number(fv[1].point))}` : sa ? 'Pick’em' : '', sp = sportId(m), ft = favIn(m);
   const tg = ft ? ['fav', 'YOUR TEAM'] : tags[0];
   return `<button class="tgtile ${ft ? 'fav' : ''}" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}, ${esc(timeStr(m.commence_time))}${line ? ', ' + esc(line) : ''}"><small class="tgtt">${esc(tgWhen(m))} · ${esc(SPORTS[sp].label)}</small>
-    <span class="tgtm">${badge(m.away)}<b class="cond">${esc(tAbbr(m.away))} @ ${esc(tAbbr(m.home))}</b>${badge(m.home)}</span><small class="tgtl">${line ? `<b>${esc(line)}</b>` : ''}${ov ? `${line ? ' · ' : ''}total ${num(ov.point)}` : ''}</small>${tg ? `<i class="tgtag ${tg[0]==='fav' ? 'yt' : tg[0]}">${tg[0]==='fav' ? '★ ' : ''}${esc(tg[1])}</i>` : ''}</button>`;
+    <span class="tgtm">${ck(m) ? `${badge(m.home)}<b class="cond">${esc(tAbbr(m.home))} v ${esc(tAbbr(m.away))}</b>${badge(m.away)}` : `${badge(m.away)}<b class="cond">${esc(tAbbr(m.away))} @ ${esc(tAbbr(m.home))}</b>${badge(m.home)}`}</span><small class="tgtl">${w?.d ? `Draw ${fmtOdds(w.d.price)}${line ? ' · ' : ''}` : ''}${line ? `<b>${esc(line)}</b>` : ''}${ov ? `${line ? ' · ' : ''}total ${num(ov.point)}` : ''}</small>${tg ? `<i class="tgtag ${tg[0]==='fav' ? 'yt' : tg[0]}">${tg[0]==='fav' ? '★ ' : ''}${esc(tg[1])}</i>` : ''}</button>`;
 }
 function renderTopGames(){
   if (!X.topInit){ X.topInit = true; // team colours, rankings, bet counts and line moves for every sport on this screen
@@ -3401,7 +3420,7 @@ function renderTopGames(){
   else for (let { m, tags } of picks){
     const sp = sportId(m), k = dayKey(m.commence_time) + '|' + m.commence_time + '|' + sp;
     if (k!==last){ last = k; const today = dayKey(m.commence_time)===dayKey(Date.now());
-      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span><span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span></div>`; }
+      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span>${sp==='cricket' ? '' : `<span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span>`}</div>`; }
     const ft = favIn(m); if (ft) tags = tags.filter(x=>x[0]!=='fav');
     const row = (tags.length ? `<div class="tgs solo">${tgTags(tags)}</div>` : '') + gameCard(m);
     html += ft ? favBand(m, ft) + `<div class="fbanded">${row}</div>` : row;
@@ -4313,7 +4332,7 @@ document.addEventListener('visibilitychange', ()=>{
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
 // a live game page refreshes its prices every 10 seconds (Kalshi's are copied every 30), the score and stats every 20
 setInterval(async ()=>{
-  const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || S.dragging) return;
+  const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || ck(m) || S.dragging) return;
   const vk = viewKey();
   S.ltick = (S.ltick || 0) + 1;
   const [outs] = await Promise.all([liveProps(m).then(()=>loadLive(m.id)), S.ltick % 2 ? null : loadScores(), S.ltick % 2 ? null : liveBox(m), liveChartLoad()]);
@@ -4538,7 +4557,7 @@ function renderFriends(){
 }
 function openChallenge(name){
   X.chal = { name, kind: X.chal?.kind || 'day', sport: X.chal?.sport || 'all' };
-  const C = X.chal, sports = ['all', ...Object.keys(SPORTS).filter(id=>S.matches.some(m=>sportId(m)===id && m.status==='open' && !started(m)))];
+  const C = X.chal, sports = ['all', ...Object.keys(SPORTS).filter(id=>id!=='cricket' && S.matches.some(m=>sportId(m)===id && m.status==='open' && !started(m)))];
   if (!sports.includes(C.sport)) C.sport = 'all';
   const g = k => chalGames(k, C.sport), cnt = k => { const n = g(k).length; return n ? ` · ${n} game${n===1?'':'s'}` : ''; };
   const dayG = g('day'), dayWhen = dayG.length ? (etDay(dayG[0].commence_time)===etDay(Date.now()) ? 'today’s games' : 'games on '+dayKey(dayG[0].commence_time)) : 'one day’s games';
@@ -5296,6 +5315,164 @@ function maybeCoach(){
   if (S.bets.length){ store.set('betsim_coach','1'); return; }
   if (!S.login || S.player?.onboarded===false || S.tab!=='games' || S.game || S.gview!=='games' || document.querySelector('.dlg.open') || $('#xIntro') || $('#slip').classList.contains('open') || !document.querySelector('[data-gid]')) return;
   window.scrollTo(0,0); X.coach = 0; xCoach();
+}
+// ================= cricket =================
+// Matches and prices come from the cricket function (Kalshi's; a Test's from the sportsbooks when Kalshi hasn't listed it). A Test
+// has a third side, the Draw. Betting closes at the start. Scores and the scorecard are ESPN's, read by the app every 30 seconds.
+const ck = m => sportId(m)==='cricket';
+// name: [abbreviation, colour, second colour, short name]
+const CRK = { 'India':['IND','1B4FBF','FF8F1C'],'Australia':['AUS','FFCD00','00843D'],'England':['ENG','0B2A5B','CE1124'],'New Zealand':['NZ','111111','FFFFFF'],'South Africa':['SA','007A4D','FFB81C'],'Pakistan':['PAK','01411C','FFFFFF'],
+  'Sri Lanka':['SL','1B3A8A','F9C80E'],'Bangladesh':['BAN','006A4E','F42A41'],'West Indies':['WI','7B0041','F2A900'],'Afghanistan':['AFG','0066B3','D32011'],'Ireland':['IRE','0C8B4B','FFFFFF'],'Zimbabwe':['ZIM','D40000','FFD200'],
+  'Scotland':['SCO','1B2A5C','FFFFFF'],'Netherlands':['NED','FF6B00','21468B'],'United Arab Emirates':['UAE','C8102E','00732F','UAE'],'United States of America':['USA','0A3161','B31942','USA'],'Nepal':['NEP','C8102E','003893'],'Namibia':['NAM','003580','D21034'],
+  'Mumbai Indians':['MI','045093','D1AB3E','Mumbai'],'Chennai Super Kings':['CSK','F9CD05','0081E9','Chennai'],'Royal Challengers Bengaluru':['RCB','C8102E','111111','Bengaluru'],'Kolkata Knight Riders':['KKR','3A225D','F2D16B','Kolkata'],'Sunrisers Hyderabad':['SRH','F26522','111111','Hyderabad'],
+  'Rajasthan Royals':['RR','D6006E','254AA5','Rajasthan'],'Delhi Capitals':['DC','17479E','EF1B23','Delhi'],'Punjab Kings':['PBKS','D71920','A7A9AC','Punjab'],'Gujarat Titans':['GT','1B2133','C5A46D','Gujarat'],'Lucknow Super Giants':['LSG','0057E2','F28B00','Lucknow'],
+  'Sydney Sixers':['SIX','D5148C','111111','Sixers'],'Sydney Thunder':['THU','78BE20','111111','Thunder'],'Melbourne Stars':['STA','00A651','111111','Stars'],'Melbourne Renegades':['REN','D71920','111111','Renegades'],'Perth Scorchers':['SCO','F26722','111111','Scorchers'],
+  'Adelaide Strikers':['STR','0084D6','111111','Strikers'],'Brisbane Heat':['HEA','20A39E','E4002B','Heat'],'Hobart Hurricanes':['HUR','6C3FA0','111111','Hurricanes'] };
+const CK_PAL = ['2F6DB5','B5442F','2F8F5B','8A4FB0','B0812F','2F8F9B','B03A6B','5B6B2F','3F5AA8','96502E'];
+const ckBase = t => String(t || '').replace(/ Women$/, '');
+const ckAb = t => { const w = ckBase(t).replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map(x=>x[0]).join('').slice(0, 4) : (w[0] || '?').slice(0, 3)).toUpperCase(); };
+// names, abbreviations and colours for every side on the board (nick, tAbbr, badge and teamColor read them)
+function ckTeams(ms){
+  const L = [];
+  for (const [d, [a, c, c2, s]] of Object.entries(CRK)) for (const w of [0, 1]) L.push({ d: d + (w ? ' Women' : ''), l:'', n:'', s: (s || d) + (w ? ' W' : ''), a, c, c2 });
+  for (const m of ms) if (ck(m)) for (const [t, ab] of [[m.home, m.info?.hab], [m.away, m.info?.aab]]) if (!CRK[ckBase(t)]){
+    let h = 0; for (const x of ckBase(t)) h = (h*31 + x.charCodeAt(0)) >>> 0;
+    L.push({ d:t, l:'', n:'', s: t.replace(/ Women$/, ' W'), a: (ab || ckAb(t)).slice(0, 5).toUpperCase(), c: CK_PAL[h % CK_PAL.length], c2:'FFFFFF' }); }
+  addTeams(L);
+}
+const ckTop = m => !!CRK[ckBase(m.home)] && !!CRK[ckBase(m.away)];
+const ckFmt = m => (m.info?.fmt==='ODI' ? 'One-day' : m.info?.fmt || 'T20') + (m.info?.women ? ' · Women' : '');
+const ckShort = s => String(s || '').replace(/\s*\(.*?\)/g, '');
+// the live score: ESPN's own text, newest copy first (the app's, else what the server last saved)
+function ckState(m){
+  const i = { ...(m.info || {}), ...(S.ck?.[m.info?.esp] || {}) }, over = m.status!=='open' || i.state==='post', state = over ? 'post' : started(m) ? 'in' : 'pre';
+  const note = i.note && !/^starts at/i.test(i.note) ? i.note : '';
+  return { ck:true, state, at:i.a || '', ht:i.h || '', note, toss:i.toss || '', wait: state==='in' && i.state==='pre', detail: state==='post' ? 'Final' : state==='in' ? (i.state==='pre' ? 'Not started yet' : 'Live') : '' };
+}
+// {bat: side batting, runs, wkts, balls, max, target, need, left} for a limited-overs match in progress
+const ckBalls = o => { const [a, b] = String(o).split('.'); return Number(a)*6 + Number(b || 0); };
+function ckChase(m, g = ckState(m)){
+  const max0 = { T20:120, ODI:300, Hundred:100, T10:60 }[m.info?.fmt]; if (!max0 || g.state!=='in') return null;
+  const read = s => { const r = /^(\d+)(?:\/(\d+))?/.exec(s); if (!r) return null; const ov = /\(([\d.]+)(?:\/([\d.]+))? ov/.exec(s), t = /target (\d+)/.exec(s);
+    return { runs:+r[1], wkts: r[2]!=null ? +r[2] : 10, balls: ov ? ckBalls(ov[1]) : null, max: ov?.[2] ? ckBalls(ov[2]) : max0, target: t ? +t[1] : null }; };
+  const h = read(g.ht), a = read(g.at), side = h?.target ? 'home' : a?.target ? 'away' : h && !a ? 'home' : a && !h ? 'away' : null; if (!side) return null;
+  const x = side==='home' ? h : a, o = side==='home' ? a : h; if (x.balls==null) return x.target ? null : { side, ...x, first:true };
+  return { side, ...x, first: !x.target, other: o, need: x.target ? Math.max(0, x.target - x.runs) : null, left: x.max - x.balls };
+}
+const ckSay = (m, g = ckState(m)) => { const c = ckChase(m, g); if (c?.target && c.need > 0 && c.left > 0) return `${nick(c.side==='home' ? m.home : m.away)} need ${c.need} run${c.need===1?'':'s'} from ${c.left} ball${c.left===1?'':'s'}`; return g.note || (g.wait ? 'Waiting for the first ball' : g.toss ? 'Toss: ' + g.toss.replace(' ,', ',') : ''); };
+async function ckScores(){
+  const on = S.matches.filter(m=>ck(m) && m.status==='open' && m.info?.esp && new Date(m.commence_time) - Date.now() < 30*60e3); if (!on.length) return;
+  const d8 = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, ''), days = [...new Set([d8(Date.now()), ...on.map(m=>d8(m.commence_time))])].slice(0, 4), txt = s => { const t = document.createElement('textarea'); t.innerHTML = String(s ?? '').replace(/<[^>]+>/g, ''); return t.value; };
+  const out = { ...(S.ck || {}) };
+  await Promise.all(days.map(async d=>{ try {
+    const j = await (await fetch('https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&dates='+d)).json();
+    for (const l of j.sports?.[0]?.leagues || []) for (const e of l.events || []){ const id = `${l.id}/${e.id}`, m = on.find(x=>x.info.esp===id); if (!m) continue;
+      const c = k => (e.competitors || []).find(x=>x.homeAway===k), h = c(m.info.flip ? 'away' : 'home'), a = c(m.info.flip ? 'home' : 'away');
+      out[id] = { state:e.status, h:txt(h?.score), a:txt(a?.score), note:txt(e.fullStatus?.summary || e.summary), toss:txt((e.notes || []).find(n=>n.type==='toss')?.text) || m.info.toss }; }
+  } catch {} }));
+  S.ck = out;
+}
+// the scorecard: batting and bowling, innings by innings
+async function ckLoad(m){
+  if (!m?.info?.esp || m.info.fmt==null) return; const T = (S.ckd ??= {}), was = T[m.id]; if (was && Date.now() - was.at < 20e3) return; T[m.id] = { ...(was || {}), at:Date.now() };
+  const [lid, id] = m.info.esp.split('/');
+  try { const d = await espn(`cricket/${lid}/summary?event=${id}`), inn = [];
+    const st = l => Object.fromEntries((l?.statistics?.categories || []).flatMap(c=>c.stats || []).map(s=>[s.name, s.displayValue]));
+    for (const t of d.rosters || []) for (const p of t.roster || []) for (const L of p.linescores || []){ const k = (inn[L.period] ??= { bat:[], bowl:[], team:'' }), l2 = L.linescores?.[0] || L, s = st(l2), nm = p.athlete?.displayName || '';
+      if (s.batted==='1'){ k.team = t.team?.displayName; k.bat.push({ n:nm, o:+(s.battingPosition || 99), r:s.runs, b:s.ballsFaced, f:s.fours, x:s.sixes, on: s.outs==='0', act: !!l2.batting?.active, how: s.outs==='0' ? 'not out' : String(l2.batting?.outDetails?.shortText || { c:'caught', b:'bowled', st:'stumped', lbw:'lbw', hw:'hit wicket' }[s.dismissalCard] || s.dismissalCard || 'out').replace(/&dagger;/g, '†').replace(/&amp;/g, '&') }); }
+      if (s.inningsBowled==='1') k.bowl.push({ n:nm, o:s.overs, m:s.maidens, r:s.conceded, w:s.wickets, e:s.economyRate }); }
+    const tot = {}; for (const c of d.header?.competitions?.[0]?.competitors || []) for (const l of c.linescores || []) if (l.isBatting) tot[l.period] = l.score || `${l.runs}/${l.wickets}`;
+    T[m.id] = { at:Date.now(), inn, tot, venue:d.gameInfo?.venue?.fullName || '' };
+  } catch { T[m.id] = { ...(was || {}), at:Date.now(), err:true }; }
+}
+function ckCardTable(m){
+  const d = S.ckd?.[m.id]; if (!d?.inn) return started(m) && m.info?.esp ? (d?.err ? '' : '<div class="loading small">Loading the scorecard…</div>') : '';
+  const list = d.inn.map((x, i)=>x && x.bat.length ? [i, x] : null).filter(Boolean); if (!list.length) return '';
+  const cur = list.at(-1)[0];
+  return list.reverse().map(([i, x])=>`<details class="mk" data-mk="ck${i}" ${(S.mkOpen?.[`${m.id}:ck${i}`] ?? i===cur) ? 'open' : ''}><summary>${esc(x.team)}<span class="n">${esc(ckShort(d.tot[i] || ''))}</span></summary><div class="mkb">
+    <table class="matbl ckt"><thead><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>${x.bat.sort((a, b)=>a.o - b.o).map(p=>`<tr class="${p.on ? 'on' : ''}"><td>${esc(p.n)}${p.act ? ' <i class="live" aria-label="batting now">●</i>' : ''}<small>${esc(p.how)}</small></td><td><b>${esc(p.r)}</b></td><td>${esc(p.b)}</td><td>${esc(p.f)}</td><td>${esc(p.x)}</td></tr>`).join('')}</tbody></table>
+    ${x.bowl.length ? `<table class="matbl ckt" style="margin-top:12px"><thead><tr><th>Bowling</th><th>O</th><th>M</th><th>R</th><th>W</th></tr></thead><tbody>${x.bowl.sort((a, b)=>b.w - a.w || a.r - b.r).map(p=>`<tr><td>${esc(p.n)}${/^\d/.test(p.e) ? `<small>${esc(p.e)} an over</small>` : ''}</td><td>${esc(p.o)}</td><td>${esc(p.m)}</td><td>${esc(p.r)}</td><td><b>${esc(p.w)}</b></td></tr>`).join('')}</tbody></table>` : ''}</div></details>`).join('');
+}
+const ckWin = m => { const L = S.lines[m.id] || [], f = l => L.find(o=>(o.market_key==='h2h' || o.market_key==='h2h_3_way') && o.label===l); return { h:f(m.home), a:f(m.away), d:f('Draw') }; };
+function ckRows(m, g){
+  const r = (t, s) => `<div class="tr">${badge(t)}<span class="tn cond">${esc(nick(t))}</span><b class="cks cond">${esc(ckShort(s))}</b></div>`;
+  return r(m.home, g.ht) + r(m.away, g.at);
+}
+function ckCard(m, g = ckState(m)){
+  const w = ckWin(m), L = S.lines[m.id] || [], ov = L.find(o=>o.market_key==='totals' && o.label==='Over'), un = L.find(o=>o.market_key==='totals' && o.label==='Under'), say = g.state==='pre' ? '' : ckSay(m, g);
+  const pre = g.state==='pre' ? `<div class="ckb">${homeBtn(w.h, tAbbr(m.home), nick(m.home)+' to win')}${w.d ? homeBtn(w.d, 'DRAW', 'The match to be drawn') : ''}${homeBtn(w.a, tAbbr(m.away), nick(m.away)+' to win')}</div>${ov && un ? `<div class="ckb">${homeBtn(ov, 'Over '+num(ov.point)+' runs', fullSel(ov))}${homeBtn(un, 'Under '+num(un.point)+' runs', fullSel(un))}</div>` : ''}` : '';
+  return `<article class="gcard ckc ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}"><div class="ckh"><span>${esc(ckFmt(m))} · ${esc(m.info?.comp || 'Cricket')}</span><span>${g.state==='in' ? `<span class="live">${g.wait ? '' : '● '}${esc(g.detail)}</span>` : g.state==='post' ? 'Final' : ''}</span></div>
+    ${ckRows(m, g)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${pre}
+    <button class="gmore" data-game="${m.id}"><span>${g.state==='pre' ? (w.d ? 'Three ways to bet: a Test can be drawn' : 'Winner of the match') : 'Batting and bowling'}</span><span class="go">${g.state==='pre' ? 'Match page ›' : 'Scorecard ›'}</span></button></article>`;
+}
+function ckPage(m){
+  const g = ckState(m), d = S.ckd?.[m.id], say = g.state==='pre' ? '' : ckSay(m, g), full = s => /\(/.test(s) ? s.replace(/^.*?\(/, '').replace(/\)$/, '') : '';
+  const side = (t, s) => `<div class="tr">${badge(t)}<span class="tn cond">${esc(t)}</span><span class="cksb"><b class="cond">${esc(ckShort(s))}</b>${full(s) ? `<small>${esc(full(s))}</small>` : ''}</span></div>`;
+  const head = `<button class="back" data-back="1">‹ All matches</button><article class="gcard ckc ckhead vt-hero"><div class="ckh"><span>${esc(ckFmt(m))} · ${esc(m.info?.comp || 'Cricket')}</span><span>${g.state==='in' ? `<span class="live">${g.wait ? '' : '● '}${esc(g.detail)}</span>` : g.state==='post' ? 'Final' : `${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}`}</span></div>
+    ${side(m.home, g.ht)}${side(m.away, g.at)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${d?.venue || g.toss ? `<p class="ckv">${esc([d?.venue, g.toss && g.state!=='pre' && !say.startsWith('Toss') ? 'Toss: '+g.toss.replace(' ,', ',') : ''].filter(Boolean).join(' · '))}</p>` : ''}</article>`;
+  const by = new Map(); for (const o of S.outs) (by.get(o.market_key) ?? by.set(o.market_key, []).get(o.market_key)).push(o);
+  const order = ['h2h_3_way','h2h','totals','team_totals','total_sixes','total_fours'], keys = [...by.keys()].sort((a, b)=>order.indexOf(a) - order.indexOf(b));
+  let bets = '';
+  if (g.state==='pre'){
+    const w3 = by.get('h2h_3_way') || by.get('h2h') || [], at = l => w3.find(o=>o.label===l), src = [...new Set(S.outs.map(o=>o.book))];
+    bets = S.outs.length ? `<div class="src">Prices from ${esc(src.join(' and '))}</div><details class="mk" data-mk="ckw" open><summary>${esc(marketTitle(w3[0]?.market_key || 'h2h', 'cricket'))}</summary><div class="mkb"><div class="${at('Draw') ? 'grid' : 'grid2'}">${[m.home, 'Draw', m.away].map(l=>at(l)).filter(Boolean).map(o=>oddBtn(o, o.label==='Draw' ? 'Draw' : nick(o.label))).join('')}</div></div></details>`
+      + keys.filter(k=>!/^h2h/.test(k)).map(k=>renderMarket(k, by.get(k), true)).join('') + lineMoves(m)
+      : S.gameLoading ? '<div class="loading small">Getting the prices…</div>' : '<div class="empty"><b>No prices right now</b>They come back as soon as both sides are for sale again.</div>';
+  } else if (g.state==='in' && !d?.inn?.length) bets = '<div class="notice">Betting closed at the start. Bets on this match settle when it ends.</div>';
+  const rule = m.info?.fmt==='Test' ? 'A Test can end in a draw, so the winner has three sides: back the Draw to win if neither team does. A match abandoned before it starts is refunded.' : 'A super over counts for the winner. A tie, a washout or any match without an official result is refunded.';
+  return head + (g.state==='pre' ? bets + ckModel(m, g) : ckModel(m, g) + bets) + ckCardTable(m) + `<p class="disclaimer">${rule} ${by.has('totals') || g.state!=='pre' ? 'Total runs bets are refunded when rain shortens the match. ' : ''}Scores from ESPN. Real odds, play money only.</p>`;
+}
+// how a cricket bet is doing right now (My Bets, Sweat)
+function ckLeg(l){
+  const m = S.matches.find(x=>x.id===l.match_id) || { ...l, status:'open' }, g = ckState(m), score = `${tAbbr(l.home)} ${ckShort(g.ht) || '–'} · ${tAbbr(l.away)} ${ckShort(g.at) || '–'}`, clock = g.state==='post' ? 'Final' : g.detail;
+  if (g.state==='pre' || g.wait) return { k:'pre', text: g.wait ? 'Not started yet' : 'Not started', close:99, w:0, score };
+  const unk = t => ({ k:'unk', text:t, close:50, w:50, score, clock });
+  if (g.state==='post') return unk(g.note || 'Settling');
+  if (l.market_key==='totals'){ const c = ckChase(m, g), t = c ? c.runs + (c.other?.runs || 0) : null, pt = Number(l.sel_point); if (t==null) return unk('In play');
+    const over = l.sel_label==='Over'; return t > pt ? { k: over ? 'won' : 'lost', good:over, text: over ? `Passed · ${t} runs` : `Over the line · ${t} runs`, close:99, w:100, score, clock } : { k:'live', good:!over, amber:over, text: over ? `${t} runs, needs ${Math.floor(pt) + 1 - t} more` : `${t} runs so far, line ${num(pt)}`, close:20, w:Math.min(100, t/pt*100), score, clock }; }
+  if (l.market_key==='h2h'){ const p = ckChance(m, g, l.sel_label); if (p!=null) return { k:'live', good:p>=.5, amber:p>=.35 && p<.5, text:`${Math.round(p*100)}% to win · BetSim estimate`, close:Math.abs(p-.5)*20, w:Math.max(6, p*100), score, clock }; }
+  return unk(ckSay(m, g) || 'In play');
+}
+async function ckOpen(id){
+  const vk = viewKey(); S.outs = await loadOutcomes(id); if (S.game?.id!==id) return; S.gameLoading = false; softRender(vk);
+  await Promise.all([ckScores(), ckLoad(S.game)]); if (S.game?.id===id) softRender(vk);
+}
+// an open match page: the score and the scorecard again every 30 seconds while it's on
+setInterval(async ()=>{ const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !m || !ck(m) || ckState(m).state!=='in') return; const vk = viewKey(); await Promise.all([ckScores(), ckLoad(m)]); if (S.game?.id===m.id && !document.querySelector('dialog[open]')) softRender(vk); }, 30000);
+// ----- the cricket model (sim/cricket.js): likely scores, and each side's chance as the match goes on -----
+// Tuned to the last prices before the start, so it adds nothing to the winner before a match; T20s and one-day matches only.
+const CKM = { lib:null, by:new Map(), live:new Map() };
+const ckLib = () => CKM.lib ??= Promise.all([import('./sim/cricket.js'), fetch('./sim/cricket-tables.json').then(r=>r.json())]).then(([C, T])=>CKM.on = { C, T }).catch(()=>{ CKM.lib = null; });
+function ckPrep(m){
+  const f = m.info?.fmt, h = Number(m.odds_home), a = Number(m.odds_away); if (!['T20','ODI'].includes(f) || !(h > 1) || !(a > 1)) return null;
+  const ov = (S.lines[m.id] || []).find(o=>o.market_key==='totals' && o.label==='Over'), line = ov ? Number(ov.point) : null, p = (1/h)/((1/h) + (1/a)), key = `${m.id}|${p.toFixed(2)}|${line ?? ''}`;
+  if (!CKM.on){ ckLib().then(()=>{ if (CKM.on && S.booted) softRender(viewKey()); }); return null; }
+  if (CKM.by.has(key)) return CKM.by.get(key);
+  CKM.by.set(key, null);
+  const ck0 = 'betsim_ckm_'+key; try { const c = JSON.parse(sessionStorage.getItem(ck0)); if (c?.q){ CKM.by.set(key, c); return c; } } catch {}
+  setTimeout(()=>{ const { C, T:{ [f]:T } } = CKM.on, F = C.FIT[f], par = C.tiltFor(T, line ? line*.515 : C.parScore({ ...m.info, top:ckTop(m) })), e = C.tuneEdge(T, F, p, par), q = x => [.1, .5, .9].map(k=>C.quant(C.match(T, F, par, x, -x).d1, k));
+    const r = { f, par, e, p, line, q:{ h:q(e), a:q(-e) }, over: line ? C.overChance(T, F, par, e, line) : null }; CKM.by.set(key, r); try { sessionStorage.setItem(ck0, JSON.stringify(r)); } catch {} softRender(viewKey()); }, 30);
+  return null;
+}
+// the state of play as the model sees it: { h: the home side's chance, proj: where a first innings may end }
+function ckLiveModel(m, g){
+  const c = ckChase(m, g), M = c && ckPrep(m); if (!M || !(c.left >= 0) || c.max < 30) return null;
+  const k = [m.id, c.side, c.first, c.runs, c.wkts, c.left, c.target, c.max].join(); if (CKM.live.has(k)) return CKM.live.get(k);
+  const { C, T:{ [M.f]:T } } = CKM.on, F = C.FIT[M.f], edge = c.side==='home' ? M.e : -M.e, s = { first:c.first, runs:c.runs, wkts:c.wkts, left:c.left, max:c.max, target:c.target };
+  const p = C.liveChance(T, F, s, M.par, edge), pr = c.first ? C.projection(T, F, s, M.par, edge) : null, r = { h: c.side==='home' ? p : 1 - p, bat:c.side, proj: pr ? [.1, .5, .9].map(q=>C.quant(pr, q)) : null };
+  if (CKM.live.size > 60) CKM.live.clear(); CKM.live.set(k, r); return r;
+}
+const ckChance = (m, g, label) => { const r = ckLiveModel(m, g); return r ? (label===m.home ? r.h : label===m.away ? 1 - r.h : null) : null; };
+function ckModel(m, g){
+  if (!['T20','ODI'].includes(m.info?.fmt) || g.state==='post' || g.wait) return '';
+  const box = b => `<div class="card ckm"><div class="lmh"><span>BetSim model</span><span class="muted small">Estimate</span></div>${b}</div>`, pc = v => Math.round(v*100);
+  if (g.state==='in'){ const r = ckLiveModel(m, g); if (!r) return ''; const h = Math.min(99, Math.max(1, pc(r.h)));
+    return box(`<div class="ckbar" role="img" aria-label="${esc(m.home)} ${h}%, ${esc(m.away)} ${100 - h}%"><i style="width:${h}%;background:${h >= 50 ? 'var(--accent-ink)' : 'var(--line)'}"></i><i style="width:${100 - h}%;background:${h >= 50 ? 'var(--line)' : 'var(--accent-ink)'}"></i></div><div class="ckpc"><b>${esc(nick(m.home))} ${h}%</b><b>${100 - h}% ${esc(nick(m.away))}</b></div>
+      ${r.proj ? `<p class="small" style="margin:8px 0 0">${esc(nick(r.bat==='home' ? m.home : m.away))} on course for about <b>${r.proj[1]}</b> <span class="muted">(8 times in 10 between ${r.proj[0]} and ${r.proj[2]})</span></p>` : ''}`); }
+  const M = ckPrep(m); if (!M) return CKM.on || m.odds_home ? box('<p class="muted small" style="margin:6px 0 0">Working out the likely scores…</p>') : '';
+  const row = (t, q) => `<tr><td>${esc(nick(t))} bat first</td><td><b>${q[1]}</b></td><td>${q[0]}–${q[2]}</td></tr>`;
+  return box(`<table class="matbl"><thead><tr><th>Likely first innings</th><th>Runs</th><th>8 times in 10</th></tr></thead><tbody>${row(m.home, M.q.h)}${row(m.away, M.q.a)}</tbody></table>${M.over!=null ? `<p class="small" style="margin:8px 0 0">Over ${num(M.line)} runs in the match: <b>${pc(M.over)}%</b></p>` : ''}
+    <p class="muted small" style="margin:8px 0 0">From real ball-by-ball records, tuned to the market’s ${pc(M.p)}% for ${esc(nick(m.home))}. It never sets a price.</p>`);
 }
 function xChecklist(){
   if (store.get('betsim_ck')) return '';
@@ -6091,6 +6268,17 @@ function exInfo(o, m){
     return { type, means, notes };
   }
   const { base, period } = parseKey(o.market_key), per = period ? PERIODS[period].toLowerCase() : '';
+  if (sp==='cricket' && m){
+    const T = t => esc(t), n = isOU ? (over ? exOver(p) : exUnder(p)) : null, rain = 'If rain shortens the match, your stake is refunded.', none = 'A tie, a washout or any match without an official result is refunded.';
+    if (type==='ml'){ const test = base==='h2h_3_way';
+      means = /^draw$/i.test(o.label) ? 'You need <b>the match to be drawn</b>: time runs out before either team wins. That’s common in Tests, which last up to five days.' : `You need <b>${T(o.label)} to win the match</b>. The margin doesn’t matter, only who wins.`;
+      notes.push(...(test ? [/^draw$/i.test(o.label) ? 'If either team wins, this bet loses.' : 'If the match is drawn, this bet loses. The Draw price covers that.'] : ['If scores finish level and a super over decides it, that counts.', none])); }
+    else if (type==='total'){ means = `You need <b>${ou(n)} runs</b> in the match, both teams’ innings added together.`; notes.push(rain); }
+    else if (type==='team'){ means = `You need <b>${T(o.player)} to score ${ou(n)} runs</b> in their innings.`; notes.push('If the match is abandoned before that’s decided, your stake is refunded.'); }
+    else if (isOU){ const w = base==='total_sixes' ? ['sixes', 'A six is a hit that clears the boundary without bouncing.'] : ['fours', 'A four is a hit that reaches the boundary after touching the ground.']; means = `You need <b>${ou(n)} ${w[0]}</b> in the match, both teams added together.`; notes.push(w[1]); }
+    else means = generic();
+    return { type, means, notes };
+  }
   if (type==='ml'){
     if (/^draw$/i.test(o.label)) means = per ? `You need <b>the ${per} to end level</b>: both teams score the same number of ${unit} in it.` : 'You need <b>the game to end level</b>, with both teams on the same score.';
     else { means = mlText(o.label, per);
@@ -6803,6 +6991,7 @@ function legLive(l){
   // returns { k:'pre'|'live'|'won'|'lost'|'void'|'unk', good, text, close, w, score }
   if (['won','lost','void'].includes(l.legStatus)) return { k:l.legStatus, good:l.legStatus==='won', text:l.legStatus==='won'?'Hit':l.legStatus==='lost'?'Lost':'Void', close:99, w:100 };
   if (!started(l)) return { k:'pre', text:'Not started', close:99, w:0, score:`${dayKey(l.commence_time)} · ${timeStr(l.commence_time)}` };
+  if (ck(l)) return ckLeg(l);
   const g = S.live?.[l.away+'|'+l.home], has = g && (g.state==='in' || g.state==='post') && Number.isFinite(g.as) && Number.isFinite(g.hs);
   const score = has ? `${nick(l.away)} ${g.as} – ${nick(l.home)} ${g.hs}` : `${nick(l.away)} @ ${nick(l.home)}`, clock = has ? g.detail : 'Live';
   // live bets: the chance Kalshi's price gives the pick right now

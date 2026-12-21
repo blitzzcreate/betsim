@@ -162,3 +162,23 @@ loader with the new commit hash. A change pushed without a redeploy does not rea
 main line at its closing value (spread and total from the last line recorded before the start, other lines their last version
 before it) against the final score and box score, and every pair of those lines. Results are in `model_check_lines` and
 `model_check_pairs`; `get_model_accuracy(days)` summarises them and Profile → Model accuracy shows it.
+
+## Cricket (`cricket.js`, T20 and one-day matches)
+
+No random simulation: from the balls left, wickets down and runs needed, every score an innings can end on is worked out exactly.
+`cricket-tables.json` holds how often a ball goes for each number of runs or a wicket (Cricsheet records, ODC-By, matches before 2025:
+1.9 million chase balls; T20 first innings from the Pakistan Super League; one-day first innings from chases needing 4.3 to 6.6 an over).
+Before a match it is tuned to the market's no-vig winner (and total, when one is posted), so it adds likely scores and live chances,
+not an opinion on the winner. Not used for Tests, T10 or The Hundred.
+
+Chases in 2025-26, none used to build it, without telling it anything about the teams (Brier score, lower is better):
+
+| | T20 (2,624 matches) | One-day (386 matches) | Always the average |
+|---|---|---|---|
+| Start of the chase | 0.201 | 0.194 | 0.250 |
+| Halfway (10 / 30 overs) | 0.115 | 0.105 | 0.250 |
+| Late (18 / 45 overs) | 0.061 | 0.083 | 0.23-0.25 |
+
+Calibration on those T20 chases (said -> happened): 25 -> 25, 35 -> 41, 45 -> 47, 55 -> 52, 65 -> 68, 75 -> 74, 85 -> 80, 97 -> 96.
+First innings, 77 Pakistan Super League matches from 2025-26: at 10 overs the final score was in the 80% range 79% of the time,
+off by 18 runs on average. Women's matches: the same ball tables with a lower typical score; not tested on their own.
