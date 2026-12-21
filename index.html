@@ -5246,7 +5246,7 @@ function xIntro(done){
   if (s===VIS_SLIDE){ const v = X.introVis || 'public';
     const ch = (k, t, d) => `<button class="vis ${v===k?'on':''}" data-introvis="${k}" role="radio" aria-checked="${v===k}">${visIc(k)}<span><b>${t}</b><small>${d}</small></span><i></i></button>`;
     el.innerHTML = `<div class="mid"><div class="tile">${visIc('people', 52)}</div><h2 class="cond">${s[1]}</h2><p>${s[2]}</p>
-      <div class="visgrp" role="radiogroup" aria-label="Who can see your profile">${ch('private','Private','Only friends you accept can see your profile.')}${ch('public','Public','Anyone with your link can see your record, graph and picks. Stakes stay hidden unless you switch them on.')}</div>
+      <div class="visgrp" role="radiogroup" aria-label="Who can see your profile">${ch('public','Public','Anyone with your link can see your record, graph and picks. Stakes stay hidden unless you switch them on.')}${ch('private','Private','Only friends you accept can see your profile.')}</div>
       ${!S.login ? `<p class="small vis-note ${v==='public'?'':'off'}" aria-live="polite">A public profile needs a username. It goes public when you save your account under Profile.</p>` : ''}</div>
       <div class="dots">${all.map((_,i)=>`<i class="${i===X.intro?'on':''}"></i>`).join('')}</div><button class="btn" data-intro="vis">Continue</button>`;
     return; }
