@@ -2044,6 +2044,7 @@ function renderGames(){
   const top = S.gview==='top25' && rkOn(S.sport), RKN = top ? RK[S.sport].name : '';
   const all = S.matches.filter(m=>inSport(m) && inDay(m) && (!top || ranked(m))).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
+  if (S.sport==='cricket') live.sort(ckBig);
   const sy = S.syncs[SP().key];
   const src = top ? `<div class="src">${esc(RKN)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from Kalshi and US sportsbooks</div>`
     : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from Kalshi and US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
@@ -2053,7 +2054,16 @@ function renderGames(){
   if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span>${S.sport==='cricket' ? '' : ' · BET IN-GAME'}</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
-  for (const { m, g } of up){
+  // cricket: the biggest matches first (internationals, then the big leagues), not only by time
+  if (S.sport==='cricket'){
+    let lastSec = '';
+    for (const { m, g } of up.slice().sort(ckBig)){
+      const sec = ['INTERNATIONALS', "WOMEN'S INTERNATIONALS", 'BIG LEAGUES', 'MORE MATCHES'][ckRank(m)], slot = m.commence_time + ckRank(m);
+      if (sec!==lastSec){ html += `<div class="day cond">${sec}</div>`; lastSec = sec; lastSlot = ''; }
+      if (slot!==lastSlot){ html += `<div class="slot cond"><span>${S.day==='All' ? esc(dayKey(m.commence_time).toUpperCase()) + ' · ' : ''}${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</span></div>`; lastSlot = slot; }
+      html += gameRow(m, g);
+    }
+  } else for (const { m, g } of up){
     const d = dayKey(m.commence_time);
     if (S.day==='All' && d!==lastDay){ html += `<div class="day cond">${esc(d)}</div>`; lastDay=d; lastSlot=''; }
     if (m.commence_time!==lastSlot){ html += `<div class="slot cond"><span>${esc(timeStr(m.commence_time).toUpperCase())}${esc(untilStr(m.commence_time).toUpperCase())}</span>${hbCols()}</div>`; lastSlot=m.commence_time; }
@@ -5340,6 +5350,10 @@ function ckTeams(ms){
     L.push({ d:t, l:'', n:'', s: t.replace(/ Women$/, ' W'), a: (ab || ckAb(t)).slice(0, 5).toUpperCase(), c: CK_PAL[h % CK_PAL.length], c2:'FFFFFF' }); }
   addTeams(L);
 }
+// how big a match is, for the order of the list: 0 men's and 1 women's internationals between Test nations, 2 the big leagues, 3 the rest
+const CK_NAT = new Set(Object.keys(CRK).slice(0, 12)), CK_LEAGUE = /indian premier|\bIPL\b|big bash|\bBBL\b|\bWPL\b|women's premier league|hundred|pakistan super|\bPSL\b|caribbean premier|\bCPL\b|SA20|ILT20|major league cricket|lanka premier|bangladesh premier/i;
+const ckRank = m => CK_NAT.has(ckBase(m.home)) && CK_NAT.has(ckBase(m.away)) ? (m.info?.women ? 1 : 0) : ckTop(m) || CK_LEAGUE.test(`${m.info?.comp || ''} ${m.league || ''}`) ? 2 : 3;
+const ckBig = (a, b) => ckRank(a.m) - ckRank(b.m) || (a.m.commence_time < b.m.commence_time ? -1 : a.m.commence_time > b.m.commence_time ? 1 : 0);
 const ckTop = m => !!CRK[ckBase(m.home)] && !!CRK[ckBase(m.away)];
 const ckFmt = m => (m.info?.fmt==='ODI' ? 'One-day' : m.info?.fmt || 'T20') + (m.info?.women ? ' · Women' : '');
 const ckShort = s => String(s || '').replace(/\s*\(.*?\)/g, '');
