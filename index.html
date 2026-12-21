@@ -893,6 +893,72 @@
   .exsg>div{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
   #placeBtn.exglow{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--accent)}
   .tknote{margin:12px 0 0;font-size:14px;line-height:1.45;text-align:center}
+
+/* Top games, take B: rank banner, short Game of the day, hot streaks, crowd parlay, last night, two-column games */
+.card.rkb{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;color:var(--text);font:inherit;cursor:pointer;padding:12px 14px;margin:0 0 10px;border-color:color-mix(in srgb,var(--tc) 65%,var(--line))}
+.rkt{display:flex;align-items:center;gap:10px}
+.rkn{display:flex;flex-direction:column;min-width:0}
+.rkn b{font-size:30px;line-height:.95}
+.rkn small{font-size:12px;color:var(--muted);white-space:nowrap}
+.rkp{margin-left:auto;display:flex;flex-direction:column;gap:3px;width:42%;min-width:118px}
+.rkg{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px}
+.rkg b{font-weight:700}
+.rkg small{color:var(--muted);font-size:11px;white-space:nowrap}
+.rkp .achp{margin:0}
+.rke{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+.rks{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+.rks>span{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.rks b{font-size:20px}
+.rks small{font-size:11px;color:var(--muted);line-height:1.2}
+.gds{padding:12px 14px}
+.gds .gdh{margin-bottom:2px;align-items:center;gap:8px}
+.gds .gdh>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gds .gdm b{white-space:nowrap}
+.gdh .gdtm{margin-left:8px;color:var(--muted);font-weight:600;letter-spacing:0}
+.gdx{background:none;border:0;color:var(--accent-ink);font:700 13px Inter,sans-serif;min-height:44px;padding:0 2px;margin:-12px 0;cursor:pointer;white-space:nowrap}
+.gdsm{display:flex;align-items:center;gap:8px}
+.gds .gdm{justify-content:flex-start;width:auto;flex:1;min-width:0;padding:0;gap:8px}
+.gds .gdm b{font-size:21px}
+.gdmini{flex:none}
+.gdsl{margin:2px 0 0;font-size:14px}
+.gdlab{color:var(--accent-ink);font-weight:700}
+.gds .gdleg{margin:4px 0 0}
+.gds .gdb{gap:6px;margin:10px 0 0}
+.gds .hb.gdcb2{border:1px solid var(--accent-ink)}
+.gds .gdcb2 b{font:700 13px Inter,sans-serif;letter-spacing:.3px}
+.gds .gdcb2.on{background:color-mix(in srgb,var(--accent) 18%,var(--card2))}
+.gds .gdcall{margin-top:10px}
+.tglh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px}
+.tglh small{font-weight:600;letter-spacing:0;font-size:11px}
+.tgsks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tgsk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tgskg{background:none;border:0;padding:0;color:var(--text);text-align:left;display:flex;flex-direction:column;gap:2px;font:inherit;cursor:pointer;min-width:0}
+.tgskg b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgskg small{font-size:11px;color:var(--muted);line-height:1.25}
+.tgskg .stkmini{width:100%;height:auto;margin:4px 0 2px}
+.tgskg .tgskr{display:flex;align-items:center;gap:3px;color:var(--hot);font-weight:700}
+.tgsk .odd{width:100%;min-height:44px;margin:0}
+.tgcp{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 12px}
+.tgcpt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tgcpt>span:first-child{display:flex;gap:8px;align-items:baseline}
+.tgcpt b.eacc{font-size:12px;letter-spacing:1px}
+.tgcpt small{font-size:11px;color:var(--muted)}
+.tgcpl{font-size:13px;font-weight:600}
+.tgcpp{font-size:22px;color:var(--accent-ink);flex:none}
+.btn.tgcpb{flex:none;width:auto;margin:0;min-height:44px;padding:0 14px}
+.tgln b,.tgfc b{font-size:15px;white-space:nowrap}
+.tgln small em,.tgfc em{font-style:normal;font-weight:700}
+.tgfc em{font-size:12px}
+.tggrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.tgtile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-width:0;min-height:44px}
+.tgtile.fav{border-color:var(--accent-ink)}
+.tgtt{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgtile .tgtag{align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tgtm{display:flex;align-items:center;gap:6px}
+.tgtm b{font-size:17px;white-space:nowrap}
+.tgtm .bdg{transform:scale(.8);margin:-3px}
+.tgtl{font-size:12px;color:var(--muted)}
+.tgtl b{color:var(--accent-ink);font-weight:700}
 </style>
 </head>
 <body>
@@ -3157,24 +3223,180 @@ function tgRow(m, tags){
   return `<div class="tgrw ${open ? 'open' : ''}"><button class="tgr" data-tgx="${m.id}" aria-expanded="${!!open}">${badge(m.away)}${badge(m.home)}<span class="t"><b class="cond">${esc(nick(m.away))} @ ${esc(nick(m.home))}</b>${tags.length ? `<span class="tgs">${tgTags(tags)}</span>` : ''}</span><span class="ln cond">${esc(line)}</span><i class="chev" aria-hidden="true">⌄</i></button>
     ${open ? gameCard(m) + favRow(m) : ''}</div>`;
 }
+// ---------- Top games, take B: rank banner, a short Game of the day, hot streaks, crowd parlay, last night, futures, two-column games ----------
+const capT = s => s[0] + s.slice(1).toLowerCase();
+const tgWhen = m => (dayKey(m.commence_time)===dayKey(Date.now()) ? '' : new Date(m.commence_time).toLocaleDateString(undefined, { weekday:'short' }) + ' ') + timeStr(m.commence_time);
+// your monthly rank (get_season), with three numbers about tonight: open bets, your daily-call run, your place among friends this week
+function rankBanner(){
+  if (!pid) return '';
+  if ((!EN.season || Date.now() - EN.seasonAt > 300e3) && !EN.seasonBusy) setTimeout(seasonLoad, 0);
+  if ((!EN.calls || Date.now() - EN.callsAt > 600e3) && !EN.callsBusy) setTimeout(callsLoad, 0);
+  fwLoad();
+  const d = EN.season; if (!d?.seasons) return '';
+  const cur = d.seasons.find(x=>x.k===0) || { n:0, staked:0, profit:0 }, n = Number(cur.n), min = Number(d.min) || 20, ret = Number(cur.staked) ? Number(cur.profit)/Number(cur.staked)*100 : 0;
+  const pc = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`, i = n >= min ? tierOf(ret) : -1, t = SEASON_T[i], nx = SEASON_T[i + 1];
+  let name = 'UNRANKED', cls = 'tz-u', bar = 'tz-b', letter = '–', sub, goal, p, ends = null;
+  if (n < min){ letter = '?'; sub = `${n} of ${min} bets settled`; goal = `${min - n} more bet${min - n===1 ? '' : 's'} to rank`; p = n/min*100; }
+  else if (i < 0){ sub = `${pc(ret)} return · ${n} bets`; goal = `${(10 - ret).toFixed(1)}% to Bronze`; p = Math.max(0, ret)/10*100; ends = ['+0%', '+10%']; }
+  else { name = t[0]; cls = bar = t[2]; letter = t[0][0]; sub = `${pc(ret)} return · ${n} bets`;
+    if (nx){ goal = `${(nx[1] - ret).toFixed(1)}% to ${capT(nx[0])}`; p = (ret - t[1])/(nx[1] - t[1])*100; ends = [`+${t[1]}%`, `+${nx[1]}%`]; } else { goal = 'The top tier'; p = 100; } }
+  const days = `${d.days_left} day${d.days_left===1 ? '' : 's'} left`;
+  const open = (S.bets || []).filter(x=>x.status==='pending'), st = open.reduce((a, x)=>a + Number(x.stake || 0), 0);
+  const c = EN.calls, s = Number(c?.streak) || 0, R = EN.fw || [], me = R.findIndex(r=>r.me);
+  const stat = (big, small) => `<span><b class="cond">${big}</b><small>${small}</small></span>`;
+  const stats = [stat(open.length, open.length ? `open · ${money(st).replace('.00', '')}` : 'open bets'),
+    c ? stat(s, `call${s===1 ? '' : 's'} in a row`) : '',
+    R.length >= 2 && me >= 0 ? stat(ordn(me + 1), `of ${R.length} friends this week`) : ''].join('');
+  return `<button class="card rkb" data-erank="1" aria-label="${esc(capT(name))}, ${esc(sub)}. ${esc(goal)}, ${esc(days)}. Open your season">
+    <span class="rkt">${SHIELD(cls, letter, 46)}<span class="rkn"><b class="cond ${cls}">${name}</b><small>${esc(sub)}</small></span>
+      <span class="rkp"><span class="rkg"><b>${esc(goal)}</b><small>${esc(days)}</small></span><span class="achp ${bar}"><i style="width:${Math.max(3, Math.min(100, Math.round(p)))}%"></i></span>${ends ? `<span class="rke"><small>${ends[0]}</small><small>${ends[1]}</small></span>` : ''}</span></span>
+    <span class="rks">${stats}</span></button>`;
+}
+// the Game of the day's numbers from the 10,000 simulated games (shared by the short card and the full one)
+function gdNums(m, s){
+  const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l);
+  const home = s.hw >= s.aw, T = home ? m.home : m.away, O = home ? m.away : m.home, wins = home ? s.hw : s.aw, pct = Math.round(wins/s.n*100);
+  const sp = f('spreads', T), mlT = f('h2h', T), mlO = f('h2h', O), ov = f('totals', 'Over'); if (!sp || !mlT || !mlO) return null;
+  const pT = Number(sp.point), c = -pT, M = s.cnt.map(([mg, k])=>[home ? mg : -mg, k]).sort((a, b)=>a[0] - b[0]), avg = (home ? 1 : -1)*(s.ah - s.aa);
+  const z1 = Math.max(0, c), share = t => Math.round(M.reduce((a, [mg, k])=>a + (t(mg) ? k : 0), 0)/s.n*100);
+  const left = share(mg=>c >= 0 ? mg <= 0 : mg < c), right = share(mg=>mg > z1 || (c < 0 && mg > 0)), mid = Math.max(0, 100 - left - right);
+  const leg = c > 0 ? [['var(--good)', `${nick(T)} cover ${signed(pT)}`, right], ['var(--gdmid)', 'Win, no cover', mid], ['var(--gdlose)', `${nick(O)} win`, left]]
+            : c < 0 ? [['var(--good)', `${nick(T)} win`, right], ['var(--gdmid)', `Lose, cover ${signed(pT)}`, mid], ['var(--gdlose)', `${nick(O)} cover`, left]]
+            : [['var(--good)', `${nick(T)} win`, right], ['var(--gdlose)', `${nick(O)} win`, left]];
+  const mk = Math.round((1/mlT.price)/((1/mlT.price) + (1/mlO.price))*100);
+  return { home, T, O, wins, pct, sp, mlT, mlO, ov, pT, c, M, avg, leg, mk };
+}
+// a small version of the margin curve, coloured like the legend under it (the numbers are in the legend)
+function gdMini(M, c){
+  const W = 108, H = 42, n = M.reduce((a, x)=>a + x[1], 0), avg = M.reduce((a, x)=>a + x[0]*x[1], 0)/n;
+  const sd = Math.sqrt(M.reduce((a, x)=>a + x[1]*(x[0] - avg)**2, 0)/n) || 1, bw = Math.max(.6, sd/4), lo = avg - 2.6*sd, hi = avg + 2.6*sd;
+  const dens = x => M.reduce((a, [m, k])=>a + k*Math.exp(-((x - m)**2)/(2*bw*bw)), 0);
+  const pk = Math.max(...Array.from({ length: 41 }, (_, i)=>dens(lo + (hi - lo)*i/40))) || 1, X = v => (v - lo)/(hi - lo)*W, Y = p => H - 1 - p/pk*(H - 4);
+  const area = (a, b, fill) => { a = Math.max(a, lo); b = Math.min(b, hi); if (b <= a) return '';
+    const p = Array.from({ length: 21 }, (_, i)=>a + (b - a)*i/20); return `<path d="M${X(a).toFixed(1)},${Y(0).toFixed(1)} ${p.map(v=>`L${X(v).toFixed(1)},${Y(dens(v)).toFixed(1)}`).join(' ')} L${X(b).toFixed(1)},${Y(0).toFixed(1)} Z" fill="${fill}"/>`; };
+  const z0 = Math.min(0, c), z1 = Math.max(0, c), xc = Math.max(0, Math.min(W, X(c))).toFixed(1);
+  return `<svg class="gdmini" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${area(lo, z0, 'var(--gdlose)')}${area(z0, z1, 'var(--gdmid)')}${area(z1, hi, 'var(--good)')}<line x1="${xc}" x2="${xc}" y1="0" y2="${H}" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>`;
+}
+function gdCallBtn(m){
+  if (!pid) return '';
+  if ((!EN.calls || Date.now() - EN.callsAt > 600e3) && !EN.callsBusy) setTimeout(callsLoad, 0);
+  const c = EN.calls || {}, s = Number(c.streak) || 0, team = c.today==='home' ? m.home : c.today==='away' ? m.away : null;
+  return `<button class="hb gdcb2 ${X.gdCall ? 'on' : ''}" data-gdcall="1" aria-expanded="${!!X.gdCall}"><b>${team ? 'CALL: ' + esc(tAbbr(team)) : 'FREE CALL'}</b><small>${s ? `${s} in a row` : 'Pick a winner'}</small></button>`;
+}
+// the short Game of the day: who the model favours and how often, the three main bets, and your free call; the full card opens from it
+function gdShort(){
+  const g = GD[gdKey()];
+  if (!g || g.st==='load' || X.gdFull) return gameOfDay();
+  const m = (g.st==='ok' || g.st==='wait') && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
+  const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over');
+  const N = g.st==='ok' ? gdNums(m, g.sum) : null; if (g.st==='ok' && !N) return '';
+  const head = `<div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i><span class="gdtm">${esc(tgWhen(m))}</span></b>${N ? '<button class="gdx" data-gdfull="1" aria-label="Full simulation">Simulation ›</button>' : ''}</div>`;
+  const nm = nick(m.away).length + nick(m.home).length > 16 ? tAbbr : nick;
+  const match = `<button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nm(m.away))}</b><i>@</i><b class="cond">${esc(nm(m.home))}</b>${badge(m.home)}</button>`;
+  const model = N ? `<p class="gdsl"><span class="gdlab">BetSim model est.</span> <b>${esc(nick(N.T))} win ${N.pct}%</b><span class="muted"> · market ${N.mk}%</span></p>
+      <div class="gdleg">${N.leg.map(([col, t, p])=>`<span><i style="background:${col}"></i>${esc(t)} ${p}%</span>`).join('')}</div>`
+    : `<p class="gdsl muted">The BetSim model plays this game once its main lines and player props are posted, usually several hours before ${esc(SPORTS[sportId(m)].start)}.</p>`;
+  const bets = sa && sh ? `${homeBtn(sa, `${tAbbr(m.away)} ${signed(Number(sa.point))}`, fullSel(sa))}${homeBtn(sh, `${tAbbr(m.home)} ${signed(Number(sh.point))}`, fullSel(sh))}${ov ? homeBtn(ov, `O ${num(ov.point)}`, fullSel(ov)) : ''}` : '';
+  return `<article class="card gotd gds">${head}<div class="gdsm">${match}${N ? gdMini(N.M, N.c) : ''}</div>${model}
+    ${bets || pid ? `<div class="gdb">${bets}${gdCallBtn(m)}</div>` : ''}${X.gdCall && pid ? callBox(m) : ''}</article>`;
+}
+// three players whose prop went over today's line in at least 4 of their last 5 games, each with those games as bars
+function tgStreaks(ids){
+  ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return '';
+  if (ids.some(id=>!X.form[id] || Date.now() - X.form[id].at > 300e3)) formLoad(ids).then(ch=>{ if (ch && S.tab==='games' && S.top && !S.game) softRender(viewKey()); });
+  const all = ids.flatMap(id=>{ const m = S.matches.find(x=>x.id===id); return m && !started(m) ? (X.form[id]?.rows || []).filter(isHot).map(r=>({ ...r, m, s:stkOf(r) })) : []; }).sort(stkRank);
+  const seen = new Set(), top = [];
+  for (const r of all){ const k = pnorm(r.player); if (seen.has(k) || !stkO(r.over_o)) continue; seen.add(k); top.push(r); if (top.length===3) break; }
+  if (!top.length) return '';
+  const short = p => { const w = String(p).split(' '); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : p; };
+  const card = r => { const o = stkO(r.over_o), td = r.stat==='td', sp = sportId(r.m), s = r.s;
+    const what = td ? 'Anytime TD' : `Over ${num(r.line)} ${stkUnit(r.stat, sp)}`, mu = `${tAbbr(r.m.away)} @ ${tAbbr(r.m.home)}`;
+    return `<article class="tgsk"><button class="tgskg" data-stkgame="${r.m.id}" aria-label="${esc(r.player)}, ${esc(what)}: ${td ? 'scored' : 'over'} in ${s.k} of the last ${s.n} games, ${esc(stkRun(s))}. Open ${esc(mu)} streaks.">
+      <b>${esc(short(r.player))}</b><small>${esc(what)}</small>${stkMini(s.l5, r.line, '', 96, 34)}<small class="tgskr">${FLAME(11)} ${esc(stkRun(s))}</small></button>${oddBtn(o, null, false)}</article>`; };
+  return `<div class="tgl tglh"><span>HOT STREAKS</span><small>last 5 games against tonight’s line</small></div><div class="tgsks">${top.map(card).join('')}</div>`;
+}
+// the most-bet pick in each of three games that haven't started, as one parlay at the real prices multiplied
+function tgCrowd(){
+  const used = new Set(), legs = [];
+  for (const r of [...(X.pop || [])].sort((a, b)=>Number(b.bets) - Number(a.bets))){
+    if (r.player || isFut(r) || !['h2h', 'spreads', 'totals'].includes(r.market_key) || used.has(r.match_id) || !(Number(r.bets) >= 1)) continue;
+    const m = S.matches.find(x=>x.id===r.match_id), o = S.byId.get(r.id) || r;
+    if (!m || m.status!=='open' || started(m) || isLive(o) || o.active===false || !(Number(o.price) > 1)) continue;
+    used.add(r.match_id); legs.push(o); if (legs.length===3) break;
+  }
+  if (legs.length < 3) return '';
+  const dec = legs.reduce((a, o)=>a*Number(o.price), 1), on = legs.every(o=>S.slip.some(x=>x.id===o.id));
+  return `<div class="card tgcp"><span class="tgcpt"><span><b class="eacc">CROWD PARLAY</b><small>$10 wins ${money(10*dec - 10)}</small></span><span class="tgcpl">${legs.map(o=>esc(fullSel(o))).join(' · ')}</span><small>The most-bet pick in each of 3 games</small></span>
+    <b class="cond tgcpp">${fmtOdds(dec)}</b><button class="btn tgcpb ${on ? 'ghost' : ''}" data-crowd="${legs.map(o=>o.id).join(',')}">${on ? 'Added' : 'Add all'}</button></div>`;
+}
+// yesterday's finals against the last line before each game: upsets first, then who covered
+async function lnLoad(ms){
+  EN.ln ??= {};
+  await Promise.all(ms.map(async m=>{ try {
+    const { data } = await sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', m.id).in('market_key', ['h2h', 'spreads']).lte('at', m.commence_time).order('at', { ascending:false }).order('id', { ascending:false }).limit(12);
+    const p = { h2h:{}, sp:{} }; for (const r of data || []){ const k = r.market_key==='h2h' ? 'h2h' : 'sp'; if (!(r.label in p[k])) p[k][r.label] = r.market_key==='h2h' ? Number(r.price) : Number(r.point); }
+    EN.ln[m.id] = p; } catch { EN.ln[m.id] = { h2h:{}, sp:{} }; } }));
+  EN.lnBusy = false; if (S.tab==='games' && S.top && !S.game) softRender(viewKey());
+}
+function tgLast(){
+  const y = etDate(Date.now() - 864e5), fs = favSports(), ord = id => (fs.includes(id) ? 0 : 10) + Object.keys(SPORTS).indexOf(id);
+  const G = S.matches.filter(m=>m.status!=='open' && m.home_score!=null && m.away_score!=null && etDate(m.commence_time)===y)
+    .sort((a, b)=>ord(sportId(a)) - ord(sportId(b)) || new Date(a.commence_time) - new Date(b.commence_time)).slice(0, 16);
+  if (!G.length) return '';
+  const need = G.filter(m=>!EN.ln?.[m.id]); if (need.length && !EN.lnBusy){ EN.lnBusy = true; lnLoad(need); }
+  const rows = G.map(m=>{
+    const hs = Number(m.home_score), as = Number(m.away_score), win = hs > as ? m.home : m.away, lose = win===m.home ? m.away : m.home, ws = Math.max(hs, as), ls = Math.min(hs, as);
+    const p = EN.ln?.[m.id], ph = p?.h2h[m.home], pa = p?.h2h[m.away];
+    let sub = 'Final', up = false;
+    if (p && ph && pa && hs!==as && (win===m.home ? ph > pa : pa > ph)){ up = true; const v = p.sp[win]; sub = `${tAbbr(win)} was ${Number.isFinite(v) ? signed(v) : fmtOdds(win===m.home ? ph : pa)}`; }
+    else if (p){ const fav = [m.home, m.away].find(t=>p.sp[t] < 0);
+      if (fav){ const pt = p.sp[fav], dog = fav===m.home ? m.away : m.home, mg = (fav===m.home ? hs - as : as - hs) + pt;
+        sub = mg > 0 ? `${tAbbr(fav)} covered ${signed(pt)}` : mg < 0 ? `${tAbbr(dog)} covered ${signed(-pt)}` : `Push at ${signed(pt)}`; } }
+    return { up, html: `<div class="lchip tgln" aria-label="${esc(win)} ${ws}, ${esc(lose)} ${ls}, final. ${up ? 'Upset. ' : ''}${esc(sub)}"><small>${esc(SPORTS[sportId(m)].label)} · FINAL</small><b class="cond">${esc(tAbbr(win))} ${ws} · ${esc(tAbbr(lose))} ${ls}</b><small>${up ? '<em class="ewarn">Upset</em> · ' : ''}${esc(sub)}</small></div>` };
+  }).sort((a, b)=>b.up - a.up);
+  return `<div class="tgl">LAST NIGHT</div><div class="lstrip" aria-label="Last night’s finals">${rows.map(r=>r.html).join('')}</div>`;
+}
+// futures picks whose chance moved most in 30 days (Kalshi's daily price), across every futures market
+function tgFut(){
+  if (!S.fut){ if (S.futAny && !S.futBusy && !X.tgFutAsk){ X.tgFutAsk = true; setTimeout(()=>loadFutures().then(()=>{ if (S.tab==='games' && S.top && !S.game) softRender(viewKey()); }), 1500); } return ''; }
+  const outs = S.fut.filter(f=>futKind(f.m)!=='ou').flatMap(f=>f.outs.map(o=>({ o, f }))).filter(x=>fhOk(x.o.ext) && Number(x.o.price) > 1 && 100/Number(x.o.price) >= 3)
+    .sort((a, b)=>a.o.price - b.o.price).slice(0, 60);
+  const want = outs.filter(x=>!S.fh?.has(x.o.ext)).map(x=>x.o.ext);
+  if (want.length && !X.tgFhBusy){ X.tgFhBusy = true; loadFutHist(want, 24*60).finally(()=>{ X.tgFhBusy = false; if (S.tab==='games' && S.top && !S.game) softRender(viewKey()); }); }
+  const c = [];
+  for (const { o, f } of outs){ const v = futSeries(o).slice(-31); if (v.length < 8) continue; const a = v[0][1], b = v.at(-1)[1]; if (Math.max(a, b) < 3 || Math.abs(b - a) < 1) continue; c.push({ o, f, a, b, d: b - a }); }
+  const top = c.sort((x, y)=>Math.abs(y.d) - Math.abs(x.d)).slice(0, 6); if (top.length < 2) return '';
+  return `<div class="tgl">FUTURES ON THE MOVE · 30 DAYS</div><div class="lstrip">${top.map(x=>{ const name = x.o.player || x.o.label, sh = futPerson(x.f.m) ? name.split(' ').slice(-1)[0] : nick(name);
+    return `<button class="lchip tgfc" data-futpick="${x.o.id}" aria-label="${esc(name)}, ${esc(x.f.m.home)}: ${x.a}% to ${x.b}% in 30 days"><b class="cond">${esc(sh.toUpperCase())} ${x.b}%</b><small>${esc(x.f.m.home)}</small><em style="color:${fhInk(x.d)}">${fhDelta(x.d)}</em></button>`; }).join('')}</div>`;
+}
+// one game in the two-column grid: time, sport, why it's here, the matchup and its main line
+function tgTile(m, tags){
+  const L = S.lines[m.id] || [], sa = L.find(o=>o.market_key==='spreads' && o.label===m.away), sh = L.find(o=>o.market_key==='spreads' && o.label===m.home), ov = L.find(o=>o.market_key==='totals' && o.label==='Over');
+  const fv = sa && sh ? (Number(sh.point) < 0 ? [m.home, sh] : Number(sa.point) < 0 ? [m.away, sa] : null) : null;
+  const line = fv ? `${tAbbr(fv[0])} ${signed(Number(fv[1].point))}` : sa ? 'Pick’em' : '', sp = sportId(m), ft = favIn(m);
+  const tg = ft ? ['fav', 'YOUR TEAM'] : tags[0];
+  return `<button class="tgtile ${ft ? 'fav' : ''}" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}, ${esc(timeStr(m.commence_time))}${line ? ', ' + esc(line) : ''}"><small class="tgtt">${esc(tgWhen(m))} · ${esc(SPORTS[sp].label)}</small>
+    <span class="tgtm">${badge(m.away)}<b class="cond">${esc(tAbbr(m.away))} @ ${esc(tAbbr(m.home))}</b>${badge(m.home)}</span><small class="tgtl">${line ? `<b>${esc(line)}</b>` : ''}${ov ? `${line ? ' · ' : ''}total ${num(ov.point)}` : ''}</small>${tg ? `<i class="tgtag ${tg[0]==='fav' ? 'yt' : tg[0]}">${tg[0]==='fav' ? '★ ' : ''}${esc(tg[1])}</i>` : ''}</button>`;
+}
 function renderTopGames(){
   if (!X.topInit){ X.topInit = true; // team colours, rankings, bet counts and line moves for every sport on this screen
     Promise.all([...Object.keys(SPORTS).filter(id=>id!=='nfl' && S.matches.some(m=>sportId(m)===id)).flatMap(id=>[loadTeams(id), college(id) ? loadRanks(id) : 0]),
       X.pop ? 0 : xLoadPop().then(()=>1), S.movers ? 0 : loadMovers().then(()=>1)]).then(r=>{ if (r.some(Boolean) && S.top) softRender(); }, ()=>{}); }
   const live = S.matches.map(m=>({ m, g: gameState(m) })).filter(x=>x.g.state==='in');
-  const gd = gameOfDay(), picks = topPicks(GD[gdKey()]?.mid), compact = store.get('betsim_topview') !== 'full';
-  let html = xBreakBanner() + myStrip() + hiCard() + friendsLine() + weekCard() + yrCard();
+  const gd = gdShort(), picks = topPicks(GD[gdKey()]?.mid), compact = store.get('betsim_topview') !== 'full';
+  let html = xBreakBanner() + myStrip() + rankBanner() + hiCard() + weekCard() + yrCard();
   if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span> · BET IN-GAME</div>` + liveStrip(live, []);
   const ups = upsets(live); if (ups.length) html += upStrip(ups);
-  html += gd + xChecklist();
+  html += gd + xChecklist() + tgStreaks([GD[gdKey()]?.mid, ...picks.map(x=>x.m.id)]) + tgCrowd() + tgLast() + tgFut();
   if (picks.length) html += `<div class="tgh"><b class="cond">TOP GAMES</b>${xseg([['compact','Compact'],['full','Full']], compact ? 'compact' : 'full', 'tgview')}<button class="favb ${FAV.teams.length || FAV.sports.length ? 'on' : ''}" data-favdlg="1" aria-label="Favourites">${STAR(FAV.teams.length || FAV.sports.length)}</button></div>`;
   let last = '';
-  for (let { m, tags } of picks){
+  if (compact && picks.length) html += `<div class="tggrid">${picks.map(({ m, tags })=>tgTile(m, tags)).join('')}</div>`;
+  else for (let { m, tags } of picks){
     const sp = sportId(m), k = dayKey(m.commence_time) + '|' + m.commence_time + '|' + sp;
     if (k!==last){ last = k; const today = dayKey(m.commence_time)===dayKey(Date.now());
-      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span>${compact ? '' : `<span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span>`}</div>`; }
+      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span><span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span></div>`; }
     const ft = favIn(m); if (ft) tags = tags.filter(x=>x[0]!=='fav');
-    const row = compact ? tgRow(m, tags) : (tags.length ? `<div class="tgs solo">${tgTags(tags)}</div>` : '') + gameCard(m);
+    const row = (tags.length ? `<div class="tgs solo">${tgTags(tags)}</div>` : '') + gameCard(m);
     html += ft ? favBand(m, ft) + `<div class="fbanded">${row}</div>` : row;
   }
   const fs = favSports(), counts = Object.keys(SPORTS).map(id=>[id, S.matches.filter(m=>sportId(m)===id && m.status==='open').length]).filter(x=>x[1]).sort((a, b)=>fs.includes(b[0]) - fs.includes(a[0]));
@@ -3265,28 +3487,21 @@ function gameOfDay(){
   const m = (g.st==='ok' || g.st==='wait') && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
   if (g.st==='wait'){ const sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over'), ha = f('h2h', m.away), hh = f('h2h', m.home);
-    return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
+    return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small>${X.gdFull ? '<button class="gdx" data-gdfull="0">Show less</button>' : ''}</div>
       <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}${gdRecord(g)}
       <div class="gdmod"><div class="gdt"><span>THE BETSIM MODEL PLAYS THIS GAME 10,000 TIMES</span></div><p class="cis" style="margin:6px 0 0">The simulation appears here once the game’s main lines and player props are posted, usually several hours before ${esc(SPORTS[sportId(m)].start)}.</p></div>${callBox(m)}
       ${ha && hh ? `<div class="gdmk"><span class="gcap">THE MARKET · REAL PRICES</span><div><span><b class="cond">${esc(tAbbr(m.away))} ${Math.round((1/ha.price)/((1/ha.price) + (1/hh.price))*100)}%</b><small>to win · ${fmtOdds(ha.price)}</small></span><span><b class="cond">${esc(tAbbr(m.home))} ${Math.round((1/hh.price)/((1/ha.price) + (1/hh.price))*100)}%</b><small>to win · ${fmtOdds(hh.price)}</small></span>${ov ? `<span><b class="cond">${num(ov.point)}</b><small>total</small></span>` : ''}</div></div>` : ''}
       ${sa && sh ? `<div class="gdb">${homeBtn(sa, `${tAbbr(m.away)} ${signed(Number(sa.point))}`, fullSel(sa))}${homeBtn(sh, `${tAbbr(m.home)} ${signed(Number(sh.point))}`, fullSel(sh))}${ov ? homeBtn(ov, `O ${num(ov.point)}`, fullSel(ov)) : ''}</div>` : ''}
       <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`; }
-  const home = s.hw >= s.aw, T = home ? m.home : m.away, O = home ? m.away : m.home, wins = home ? s.hw : s.aw, pct = Math.round(wins/s.n*100);
-  const sp = f('spreads', T), mlT = f('h2h', T), mlO = f('h2h', O), ov = f('totals', 'Over'); if (!sp || !mlT || !mlO) return '';
-  const pT = Number(sp.point), c = -pT, M = s.cnt.map(([mg, k])=>[home ? mg : -mg, k]).sort((a, b)=>a[0] - b[0]), avg = (home ? 1 : -1)*(s.ah - s.aa);
-  const z0 = Math.min(0, c), z1 = Math.max(0, c), share = t => Math.round(M.reduce((a, [mg, k])=>a + (t(mg) ? k : 0), 0)/s.n*100);
-  const left = share(mg=>c >= 0 ? mg <= 0 : mg < c), right = share(mg=>mg > z1 || (c < 0 && mg > 0)), mid = Math.max(0, 100 - left - right);
-  const leg = c > 0 ? [['var(--good)', `${nick(T)} cover ${signed(pT)}`, right], ['var(--gdmid)', 'Win, no cover', mid], ['var(--gdlose)', `${nick(O)} win`, left]]
-            : c < 0 ? [['var(--good)', `${nick(T)} win`, right], ['var(--gdmid)', `Lose, cover ${signed(pT)}`, mid], ['var(--gdlose)', `${nick(O)} cover`, left]]
-            : [['var(--good)', `${nick(T)} win`, right], ['var(--gdlose)', `${nick(O)} win`, left]];
-  const mk = Math.round((1/mlT.price)/((1/mlT.price) + (1/mlO.price))*100), W = Math.max(250, Math.min(640, ($('#view')?.clientWidth || 390) - 34));
+  const N = gdNums(m, s); if (!N) return '';
+  const { T, wins, pct, sp, mlT, ov, pT, c, M, avg, leg, mk } = N, W = Math.max(250, Math.min(640, ($('#view')?.clientWidth || 390) - 34));
   const r1 = v => sportId(m)==='nhl' ? (Math.round(v*10)/10).toFixed(1) : Math.round(v), hs = r1(s.ah), as = r1(s.aa), kv = (a, b) => `<span><b class="cond">${a}</b><small>${b}</small></span>`;
   // the spread since it opened, with the news around its last move
   const H = (g.hist || []).filter(h=>h.label===T), a = H[0], z = H.at(-1), moved = a && Number(a.point)!==Number(z.point), ch = moved && [...H].reverse().find((h, i, arr)=>Number(arr[i + 1]?.point)!==Number(h.point));
   const mv = moved ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>${esc(nick(T))} opened <b>${signed(Number(a.point))}</b>, now <b>${signed(Number(z.point))}</b>.</p>${whyBit({ match_id:m.id, market_key:'spreads', label:T, home:m.home, away:m.away, commence_time:m.commence_time, from_point:a.point, to_point:z.point, from_price:a.price, to_price:z.price, changed_at:(ch || z).at })}</div>`
     : a ? `<div class="gdmv"><span class="gcap">LINE MOVE</span><p>The spread hasn’t moved since it opened at ${signed(Number(a.point))}.</p></div>` : '';
   const sa = f('spreads', m.away), sh = f('spreads', m.home);
-  return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small></div>
+  return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small>${X.gdFull ? '<button class="gdx" data-gdfull="0">Show less</button>' : ''}</div>
     <button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nick(m.away))}</b><i>@</i><b class="cond">${esc(nick(m.home))}</b>${badge(m.home)}</button>${g.why ? `<p class="gdwhy">${esc(g.why)}</p>` : ''}${gdRecord(g)}
     <div class="gdmod"><div class="gdt"><span>WE PLAYED THIS GAME ${s.n.toLocaleString()} TIMES</span><i class="gdest">BETSIM MODEL · ESTIMATE</i></div>
       <div class="gdhero"><h3 class="cond">${esc(nick(T))} WON ${wins.toLocaleString()} OF THEM.<span> THAT’S ${pct}% OF THE TIME.</span></h3></div>
@@ -4854,8 +5069,8 @@ const isHot = r => r.vals.length>=4 && stkOf(r).k>=4;
 const isCold = r => r.vals.length>=4 && r.stat!=='td' && !!r.under_o && stkOf(r, r.line, true).k>=4; // only where the books offer the Under
 const stkRank = (a,b) => b.s.k-a.s.k || b.s.run-a.s.run || b.s.k10/(b.s.n10 || 1)-a.s.k10/(a.s.n10 || 1);
 const stkRun = s => s.run>=2 ? `${s.run} straight` : `${s.k10} of last ${s.n10}`;
-function stkMini(vals, line, lab){
-  const W=60, H=32, n=vals.length, slot=W/n, bw=slot*.62, hi=Math.max(line, ...vals)*1.1 || 1, Y=v=>H-1-(v/hi)*(H-4);
+function stkMini(vals, line, lab, W=60, H=32){
+  const n=vals.length, slot=W/n, bw=slot*.62, hi=Math.max(line, ...vals)*1.1 || 1, Y=v=>H-1-(v/hi)*(H-4);
   return `<svg class="stkmini" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lab)}">`
     + vals.map((v,i)=>{ const y=Math.min(Y(v), H-3); return `<rect x="${(slot*i+(slot-bw)/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-1-y).toFixed(1)}" rx="2" style="fill:${v>line ? 'var(--good)' : v<line ? 'var(--danger)' : 'var(--muted)'}"/>`; }).join('')
     + `<line x1="0" x2="${W}" y1="${Y(line).toFixed(1)}" y2="${Y(line).toFixed(1)}" stroke-width="1.2" stroke-dasharray="3 3" style="stroke:var(--text)"/></svg>`;
@@ -6163,10 +6378,12 @@ function favBand(m, t){
 }
 
 // ---- 5A: one line on Top games: where you stand among friends this week ----
-function friendsLine(){
-  if (!pid) return '';
-  if ((!EN.fw || Date.now() - EN.fwAt > 300e3) && !EN.fwBusy){ EN.fwBusy = true;
+function fwLoad(){
+  if (pid && (!EN.fw || Date.now() - EN.fwAt > 300e3) && !EN.fwBusy){ EN.fwBusy = true;
     sb.rpc('get_leaderboard', { p_player: pid, p_period: 'week', p_league: null, p_friends: true }).then(({ data, error })=>{ EN.fwBusy = false; if (!error){ EN.fw = data || []; EN.fwAt = Date.now(); if (S.tab==='games' && S.top && !S.game) softRender(viewKey()); } }, ()=>{ EN.fwBusy = false; }); }
+}
+function friendsLine(){
+  if (!pid) return ''; fwLoad();
   const R = EN.fw || [], i = R.findIndex(r=>r.me); if (R.length < 2 || i < 0) return '';
   const me = R[i], pf = r => Number(r.profit), pc = r => Number(r.profit)/(Number(r.start) || 100)*100;
   const gap = o => Number(o.start)===Number(me.start) ? money(Math.abs(pf(o) - pf(me))) : `${Math.abs(pc(o) - pc(me)).toFixed(1)} pts`;
@@ -6338,7 +6555,7 @@ const tierOf = r => { let i = -1; SEASON_T.forEach((t, k)=>{ if (r >= t[1]) i = 
 async function seasonLoad(){
   if (!pid || EN.seasonBusy) return; EN.seasonBusy = true;
   try { const { data, error } = await sb.rpc('get_season', { p_player: pid }); if (!error){ EN.season = data; EN.seasonAt = Date.now(); } } catch {}
-  EN.seasonBusy = false; if (S.tab==='profile' && !S.ppage) softRender(viewKey());
+  EN.seasonBusy = false; if ((S.tab==='profile' && !S.ppage) || (S.tab==='games' && S.top && !S.game)) softRender(viewKey());
 }
 const SHIELD = (cls, letter, s = 64) => `<svg class="shield ${cls}" width="${s}" height="${s}" viewBox="0 0 72 72" aria-hidden="true"><path d="M36 5l25 9v19c0 15-10 26-25 33C21 59 11 48 11 33V14z"/><text x="36" y="45" text-anchor="middle">${letter}</text></svg>`;
 function seasonCard(){
@@ -6439,6 +6656,13 @@ function engProfile(row){
 // ---- taps for everything above ----
 async function eClick(t){
   const d = t.dataset;
+  if (d.erank){ S.tab = 'profile'; S.ppage = null; S.game = null; fadeView(); render(); window.scrollTo(0, 0); return true; }
+  if (d.gdfull){ X.gdFull = d.gdfull==='1'; softRender(viewKey()); if (!X.gdFull) document.querySelector('#view .gotd')?.scrollIntoView({ block:'nearest' }); return true; }
+  if (d.gdcall){ X.gdCall = !X.gdCall; softRender(viewKey()); return true; }
+  if (d.crowd){ const os = d.crowd.split(',').map(id=>S.byId.get(Number(id))).filter(Boolean); if (!os.length) return true;
+    if (S.slip.some(isLive)) S.slip = [];
+    for (const o of os) if (!S.slip.some(x=>x.id===o.id)){ const j = S.slip.findIndex(x=>legKey(x)===legKey(o)); if (j >= 0) S.slip[j] = o; else S.slip.push(o); }
+    S.slipMode = 'parlay'; $('#slip').classList.add('open'); syncSlip(); sfx('add', S.slip.length); softRender(viewKey()); return true; }
   if (d.ehi){ S.tab = 'bets'; S.bview = 'graphs'; S.range = 'all'; S.scrub = null; S.ppage = null; fadeView(); render(); window.scrollTo(0, 0); return true; }
   if (d.efr){ S.tab = 'discover'; S.dview = 'leaders'; X.lbScope = 'friends'; X.lbPeriod = 'week'; X.lbMetric = 'profit'; X.lb = null; fadeView(); render(); window.scrollTo(0, 0); await xLoadLb(); render(); return true; }
   if (d.eweek || d.ppageGo){ S.tab = 'profile'; S.ppage = d.eweek ? 'week' : d.ppageGo; S.game = null; fadeView(); render(); window.scrollTo(0, 0); return true; }
