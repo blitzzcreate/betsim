@@ -2862,7 +2862,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home)):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}${n===1 ? slipSim(o) : ''}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}${n===1 ? slipSim(o) : ''}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipChart').innerHTML = n===1 && isFut(S.slip[0]) ? slipFutChart(S.slip[0]) : '';
   $('#slipMode').style.display = multi ? 'flex' : 'none';
@@ -3245,7 +3245,7 @@ function tgRow(m, tags){
   const open = X.tgOpen?.has(m.id), L = S.lines[m.id] || [], sa = L.find(o=>o.market_key==='spreads' && o.label===m.away), sh = L.find(o=>o.market_key==='spreads' && o.label===m.home);
   const fv = sa && sh ? (Number(sh.point) < 0 ? [m.home, sh] : Number(sa.point) < 0 ? [m.away, sa] : null) : null;
   const line = fv ? `${tAbbr(fv[0])} ${signed(Number(fv[1].point))}` : sa ? 'Pick’em' : '';
-  return `<div class="tgrw ${open ? 'open' : ''}"><button class="tgr" data-tgx="${m.id}" aria-expanded="${!!open}">${badge(m.away)}${badge(m.home)}<span class="t"><b class="cond">${esc(nick(m.away))} @ ${esc(nick(m.home))}</b>${tags.length ? `<span class="tgs">${tgTags(tags)}</span>` : ''}</span><span class="ln cond">${esc(line)}</span><i class="chev" aria-hidden="true">⌄</i></button>
+  return `<div class="tgrw ${open ? 'open' : ''}"><button class="tgr" data-tgx="${m.id}" aria-expanded="${!!open}">${badge(m.away)}${badge(m.home)}<span class="t"><b class="cond">${esc(vs(m))}</b>${tags.length ? `<span class="tgs">${tgTags(tags)}</span>` : ''}</span><span class="ln cond">${esc(line)}</span><i class="chev" aria-hidden="true">⌄</i></button>
     ${open ? gameCard(m) + favRow(m) : ''}</div>`;
 }
 // ---------- Top games, take B: rank banner, a short Game of the day, hot streaks, crowd parlay, last night, futures, two-column games ----------
@@ -4186,7 +4186,7 @@ document.addEventListener('click', async e=>{
     const xn = xTakeNote();
     // the ticket: what was on the slip, as placed
     const tk = { parlay, n, stake, picks: picks0.map(o=>{ const m = matchOf(o), team = !o.player && !isFut(o) && [m?.home, m?.away].includes(o.label) ? o.label : null;
-        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? m.away + ' @ ' + m.home : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
+        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? (ck(m) ? vs(m) : m.away + ' @ ' + m.home) : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
       odds: n===1 ? fmtOdds(picks0[0].price) : 'Singles',
       win: picks0.reduce((a, o)=>a + stake*Number(o.price) - stake, 0),
       when: new Date().toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) };
