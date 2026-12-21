@@ -129,3 +129,16 @@ College football keeps the earlier passing settings; this change was measured on
 About 53 µs per simulated game. Building a game's model takes about 0.6 s; a same-game quote simulates 6,000 games (about 0.3 s).
 Edge functions get about 2 s of CPU a call, so `game-sim` builds one basketball game per run (college basketball runs every minute) or up to
 three hockey games (a hockey game is cheap: tuning about 0.5 s, 5,000 games about 0.1 s), or one football game (tuning about 0.6 s, 5,000 games about 0.25 s).
+
+## Deploying game-sim and sgp
+
+Since December 2026 the deployed `game-sim` and `sgp` functions are one-line loaders that import
+`supabase/functions/<name>/index.ts` from this repo on GitHub at one pinned commit. To ship a change: push it, then redeploy the
+loader with the new commit hash. A change pushed without a redeploy does not reach the server.
+
+## Accuracy check
+
+`game-sim` with `{ action: 'check' }` (scheduled every 10 minutes per sport) grades every finished game the model covered: each
+main line at its closing value (spread and total from the last line recorded before the start, other lines their last version
+before it) against the final score and box score, and every pair of those lines. Results are in `model_check_lines` and
+`model_check_pairs`; `get_model_accuracy(days)` summarises them and Profile → Model accuracy shows it.
