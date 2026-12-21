@@ -364,7 +364,7 @@ const legLabel = (l: any) => `${l.sel_player ? l.sel_player + " " : ""}${l.sel_l
 const pkind = (k: string) => k === "h2h" || k === "spreads" ? "side" : k === "totals" ? "total" : k === "team_totals" ? "team" : "prop";
 async function check(key: string, limit = 2) {
   const A = (SPORTS as any)[key], since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data: ms } = await db.from("matches").select("id,home,away,commence_time,sport_key").eq("sport_key", key).neq("status", "open")
+  const { data: ms } = await db.from("matches").select("id,home,away,commence_time,sport_key,home_score,away_score").eq("sport_key", key).neq("status", "open").not("home_score", "is", null)
     .gte("commence_time", since).lte("commence_time", new Date(Date.now() - 4 * 3600e3).toISOString()).order("commence_time", { ascending: false }).limit(200);
   if (!ms?.length) return [];
   const { data: done } = await db.from("model_checks").select("match_id").in("match_id", ms.map((m: any) => m.id));
@@ -374,10 +374,19 @@ async function check(key: string, limit = 2) {
     const { data: mod } = await db.from("sim_models").select("model,inputs,built_at").eq("match_id", m.id).maybeSingle();
     const mark = (lines: number) => db.from("model_checks").upsert({ match_id: m.id, sport: CFG[key].id, played_at: m.commence_time, built_at: mod?.built_at ?? null, lines });
     if (!mod?.model?.home) { await mark(0); continue; }
-    const { data: os } = await db.from("outcomes").select("id,market_key,label,point,player,price,result").eq("match_id", m.id).in("result", ["won", "lost"]).limit(1000);
+    const { data: os } = await db.from("outcomes").select("id,market_key,label,point,player,price").eq("match_id", m.id).neq("market_key", "live").limit(1000);
+    // the real game as a one-game "simulation", so each line is graded the same way the model counts it (results are only
+    // recorded for picks someone bet on). A player missing from the box score didn't play: books void those lines.
+    const ev = mod.model.meta?.espn_event; if (!ev) { await mark(0); continue; }
+    const { data: box } = CFG[key].nbaTable ? await db.from("nba_box").select("*").eq("game_id", ev) : await db.from("sim_box").select("player_id,stats").eq("sport", CFG[key].id).eq("game_id", ev);
+    if (!box?.length) continue; // box score not in yet: try again on a later run
+    const real: any = { n: 1, hs: Int32Array.of(Number(m.home_score)), as: Int32Array.of(Number(m.away_score)), index: new Map(), stat: {} };
+    box.forEach((b: any, j: number) => real.index.set(String(b.player_id), j));
+    const val = (b: any, k: string) => { const st = b.stats ?? b; if (k === "td" && st.td == null) return Number(st.rtd || 0) + Number(st.retd || 0); return Number(st[k] || 0); };
+    for (const k of new Set([...Object.keys(box[0].stats ?? box[0]), "td", "sv", "pts", "reb", "ast", "tpm", "stl", "blk", "tov", "g", "a", "sog", ...["pyd","ptd","pint","patt","pcmp","ryd","rtd","ratt","rec","reyd","retd","tgt"]]))
+      real.stat[k] = Float64Array.from(box, (b: any) => val(b, k));
     const pick = (os ?? []).filter((o: any) => A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
       && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label)));
-    if (pick.some((o: any) => o.result == null)) continue;
     const game = A.fromJSON(mod.model), ix = A.playerIndex(game), res = A.simulate(game, 3000, { seed: 77 });
     // the market when the model was built: implied chances of both sides, without the bookmaker's margin
     const inp: any[] = (() => { try { return JSON.parse(mod.inputs || "[]"); } catch { return []; } })();
@@ -386,9 +395,11 @@ async function check(key: string, limit = 2) {
     const L: any[] = [];
     for (const o of pick) {
       const leg = A.legFor(o, m, ix); if (!leg) continue; const h = A.legHits(res, leg); if (!h) continue;
+      if (leg.player != null && !real.index.has(String(leg.player))) continue;
+      const r = A.legHits(real, leg); if (!r || r[0] === 2) continue;
       const pt = o.market_key === "spreads" ? -Number(o.point) : Number(o.point);
       const a = imp(o.market_key, o.player ?? "", o.label, Number(o.point)), b = imp(o.market_key, o.player ?? "", other(o), o.market_key === "spreads" ? pt : Number(o.point));
-      L.push({ o, h, p: A.chance(h), mkt: a && b ? a / (a + b) : null, hit: o.result === "won" ? 1 : 0 });
+      L.push({ o, h, p: A.chance(h), mkt: a && b ? a / (a + b) : null, hit: r[0] === 1 ? 1 : 0 });
     }
     const pairs: Record<string, { n: number; mb: number; ind: number; ab: number }> = {};
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
