@@ -385,14 +385,18 @@ async function run(only: string | null) {
 // Kalshi's daily price for a market, as [unix day, chance %] (the midpoint of the closing bid and ask), cached in
 // fut_history for 6 hours. Polymarket's history isn't reachable from here, so its picks have no chart.
 const HIST_TTL_MS = 6 * 3600e3, HIST_DAYS = 150;
-export function histDays(candles: any[]) {
+// Series that hardly trade: a lone trade far from any quote draws a crash that never happened. Their charts use quoted days
+// only (buyer and seller close), and start after the last break of over a week.
+const THIN = ["KXSOCRICKETQUAL"];
+export function histDays(candles: any[], thin = false) {
   const out: [number, number][] = [];
   for (const k of candles ?? []) {
     const b = n(k?.yes_bid?.close_dollars), a = n(k?.yes_ask?.close_dollars), p = n(k?.price?.close_dollars);
-    const mid = b != null && a != null && a > 0 && a - b <= 0.2 ? (a + b) / 2 : p;
+    const mid = b != null && a != null && a > 0 && a - b <= 0.2 ? (a + b) / 2 : thin ? null : p;
     if (mid == null || !(mid >= 0) || mid > 1) continue;
     const day = Math.floor(Number(k.end_period_ts) / 86400) - 1; // the candle for a day ends at the next midnight (UTC)
     if (out.length && out[out.length - 1][0] === day) out.pop();
+    if (thin && out.length && day - out[out.length - 1][0] > 7) out.length = 0;
     out.push([day, Math.round(mid * 1000) / 10]);
   }
   return out;
@@ -417,7 +421,7 @@ async function history(exts: string[], ttlMs = HIST_TTL_MS) {
         get(`${KALSHI}/markets/${t}`).catch(() => null)]);
       if (!d) continue;
       // the day in progress isn't a candle yet: its point is the price now
-      const days = histDays(d.candlesticks), x = mk?.market, b = n(x?.yes_bid_dollars), a = n(x?.yes_ask_dollars);
+      const days = histDays(d.candlesticks, THIN.includes(t.split("-")[0])), x = mk?.market, b = n(x?.yes_bid_dollars), a = n(x?.yes_ask_dollars);
       if (x?.status === "active" && b != null && a != null && a > 0 && a - b <= 0.2) { const td = todayET(); while (days.length && days[days.length - 1][0] >= td) days.pop(); days.push([td, Math.round((a + b) / 2 * 1000) / 10]); }
       await db.from("fut_history").upsert({ ext: t, at: new Date().toISOString(), days });
       done++;
