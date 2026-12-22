@@ -1939,7 +1939,7 @@ async function openGame(id){
   }
   S.outs = await loadOutcomes(id); render();
   formLoad([id]).then(ch=>{ if (ch && S.game?.id===id) render(); });
-  if (!started(S.game)){
+  if (!started(S.game) && !soc(S.game)){ // soccer's prices are kept fresh by its own function
     const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'event', match_id:id } });
     if (S.game?.id !== id) return;
     if (error) S.gameNote = 'Couldn’t refresh all markets right now — showing the latest saved odds.';

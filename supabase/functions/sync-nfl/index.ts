@@ -690,6 +690,7 @@ async function sync(sp: Sport) {
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
+  if (["soccer", "cricket"].includes(m.sport_key)) return { skipped: "priced by its own function" };
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
 
