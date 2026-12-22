@@ -505,8 +505,7 @@
   .wtag{display:inline-block;font:700 10px/1 var(--ui,inherit);letter-spacing:.5px;padding:3px 6px;border-radius:5px;margin-right:6px;vertical-align:1px;background:var(--line);color:var(--text);font-style:normal}.wtag.inj{background:var(--danger);color:#fff}.wtag.fit{background:none;border:1px solid currentColor;color:var(--warn)}
   .mvft{font-family:var(--num);font-weight:700;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.mvft s{text-decoration:none;color:var(--muted)}.mvft i{font-style:normal;color:var(--muted);margin:0 5px}
   .card>.mvrow:first-child{border-top:0;padding-top:4px}
-  .dmore{display:block;margin:8px 4px 0 auto;background:none;border:0;color:var(--text);font-weight:600;font-size:13px;padding:8px 0}.ldots{text-align:center;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding:3px 0}
-  .nearh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.nearh b{font-family:var(--num);font-weight:700;font-size:40px;line-height:1}.nearh span{font-size:13px;font-weight:600}
+  .dmore{display:block;margin:8px 4px 0 auto;background:none;border:0;color:var(--text);font-weight:600;font-size:13px;padding:8px 0}
   .prow .popbar{margin-top:6px}.popbar.blue i{background:var(--blue,#8AB4FF)}.prow .t small{display:block}
   nav.tabs .tb.show{display:block}.tb.bump{animation:pop .4s var(--spring)}
   /* bet cards */
@@ -709,9 +708,18 @@
   .lrow.me{background:color-mix(in srgb,var(--accent) 10%,transparent);margin:0 -14px;padding-left:14px;padding-right:14px}
   .mvd{font-style:normal;font-size:12px;font-weight:600}.mvd.up{color:var(--accent-ink)}.mvd.dn{color:var(--danger)}
   .card.you{outline:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
-  .pod{display:flex;align-items:flex-end;gap:8px;padding:14px 6px 0;margin-bottom:8px}.pod>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
-  .pod small{font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis}.pod .blk{width:100%;background:var(--card);border-radius:12px 12px 0 0;text-align:center;padding-top:6px;font-size:24px;color:var(--muted);margin-top:4px}
-  .pod .p1 .blk{height:84px}.pod .p2 .blk{height:56px}.pod .p3 .blk{height:40px}.pod .p1 .fav{width:44px;height:44px;font-size:20px}
+  .spot{margin:12px 0 8px;border-radius:16px;overflow:hidden;background:var(--card);box-shadow:var(--shadow)}.spot i{font-style:normal;font-weight:800;line-height:1;flex:none}
+  .spot .plink{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;text-decoration:none}
+  .spot .s1{display:flex;align-items:center;gap:14px;padding:14px 16px;background:#FBBF24;color:#101114}.spot .s1 i{font-size:76px;line-height:.82}.spot .s1 span{flex:1;min-width:0}.spot .s1 small{display:block;font-size:12px;font-weight:700}
+  .spot .s1 .plink{color:#101114;font-family:var(--num);font-weight:800;font-size:26px;line-height:30px}.spot .s1 b{font-size:32px;line-height:1;font-weight:800}
+  .spot .s23{display:flex}.spot .s23>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:11px 12px}.spot .s23>div+div{border-left:1px solid var(--line)}.spot .s23>.me{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .spot .s23 i{font-size:26px}.spot .s23 span{min-width:0}.spot .s23 .plink{font-weight:600;font-size:14px}.spot .s23 .xnum{display:block;font-size:20px;line-height:1.1}
+  .lb100 .rk,.lbme .rk{width:30px}
+  .lrow .t .plink{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rankpill{position:fixed;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom));z-index:14;display:flex;justify-content:center;pointer-events:none}.hasbar .rankpill{bottom:calc(136px + env(safe-area-inset-bottom))}
+  .rankpill button{pointer-events:auto;display:flex;align-items:center;gap:10px;height:50px;padding:0 14px 0 20px;border:0;border-radius:25px;background:var(--accent);color:var(--onaccent);box-shadow:0 6px 22px rgba(0,0,0,.4);font-weight:700;font-size:15px}.rankpill b{font-size:22px;font-weight:800}
+  .rankpill svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.hasbar main:has(.rankpill){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
+  .lbme h2{font-size:40px;line-height:1;margin:0}.lbme>p{margin:6px 0 0;font-size:14px;line-height:1.45}.lbme .near{margin:12px 0}.lbme .near .lrow.me{margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px}
   .mini{border:0;border-radius:10px;padding:9px 12px;min-height:36px;font-weight:700;font-size:12px;white-space:nowrap;background:var(--card2);color:var(--text);display:inline-flex;align-items:center;gap:4px}
   .mini.on{background:var(--accent);color:var(--onaccent)}.mini.dark{background:#101114;color:#F3F1EC}.mini i{font-style:normal}
   .xadd{display:flex;gap:8px;margin-bottom:8px}.xadd .xin{margin:0;flex:1}
@@ -4456,7 +4464,7 @@ function fadeView(){ const v=$('#view'); v.classList.remove('fade'); void v.offs
     ptr.style.opacity=''; ptr.style.transform=''; }); }
 
 // ---------- extras: leaderboard, friends, leagues, feed, duels, game info, notes, onboarding, limits ----------
-const X = { lb:null, lbPeriod:'week', lbMetric:'profit', lbScope:'all', pop:null, feed:null, fr:null, leagues:null, league:null, duels:null, duel:null,
+const X = { lb:null, lbPeriod:'all', lbMetric:'profit', lbScope:'all', pop:null, feed:null, fr:null, leagues:null, league:null, duels:null, duel:null,
   limits:null, info:{}, infoOpen:false, tags:new Set(), copied:null, edit:null, chal:null, lgMode:'join', intro:0, coach:-1, seen:0, close:null, myRx:null, rxOpen:null, lgTab:'standings', chat:null, chatJ:null };
 const DEF_TAGS = ['Gut feel','Research','Tailing','Hedge'];
 const KIND = { day:'One-day duel', sunday:'Sunday showdown', week:'Full week', pickem:'Pick’em' };
@@ -4493,52 +4501,61 @@ const lbVal = (v, metric) => metric==='win' ? Math.round(v)+'%' : pct1(v);
 const ptsGap = d => Math.abs(d).toFixed(1)+' pts';
 function lbList(rows, metric, scoped, from=0){
   const ranked = lbRank(rows, metric, scoped), was = metric==='win' ? [] : lbRank(rows, metric, scoped, true).map(r=>r.name);
-  return ranked.slice(from).map((r,i)=>{ const k=i+from, p=was.indexOf(r.name), d = p<0 || !r.prev_n ? 0 : p-k;
+  return ranked.slice(from, LB_TOP).map((r,i)=>{ const k=i+from, p=was.indexOf(r.name), d = p<0 || !r.prev_n ? 0 : p-k;
     return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}${r.me?' · you':''}</button><small>${r.w}–${r.l} · ${r.n} bet${r.n===1?'':'s'}</small></span>
       ${d ? `<i class="mvd ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</i>` : ''}${pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric))}</div>`; }).join('');
 }
+// periods: seasons differ between sports, so the board runs over all time, the calendar month or the week
+const LB_PER = [['all','All time'],['month','Month'],['week','Week']], LB_TOP = 100;
+const lbSince = () => X.lbPeriod==='week' ? 'this week (resets Tuesday)' : X.lbPeriod==='month' ? 'this month (resets on the 1st)' : '';
+// first place on a gold banner, second and third under it; takes rows that already carry v
+function lbSpot(rows, metric, title){
+  const nm = r => `<button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button>`, val = r => pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric)), [a, b, c] = rows;
+  const half = (r, k) => `<div class="${r.me?'me':''}"><i class="cond tz-${k===2?'s':'b'}">${k}</i><span>${nm(r)}${val(r)}</span></div>`;
+  return `<section class="spot" aria-label="Top ${Math.min(3, rows.length)}"><div class="s1"><i class="cond">1</i><span><small>${title}</small>${nm(a)}</span><b class="cond">${lbVal(a.v, metric)}</b></div>${b ? `<div class="s23">${half(b, 2)}${c ? half(c, 3) : ''}</div>` : ''}</section>`;
+}
+const lbTitle = m => m==='profit' ? { all:'All-time leader', month:'This month’s leader', week:'This week’s leader' }[X.lbPeriod] : m==='win' ? 'Best win rate' : 'Best return per $ bet';
 function renderLeadersAll(){
-  const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp') + xseg([['profit','Bankroll %'],['roi','Per $ bet'],['win','Win rate']], X.lbMetric, 'lbm')
+  const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg(LB_PER, X.lbPeriod, 'lbp') + xseg([['profit','Bankroll %'],['roi','Per $ bet'],['win','Win rate']], X.lbMetric, 'lbm')
     + xseg([['all','Everyone'],['friends','Friends']], X.lbScope, 'lbs');
   if (!X.lb) return segs + wait;
   const m = X.lbMetric, scoped = X.lbScope!=='all', ranked = lbRank(X.lb, m, scoped), me = X.lb.find(r=>r.me), at = ranked.findIndex(r=>r.me);
-  const head = { profit:['Return on starting bankroll', X.lbPeriod==='week'?'resets Tuesday':''], roi:['Return per dollar bet', LB_MIN+'+ settled bets to rank'], win:['Win rate', LB_MIN+'+ settled bets to rank'] }[m];
+  const head = { profit:['Return on starting bankroll', X.lbPeriod==='week'?'resets Tuesday':X.lbPeriod==='month'?'resets on the 1st':''], roi:['Return per dollar bet', LB_MIN+'+ settled bets to rank'], win:['Win rate', LB_MIN+'+ settled bets to rank'] }[m];
   let youCard;
-  if (at>=0){ const up = ranked[at-1]; youCard = `<div class="card you"><div class="lrow" style="border:0">${fav(me.name,true)}<span class="t"><b>You are ${ord(at+1)}</b><small>${
+  if (at>=0){ const up = ranked[at-1]; youCard = `<div class="card you"><div class="lrow" style="border:0">${fav(me.name,true)}<span class="t"><b>You are ${ord(m==='profit' && me.pos || at+1)}</b><small>${
       !up ? 'Top of the board' : m==='profit' ? `${ptsGap(up.v-ranked[at].v)} behind ${esc(up.name)}` : `Next: ${esc(up.name)} at ${lbVal(up.v,m)}`}</small></span>${pm(m==='win'?0:ranked[at].v, lbVal(ranked[at].v, m))}</div></div>`; }
   else youCard = `<div class="card you"><div class="lrow" style="border:0">${fav(me?.name || S.login || '?', true)}<span class="t"><b>Not ranked yet</b><small>${
       !S.login ? 'Sign in to appear here' : m==='profit' ? 'Your first settled bet puts you on the board' : `${Math.max(1, LB_MIN-(me?.n||0))} more settled bet${LB_MIN-(me?.n||0)===1?'':'s'} to rank`}</small></span></div></div>`;
   if (!ranked.length) return segs + `<div class="empty"><b>Nobody on the board yet</b>${scoped ? 'Your friends have no settled bets in this period.' : 'Rankings appear once bets are graded.'}</div>` + youCard;
-  const pod = ranked.length>=3 ? `<div class="pod">${[1,0,2].map(i=>{ const r=ranked[i]; return `<div class="p${i+1}">${fav(r.name, r.me)}<small>${esc(r.name)}</small>${pm(m==='win'?0:r.v, lbVal(r.v,m))}<div class="blk cond">${i+1}</div></div>`; }).join('')}</div>` : '';
+  const pod = ranked.length>=3 ? lbSpot(ranked.slice(0,3), m, lbTitle(m)) : '';
   const rest = lbList(X.lb, m, scoped, pod ? 3 : 0);
   return segs + pod + (rest ? `<div class="card"><div class="lmh"><span>${head[0]}</span><span class="muted small">${head[1]}</span></div>${rest}</div>` : '') + youCard
     + '<p class="disclaimer">Counts settled bets only. Bankroll % is profit as a share of each player’s starting bankroll, so players who start with different amounts compare fairly. Play money.</p>';
 }
 
+// the ranked players in order; pos is the true place, also for someone past the rows the server sends
+const lbRanked = () => (X.lb || []).filter(r=>r.pos).map(r=>({ ...r, v:Math.round(Number(r.profit)/(Number(r.start) || 100)*1000)/10 })).sort((a,b)=>a.pos-b.pos);
+const lbRow = r => `<div class="lrow ${r.me?'me':''}"><span class="rk">${r.pos}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
 function renderLeaders(){
   if (X.lbAll) return renderLeadersAll();
-  const per = xseg([['week','This week'],['season','Season'],['all','All time']], X.lbPeriod, 'lbp'), view = xseg([['top','Top'],['near','Around you']], X.lbView || 'top', 'lbv');
-  if (!X.lb) return view + per + wait;
-  const ranked = lbRank(X.lb, 'profit', false), was = lbRank(X.lb, 'profit', false, true).map(r=>r.name), at = ranked.findIndex(r=>r.me), me = X.lb.find(r=>r.me);
-  const moved = (r, k) => { const p = was.indexOf(r.name); return p<0 || !r.prev_n ? 0 : p-k; };
-  const row = (r, k) => `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
-  const all = `<button class="dmore" data-lball="1">All ${ranked.length} player${ranked.length===1?'':'s'} ›</button>`;
-  const foot = `<p class="disclaimer">Ranked by return on starting bankroll from settled bets${X.lbPeriod==='week'?' this week (resets Tuesday)':X.lbPeriod==='season'?' this season':''}. Play money.</p>`;
-  const unranked = `<div class="card you"><div class="lrow" style="border:0">${fav(me?.name || S.login || '?', true)}<span class="t"><b>Not ranked yet</b><small>${!S.login ? 'Sign in to appear here' : 'Your first settled bet puts you on the board'}</small></span></div></div>`;
-  if (!ranked.length) return view + per + '<div class="empty"><b>Nobody on the board yet</b>Rankings appear once bets are graded.</div>' + unranked;
-  if ((X.lbView || 'top')==='top'){
-    const top = ranked.slice(0,5).map(row).join('');
-    return view + per + `<div class="card">${top}${at>=5 ? `<div class="ldots" aria-hidden="true">· · ·</div>${row(ranked[at], at).replace('class="lrow me"','class="lrow me" style="border-top:0"')}` : ''}</div>` + (at<0 ? unranked : '') + all + foot;
-  }
-  if (at<0) return view + per + unranked + all + foot;
-  const d = moved(ranked[at], at), up = ranked[at-1], dn = ranked[at+1], gap = (a,b) => ptsGap(a.v-b.v);
-  const head = `<div class="card"><div class="nearh"><b>${ord(at+1)}</b>${d ? `<span class="${d>0?'pos':'neg'}">${d>0?'up':'down'} ${Math.abs(d)} place${Math.abs(d)===1?'':'s'} since yesterday</span>` : '<span class="muted">same place as yesterday</span>'}</div>
-    <small class="muted">${[up ? `${gap(up,ranked[at])} behind ${ord(at)}` : 'Top of the board', dn ? `${gap(ranked[at],dn)} ahead of ${ord(at+2)}` : ''].filter(Boolean).join(' · ')}</small></div>`;
-  const from = Math.max(0, Math.min(at-2, ranked.length-5)), near = ranked.slice(from, from+5).map((r,i)=>row(r, from+i)).join('');
-  const climb = ranked.map((r,k)=>({ r, d: moved(r,k) })).filter(x=>x.d>0).sort((a,b)=>b.d-a.d)[0], lead = ranked[0];
-  const wk = `<div class="card"><div class="lmh"><span>${X.lbPeriod==='week'?'This week':X.lbPeriod==='season'?'This season':'All time'}</span></div>${climb ? `<div class="lrow"><span class="t"><b>Biggest climber</b><small>${esc(climb.r.name)} · up ${climb.d} place${climb.d===1?'':'s'} since yesterday</small></span>${pm(climb.r.v, lbVal(climb.r.v,'profit'))}</div>` : ''}
-    <div class="lrow"><span class="t"><b>Leader</b><small>${esc(lead.name)}${lead.me?' · you':''}</small></span>${pm(lead.v, lbVal(lead.v,'profit'))}</div></div>`;
-  return view + per + head + `<div class="card">${near}</div>` + wk + all + foot;
+  const per = xseg(LB_PER, X.lbPeriod, 'lbp');
+  if (!X.lb) return per + wait;
+  const ranked = lbRanked(), top = ranked.filter(r=>r.pos<=LB_TOP), me = ranked.find(r=>r.me), rest = top.slice(3);
+  // outside the top 100, or not ranked yet: a button that stays above the tabs
+  const pill = me && me.pos<=LB_TOP ? '' : `<div class="rankpill"><button data-lbme="1" aria-haspopup="dialog">Your ranking${me ? `<b class="cond">${ord(me.pos)}</b>` : ''}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>`;
+  const more = '<button class="dmore" data-lball="1">Friends, win rate and more ›</button>';
+  if (!top.length) return per + `<div class="empty"><b>Nobody on the board yet</b>Rankings appear once bets ${X.lbPeriod==='all' ? 'are graded' : `are graded ${lbSince().split(' (')[0]}`}.</div>` + more + pill;
+  return per + lbSpot(top.slice(0,3), 'profit', lbTitle('profit')) + (rest.length ? `<div class="card lb100">${rest.map(lbRow).join('')}</div>` : '') + more
+    + `<p class="disclaimer">Top ${LB_TOP} by return on starting bankroll from settled bets${lbSince() ? ' '+lbSince() : ''}. Play money.</p>` + pill;
+}
+// the panel behind the button: your place and the players around you
+function lbMe(){
+  const ranked = lbRanked(), at = ranked.findIndex(r=>r.me), close = '<button class="btn ghost" id="dlgClose" style="margin-top:10px">Close</button>';
+  if (at<0) return openDlg(`<div class="lbme"><h2 class="cond">Not ranked yet</h2><p>${!S.login ? 'Sign in to appear on the leaderboard.' : `Your first settled bet ${X.lbPeriod==='all' ? '' : lbSince().split(' (')[0]+' '}puts you on the board.`}</p>${close}</div>`);
+  const me = ranked[at], up = ranked[at-1], last = ranked.find(r=>r.pos===LB_TOP), gap = r => `<b>${ptsGap(r.v-me.v)}</b>`;
+  const near = ranked.filter(r=>Math.abs(r.pos-me.pos)<=3).map(lbRow).join('');
+  const line = [up && `${gap(up)} behind ${ord(up.pos)}`, last && last!==up && `${gap(last)} from the top ${LB_TOP}`].filter(Boolean).join(' and ');
+  openDlg(`<div class="lbme"><h2 class="cond">${ord(me.pos)}</h2><p class="muted">of ${me.total} players ${X.lbPeriod==='all' ? 'all time' : lbSince().split(' (')[0]}</p><div class="near">${near}</div>${line ? `<p>You’re ${line}.</p>` : ''}${close}</div>`);
 }
 
 // ----- 3b. most-picked -----
@@ -4582,7 +4599,7 @@ function renderTop(){
   }
   const ranked = lbRank(X.lb, 'profit', false), at = ranked.findIndex(r=>r.me);
   const lrow = (r, k) => `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${r.me ? 'You' : esc(r.name)}</button></span>${pm(r.v, lbVal(r.v,'profit'))}</div>`;
-  if (ranked.length) html += sec('LEADERS', 'leaders', 'Leaders') + `<div class="card">${ranked.slice(0,3).map(lrow).join('')}${at>=3 ? lrow(ranked[at], at) : ''}</div>`;
+  if (ranked.length) html += sec('LEADERS', 'leaders', 'Leaders') + `<div class="card">${ranked.slice(0,3).map(lrow).join('')}${at>=3 ? lrow(ranked[at], (ranked[at].pos || at+1)-1) : ''}</div>`;
   if (X.pop.length) html += sec('MOST BET', 'popular', 'Popular') + `<div class="card">${X.pop.slice(0,4).map(popRow).join('')}</div>`;
   return html || '<div class="empty"><b>Nothing to show yet</b>Line moves, the leaderboard and the most-bet picks appear here as the week gets going.<br><button class="btn ghost" data-tab="games">All games ›</button></div>';
 }
@@ -7074,7 +7091,7 @@ async function eClick(t){
     for (const o of os) if (!S.slip.some(x=>x.id===o.id)){ const j = S.slip.findIndex(x=>legKey(x)===legKey(o)); if (j >= 0) S.slip[j] = o; else S.slip.push(o); }
     S.slipMode = 'parlay'; $('#slip').classList.add('open'); syncSlip(); sfx('add', S.slip.length); softRender(viewKey()); return true; }
   if (d.ehi){ S.tab = 'bets'; S.bview = 'graphs'; S.range = 'all'; S.scrub = null; S.ppage = null; fadeView(); render(); window.scrollTo(0, 0); return true; }
-  if (d.efr){ S.tab = 'discover'; S.dview = 'leaders'; X.lbScope = 'friends'; X.lbPeriod = 'week'; X.lbMetric = 'profit'; X.lb = null; fadeView(); render(); window.scrollTo(0, 0); await xLoadLb(); render(); return true; }
+  if (d.efr){ S.tab = 'discover'; S.dview = 'leaders'; X.lbAll = true; X.lbScope = 'friends'; X.lbPeriod = 'week'; X.lbMetric = 'profit'; X.lb = null; fadeView(); render(); window.scrollTo(0, 0); await xLoadLb(); render(); return true; }
   if (d.eweek || d.ppageGo){ S.tab = 'profile'; S.ppage = d.eweek ? 'week' : d.ppageGo; S.game = null; fadeView(); render(); window.scrollTo(0, 0); return true; }
   if (d.achd){ achDlg(d.achd); return true; }
   if (d.yr){ t.disabled = true; try { await yrShare(d.yr); } finally { t.disabled = false; } return true; }
@@ -7789,7 +7806,7 @@ async function xClick(t){
   if (await mClick(t)) return true;
   if (await yClick(t)) return true;
   if (await xClick2(t)) return true;
-  if (d.lbv){ X.lbView=d.lbv; render(); }
+  if (d.lbme) lbMe();
   else if (d.lball){ X.lbAll = d.lball==='1'; if (!X.lbAll && (X.lbScope!=='all' || X.lbMetric!=='profit')){ X.lbScope='all'; X.lbMetric='profit'; X.lb=null; render(); await xLoadLb(); } render(); window.scrollTo(0,0); }
   else if (d.popv){ X.popView=d.popv; render(); }
   else if (d.lbp || d.lbm || d.lbs){ if (d.lbm){ X.lbMetric=d.lbm; render(); return true; } if (d.lbp) X.lbPeriod=d.lbp; else X.lbScope=d.lbs; X.lb=null; render(); await xLoadLb(); render(); }
