@@ -49,6 +49,9 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Sound effects generated in the browser (no audio files): picks climb a chord as a parlay grows, plus sounds for placing a bet, odds changes, wins, losses, refunds, the bankroll counting and a kickoff whistle; on/off switch and volume in Profile › Sound
 - Interface: one accent color (`--accent` in `index.html`), team badges, collapsing header, icon tab bar with an open-bets badge, tap-to-expand bet cards, settings-style Profile, messages above the tabs with Undo, pull to refresh, and motion for picks, placing a bet, wins and opening a game (all skipped when the phone asks for reduced motion)
 - Odds movement: ▲/▼ on a price that changed in the last 6 hours (green up, red down), a Line moves card on each game (`line_history`, recorded from the day it was added), and a Movers list (`get_movers`)
+- Slip layout: the stake, return, share of bankroll and Place button stay in view while the picks and charts scroll behind them. A new slip starts at about 2% of the bankroll (rounded to an easy amount), and a stake above the balance can't be placed
+- Monthly rank (`get_season`): this month's profit divided by the starting bankroll, the same number as the month leaderboard. It takes 10 settled bets and at least +10%
+- Movers (`supabase/sql/review_fixes_dec2026.sql`) ignore a market's first hours and one-day price spikes, so a junk opening price is never shown as a big move
 - The slip re-checks prices before placing; if a price moved you see old and new odds and must accept or remove the pick
 - Tapping a pick that is related to one already in a parlay asks: swap, keep, or bet both as singles
 - Share any bet as a ticket image (drawn on a canvas in the browser)
