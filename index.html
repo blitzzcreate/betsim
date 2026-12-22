@@ -525,6 +525,7 @@
   .bcd .pl{display:flex;align-items:center;gap:8px;padding:4px 0;color:var(--text);font-size:12px}.bcd .pl small{color:var(--muted)}
   .bcd .dot{width:10px;height:10px;border-radius:50%;flex:none;box-sizing:border-box;border:2px solid var(--line)}.dot.won{background:var(--good);border-color:var(--good)}.dot.lost{background:var(--danger);border-color:var(--danger)}
   /* profile: settings rows */
+  .tile.wag{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}.tile.wag span{display:flex;align-items:baseline;gap:8px;white-space:nowrap}.tile.wag b{font:700 24px var(--num)}.tile.wag small{color:var(--muted);font-size:13px}.tile.wag em{font-style:normal;font-size:12px;font-weight:600;color:var(--muted)}.tile.wag em.sw-ok{color:var(--accent-ink)}.tile.wag em.sw-no{color:var(--danger)}
   .who{display:flex;align-items:center;gap:12px;padding:6px 4px 10px}.who .av{width:52px;height:52px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font:700 24px var(--num)}
   .who b{display:block;font-size:20px;font-family:var(--num);font-weight:700}.who small{color:var(--muted);font-size:12px}
   .list{background:var(--card);border-radius:16px;overflow:hidden;margin:12px 0}
@@ -2741,7 +2742,7 @@ function renderProfile(){
   const row = (k, label, val, cls='') => `<button class="srow ${cls}" data-ppage="${k}"><span>${label}</span><small>${esc(val)}</small><i aria-hidden="true">›</i></button>`;
   const n = ['kickoff','settled','lines','social'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
   return `<div class="who"><span class="av" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span><div><b>${esc(name)}</b><small>${S.login ? '@'+esc(S.login) : 'Not signed in'} · ${S.bets.length} bet${S.bets.length===1?'':'s'}</small></div></div>
-    ${engProfile(row)}<div class="list">${row('account','Account', S.login || 'Set up sign-in')}${row('move','Move to another phone','')}</div>
+    ${wagCard(myWagered())}${engProfile(row)}<div class="list">${row('account','Account', S.login || 'Set up sign-in')}${row('move','Move to another phone','')}</div>
     ${xProfileRows(row)}
     <div class="list">${row('explain','Explain the bets', EX.on ? 'On' : 'Off')}${row('notify','Notifications', n ? n+' on' : 'Off')}${row('sound','Sound & vibration', (SND.on ? ({low:'Low',med:'Medium',high:'High'})[SND.vol] : 'Sound off') + (HAP.on ? '' : ' · no vibration'))}${row('look','Appearance', theme==='auto'?'Match phone':theme==='light'?'Light':'Dark')}${row('odds','Odds format', S.fmt==='american'?'American':'Decimal')}</div>
     <div class="list">${row('reset','Balance & start over', money(S.player?.balance ?? 0))}</div>
@@ -5921,6 +5922,12 @@ function myStats(){
   const m = new Map(); for (const x of done) m.set(betType(x), (m.get(betType(x)) || 0) + 1);
   return { w, l: done.length-w, n: done.length, ret: st > 0 ? done.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0)/st*100 : 0, fav: [...m].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—' };
 }
+// every stake ever placed (open bets too, refunds not), and the return on the settled ones; get_profile counts it the same way
+function myWagered(){
+  const all = S.bets.filter(x=>x.status!=='void'), done = all.filter(x=>x.status==='won' || x.status==='lost'), sum = (l, f) => l.reduce((a, x)=>a + f(x), 0), st = sum(done, x=>Number(x.stake));
+  return { wagered: sum(all, x=>Number(x.stake)), roi: st ? sum(done, x=>Number(x.payout) - Number(x.stake))/st*100 : null };
+}
+const wagCard = ({ wagered, roi }) => `<div class="tile wag"><small>Total wagered</small><span><b>${f$(Number(wagered) || 0)}</b>${roi==null ? '' : `<em class="${Number(roi)>=0.05?'sw-ok':Number(roi)<=-0.05?'sw-no':''}">${pct1(Number(roi))} on bets</em>`}</span></div>`;
 const BADGES = { streak5:['5','5 wins in a row'], parlay:['P','Parlay hit'], bets25:['25','25 settled bets'], beatbot:['B','Ahead of the Coin-Flip Bot'] };
 const stWord = s => s==='won' ? 'Won' : s==='lost' ? 'Lost' : s==='void' ? 'Refunded' : s==='cashed' ? 'Cashed out' : 'Open', stCls = s => s==='won' ? 'sw-ok' : s==='lost' ? 'sw-no' : '';
 function renderPrivacy(){
@@ -5932,7 +5939,7 @@ function renderPrivacy(){
   return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${me.w}–${me.l} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
     <div class="card">${sw('is_public','Public profile','Anyone with your link can see the items you switch on').replace('swrow"','swrow" style="border-top:0"')}</div>
     ${dis ? `<div class="card frnote">${visIc('people', 20)}<span><small>${nf ? `Your ${nf} friend${nf===1?'':'s'} can` : 'Friends you accept can'} see your profile even while it is private.</small></span></div>` : ''}
-    <div class="card"><div class="lmh"><span>${dis ? 'What your friends can see' : 'What others can see'}</span></div>${sw('show_record','Record and return','Wins, losses, percentage return and badges')}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts')}${sw('show_picks','Picks','Shown after the game kicks off')}${sw('show_stakes','Stake sizes','How much you put on each bet',!P.show_picks)}${sw('show_friends','Friends','Usernames of your friends')}</div>
+    <div class="card"><div class="lmh"><span>${dis ? 'What your friends can see' : 'What others can see'}</span></div>${sw('show_record','Record and return','Wins, losses, percentage return, total wagered and badges')}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts')}${sw('show_picks','Picks','Shown after the game kicks off')}${sw('show_stakes','Stake sizes','How much you put on each bet',!P.show_picks)}${sw('show_friends','Friends','Usernames of your friends')}</div>
     <div class="cchips"><button class="on" data-prof="${esc(S.login)}">Preview my page</button><button id="profCopy" ${dis?'disabled':''}>Copy link</button></div>
     <p class="disclaimer">Picks stay hidden until kickoff so nobody can copy them. Switching the profile off hides the page from everyone except your friends straight away. Your balance is never shown.</p>`;
 }
@@ -5954,17 +5961,17 @@ function renderPub(){
   const graph = gv && gv.length > 1 ? `${yLines([{ v:gv, col:'var(--accent-ink)', w:3 }], 100, `${P.name}’s bankroll over time`, 110)}<div class="pjr" style="border:0;padding:0;font-size:12px"><span>Start</span><span>Now · ${end>=0?'up':'down'} ${Math.abs(end).toFixed(1).replace('.0','')}% from the start</span></div>` : '';
   const head = `<div class="card"><div class="lrow" style="border:0;padding:0"><span class="fav big" aria-hidden="true">${esc(P.name.slice(0,2).toUpperCase())}</span><span class="t"><b class="cond" style="font-size:24px;line-height:1">${esc(P.name.toUpperCase())}</b><small>Playing since ${new Date(P.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${P.n} settled bet${P.n===1?'':'s'}</small></span></div>${acts}${graph}</div>`;
   const n = (P.w ?? 0) + (P.l ?? 0), wr = n ? Math.round(P.w/n*100)+'%' : '—';
-  const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${P.w}–${P.l}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>` : '';
+  const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${P.w}–${P.l}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>${P.wagered != null ? wagCard(P) : ''}` : '';
   const badges = P.badges?.length ? `<div class="card"><div class="gcap">BADGES</div><div class="badges">${P.badges.filter(b=>BADGES[b]).map(b=>`<div><i>${BADGES[b][0]}</i><small>${BADGES[b][1]}</small></div>`).join('')}</div></div>` : '';
   const me = myStats(), favName = k => !k ? '—' : k==='parlay' ? 'Parlays' : betType({ market_key:k });
   const h2 = (k, a, b) => `<div class="h2h"><b>${a}</b><small>${k}</small><b>${b}</b></div>`;
-  const cmp = !P.own && P.w != null ? `<div class="card"><div class="h2h" style="border:0"><b>${esc(P.name)}</b><small></small><b>You</b></div>${h2('Return', pctTxt(Number(P.ret)), pctTxt(me.ret))}${h2('Record', `${P.w}–${P.l}`, `${me.w}–${me.l}`)}${h2('Win rate', wr, me.n ? Math.round(me.w/me.n*100)+'%' : '—')}${h2('Favourite bet', esc(favName(P.fav)), esc(me.fav))}</div>` : '';
+  const cmp = !P.own && P.w != null ? `<div class="card"><div class="h2h" style="border:0"><b>${esc(P.name)}</b><small></small><b>You</b></div>${h2('Return', pctTxt(Number(P.ret)), pctTxt(me.ret))}${h2('Record', `${P.w}–${P.l}`, `${me.w}–${me.l}`)}${P.wagered != null ? h2('Wagered', f$(Number(P.wagered)), f$(myWagered().wagered)) : ''}${h2('Win rate', wr, me.n ? Math.round(me.w/me.n*100)+'%' : '—')}${h2('Favourite bet', esc(favName(P.fav)), esc(me.fav))}</div>` : '';
   const both = P.both?.length ? `<div class="card"><div class="gcap">GAMES YOU BOTH BET</div>${P.both.map(g=>`<div class="bvr"><small>${esc(vs(g))} · ${new Date(g.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small><div><span><b>${esc(fullSel({ market_key:g.t_market, label:g.t_label, player:g.t_player, point:g.t_point }))}</b> <b class="${stCls(g.t_status)}">${stWord(g.t_status)}</b></span><span class="bb">You: ${esc(fullSel({ market_key:g.m_market, label:g.m_label, player:g.m_player, point:g.m_point }))} <b class="${stCls(g.m_status)}">${stWord(g.m_status)}</b></span></div></div>`).join('')}</div>` : '';
   const picks = P.picks ? `<div class="card"><div class="lmh"><span>Recent picks</span><span class="muted small">${P.shows?.stakes ? 'with stakes' : 'amounts hidden'}</span></div>${P.picks.length ? P.picks.map(p=>{ const t = pick(p);
       return `<div class="lrow"><span class="t"><b>${esc(t.sel)} <span class="muted">${fmtOdds(p.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(p))}${p.stake != null ? ' · '+f$(Number(p.stake))+' stake' : ''}</small></span><b class="${stCls(p.status)}">${p.stake != null && (p.status==='won'||p.status==='lost') ? signedMoney(Number(p.payout)-Number(p.stake)) : stWord(p.status)}</b></div>`; }).join('')
       : '<p class="muted small" style="margin:6px 0 0">No picks to show yet. Picks appear after kickoff.</p>'}</div>` : '';
   const frs = P.friends?.length ? `<div class="card"><div class="gcap">FRIENDS</div><div class="cchips" style="margin-top:8px">${P.friends.map(f=>`<button data-prof="${esc(f)}">@${esc(f)}</button>`).join('')}</div></div>` : '';
-  return back + top + head + frNote + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A profile shows a username, record and picks after kickoff. It never shows a balance, and stakes only if the player switched them on.</p>`;
+  return back + top + head + frNote + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A profile shows a username, record and picks after kickoff. It also shows the total wagered, never a balance, and the stake on each bet only if the player switched them on.</p>`;
 }
 
 async function yClick(t){
