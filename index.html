@@ -997,6 +997,32 @@
 #slipGuide .exsg{margin-bottom:12px}
 #pageTitle{text-transform:uppercase}
 @media (max-width:350px){.fmv>span{flex-direction:column;align-items:flex-start}.frow .fspark{display:none}}
+  /* watch room */
+  :root{--p0:#0A8A47;--p1:#2563EB;--p2:#C0267E;--p3:#6D3FD9;--p4:#A16207;--p5:#0E7C86;--p6:#C2410C}[data-theme=dark]{--p0:#39F27F;--p1:#5B9BF5;--p2:#F07DB2;--p3:#A58BFF;--p4:#E9B11F;--p5:#4CC9D6;--p6:#FF8A3D}
+  .roomrow{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:left}.roomrow .t{flex:1;min-width:0;display:flex;flex-direction:column}.roomrow b{font-size:19px;line-height:1.1}.roomrow small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.roomrow .chev{font-size:20px;color:var(--muted)}.roomrow .rlive{width:10px;height:10px;border-radius:50%;background:var(--accent-ink);flex:none}
+  .roomlink{border:0;background:none;color:var(--accent-ink);font-weight:700;font-size:14px;min-height:44px;padding:0;margin:2px 0 -8px;display:block}
+  html.roomon{overflow:hidden}
+  #room{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:48;background:var(--bg);color:var(--text)}
+  #room .rmin{position:relative;height:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+  #room button{cursor:pointer}#room button:not(.cond){font-family:inherit}
+  .rmbar{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;padding:6px 16px 0}.rmbar button{width:44px;height:44px;margin-left:-12px;border:0;background:none;color:var(--text);display:grid;place-items:center}.rmbar h1{margin:0;font-size:24px;line-height:1;text-align:center;white-space:nowrap}.rmbar>span{font-size:13px;font-weight:600;color:var(--muted);text-align:right}
+  .rmsc{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto);align-items:center;gap:8px;padding:6px 18px 12px;border-bottom:1px solid var(--line)}.rmsc .s{display:flex;align-items:center;gap:12px}.rmsc .bdg{width:40px;height:40px;border-radius:50%;font-size:14px;flex:none}.rmsc b{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}.rmsc.ck b{font-size:26px}.rmsc .m{text-align:center;font-size:13px;line-height:1.35;font-weight:600}.rmsc .m em{font-style:normal;display:block}.rmsc .m em.lv{color:var(--danger)}.rmsc .m small{font-size:13px;color:var(--muted)}
+  .rmstrip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 14px}.rmstrip::-webkit-scrollbar{display:none}
+  .rmp{flex:1 0 62px;max-width:92px;min-height:70px;border:0;border-radius:12px;background:none;color:var(--text);padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px}.rmp:first-child{margin-left:auto}.rmp:last-child{margin-right:auto}.rmp.on{background:var(--card2)}.rmp .ring{position:relative;width:44px;height:44px;display:grid;place-items:center}.rmp svg{position:absolute;inset:0;transform:rotate(-90deg)}.rmp circle{fill:none;stroke-width:4}.rmp .bg{stroke:var(--line)}.rmp .fg{stroke:var(--c);transition:stroke-dasharray .4s}.rmp .ring i{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif}.rmp>b{font-size:19px;line-height:1;font-variant-numeric:tabular-nums}.rmp>b.w{font-size:16px}
+  .rmsel{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 18px;font-size:13px;line-height:1.4;max-height:86px;overflow-y:auto}.rmsel>div{display:flex;justify-content:space-between;gap:12px}.rmsel .n{min-width:0;overflow-wrap:anywhere}.rmsel .q{color:var(--muted);text-align:right;flex:0 1 auto;max-width:50%}.rmsel .lg{color:var(--muted);font-size:12px;display:block}
+  .rmfeed{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse}#rmList{display:flex;flex-direction:column;gap:9px;padding:10px 14px}
+  .rmplay{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.rmplay .h{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.rmplay p{margin:3px 0 0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.rmplay.sc p{font-weight:600}
+  .rmplay .mv{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px;font-weight:600}.rmplay .mv i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.rmplay .mv small{font-size:12px;font-weight:500;color:var(--muted)}.rmplay .mv b{white-space:nowrap}.rmplay .up{color:var(--good)}.rmplay .dn{color:var(--danger)}
+  .rmplay .rmrxs{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}.rmrxs .cond,.rmrxl .cond{font-size:15px;color:var(--text)}.rmrxl{margin:0;text-align:center;font-size:13px;color:var(--muted)}
+  .rmmsg{display:flex;gap:8px;align-items:flex-end}.rmmsg .av{width:28px;height:28px;flex:none;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;font-size:13px;box-sizing:border-box}.rmmsg>div{max-width:76%}.rmmsg small{font-size:12px;color:var(--muted);margin-left:4px}.rmmsg p{margin:2px 0 0;background:var(--card2);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px;line-height:1.35;overflow-wrap:anywhere;width:fit-content}
+  .rmme{align-self:flex-end;max-width:76%;display:flex;flex-direction:column;align-items:flex-end}.rmme>button{border:0;text-align:left;background:var(--accent);color:var(--onaccent);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;line-height:1.35;font-weight:600;overflow-wrap:anywhere;position:relative}.rmme>button::after{content:'';position:absolute;inset:-5px 0}.rmme small{font-size:12px;color:var(--muted)}.rmme small button{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:12px;min-height:44px;padding:0 6px}
+  .rmnote,.rmempty{margin:0;text-align:center;color:var(--muted);font-size:12px;line-height:1.4;padding:2px 12px}.rmempty{font-size:14px;padding:10px 16px}.rmmore{align-self:center;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--text);font-weight:600;font-size:14px;padding:0 18px}
+  #rmNew{position:absolute;left:50%;bottom:calc(136px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;border:0;border-radius:22px;background:var(--text);color:var(--bg);font-weight:700;font-size:14px;padding:0 18px}
+  #rmFoot{border-top:1px solid var(--line);padding:8px 14px calc(12px + env(safe-area-inset-bottom))}.rmrx{display:flex;gap:6px;margin-bottom:8px}.rmrx button{flex:1 1 auto;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--text);font-size:17px;padding:0 8px;white-space:nowrap}.rmrx button.on{border-color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 22%,var(--card))}
+  .rmin2{display:flex;gap:8px}.rmin2 input{flex:1;min-width:0;height:46px;box-sizing:border-box;border:1px solid var(--muted);border-radius:23px;background:var(--bg);color:var(--text);padding:0 16px;font:400 16px Inter,sans-serif}.rmsend{min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--accent);color:var(--onaccent);font-weight:700;font-size:15px}.rmsend:disabled{opacity:.6}.rmlogin{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+  #room :focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+  @media (max-width:350px){.rmrx button{font-size:15px;padding:0 5px}.rmsc{padding-left:12px;padding-right:12px}.rmsc b{font-size:36px}.rmsc .s{gap:8px}}
+  @media (max-height:480px){.rmrx,.rmsel{display:none}}
 </style>
 </head>
 <body>
@@ -1955,7 +1981,7 @@ async function openGame(id){
   S.game = S.matches.find(m=>m.id===id) || (await sb.from('matches').select('*').eq('id',id).maybeSingle()).data;
   if (!S.game) { location.hash=''; return; }
   S.cat = isLiveGame(S.game) ? 'Game' : S.wantCat || 'Popular'; S.wantCat = null; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote=''; S.ladTeam=null; S.lchart=null;
-  S.hist = []; S.outs = [];
+  S.hist = []; S.outs = []; roomPeek(S.game);
   if (ck(S.game)){ morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`)); return ckOpen(id); }
   morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`));
   sb.from('line_history').select('market_key,label,point,price,at').eq('match_id', id).order('at').order('id').then(r=>{ if (!r.error && S.game?.id===id){ S.hist = r.data; render(); } });
@@ -2360,7 +2386,7 @@ function renderLiveGame(m){
     return `<div class="side ${right?'home':''}" style="background:${c};color:${inkOn(c)}"><small>${home?'HOME':'AWAY'}</small><span class="nm cond ${nm.length>8?'long':''}">${esc(nm)}</span><span class="lsb">${sc(v)}</span></div>`; };
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero lhead"><div class="split" style="height:150px">${soc(m) ? side(m.home, g.hs, true, false) + side(m.away, g.as, false, true) : side(m.away, g.as) + side(m.home, g.hs, true)}<span class="lclock"><span class="live">●</span> ${esc(g.detail || 'Live')}</span></div>
-    ${last ? `<div class="gbody"><p class="lplay">${esc(last)}</p></div>` : ''}</article>`;
+    ${last ? `<div class="gbody"><p class="lplay">${esc(last)}</p></div>` : ''}</article>` + roomRow(m);
   if (!L.length) return head + (S.gameLoading ? '<div class="loading small">Getting live prices…</div>'
     : `<div class="empty"><b>No live prices for this game</b>Live bets use Kalshi’s prices, and Kalshi isn’t trading this game right now. Bets you placed before the start settle after the game.</div>`);
   const cats = ['Game','Periods','Players'].filter(c=>L.some(o=>o.grp.startsWith(c+'|'))); if (!cats.includes(S.cat)) S.cat = cats[0];
@@ -2380,7 +2406,7 @@ function renderGame(){
   if (isLiveGame(m)) return renderLiveGame(m);
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero">${splitHead(m, true)}${favRow(m)}
-    <div class="gbody"><div class="gmeta" style="margin:0"><span>${soc(m) ? `${esc(m.home)} v ${esc(m.away)}` : `${esc(m.away)} @ ${esc(m.home)}`}</span><span>${started(m)?'<span class="live">Betting closed</span>':esc(dayKey(m.commence_time))+' · '+esc(timeStr(m.commence_time))}</span></div></div></article>`;
+    <div class="gbody"><div class="gmeta" style="margin:0"><span>${soc(m) ? `${esc(m.home)} v ${esc(m.away)}` : `${esc(m.away)} @ ${esc(m.home)}`}</span><span>${started(m)?'<span class="live">Betting closed</span>':esc(dayKey(m.commence_time))+' · '+esc(timeStr(m.commence_time))}</span></div></div></article>` + roomRow(m);
   const nfl = sportId(m)==='nfl', pop = popular();
   if (S.cat==='Preview') return head + previewTab(m);
   if (S.cat==='Info' && nfl) return head + xGameInfo(m);
@@ -4196,7 +4222,9 @@ async function refreshAll(quick){
 
 // ---------- routing & events ----------
 async function route(){
-  const g = location.hash.match(/^#game-(\d+)$/);
+  const g = location.hash.match(/^#game-(\d+)$/), rm = location.hash.match(/^#room-(\d+)$/);
+  if (rm) return roomOpen(Number(rm[1]));
+  if (RM.id){ const id = RM.id; roomShut(); if (S.game?.id===id && g && Number(g[1])===id) return softRender(); if (!g && !S.game) return render(); }
   if (g){ S.tab='games'; await openGame(Number(g[1])); }
   else if (S.game){ S.backTo = S.game.id; S.game=null; morph(()=>{ render(); S.backTo = null; }); }
   else { S.game=null; render(); }
@@ -5661,7 +5689,7 @@ function ckPage(m){
   const g = ckState(m), d = S.ckd?.[m.id], say = g.state==='pre' ? '' : ckSay(m, g), full = s => /\(/.test(s) ? s.replace(/^.*?\(/, '').replace(/\)$/, '') : '';
   const side = (t, s) => `<div class="tr">${badge(t)}<span class="tn cond${lw(t)}">${esc(t)}</span><span class="cksb"><b class="cond">${esc(ckShort(s))}</b>${full(s) ? `<small>${esc(full(s))}</small>` : ''}</span></div>`;
   const head = `<button class="back" data-back="1">‹ All matches</button><article class="gcard ckc ckhead vt-hero"><div class="ckh"><span>${esc(ckFmt(m))} · ${esc(m.info?.comp || 'Cricket')}</span><span>${g.state==='in' ? `<span class="live">${g.wait ? '' : '● '}${esc(g.detail)}</span>` : g.state==='post' ? 'Final' : `${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}`}</span></div>
-    ${side(m.home, g.ht)}${side(m.away, g.at)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${d?.venue || g.toss ? `<p class="ckv">${esc([d?.venue, g.toss && g.state!=='pre' && !say.startsWith('Toss') ? 'Toss: '+g.toss.replace(' ,', ',') : ''].filter(Boolean).join(' · '))}</p>` : ''}</article>`;
+    ${side(m.home, g.ht)}${side(m.away, g.at)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${d?.venue || g.toss ? `<p class="ckv">${esc([d?.venue, g.toss && g.state!=='pre' && !say.startsWith('Toss') ? 'Toss: '+g.toss.replace(' ,', ',') : ''].filter(Boolean).join(' · '))}</p>` : ''}</article>` + roomRow(m);
   const by = new Map(); for (const o of S.outs) (by.get(o.market_key) ?? by.set(o.market_key, []).get(o.market_key)).push(o);
   const order = ['h2h_3_way','h2h','totals','team_totals','total_sixes','total_fours'], keys = [...by.keys()].sort((a, b)=>order.indexOf(a) - order.indexOf(b));
   let bets = '';
@@ -7324,6 +7352,35 @@ const STATS = { fb:PSTAT, bb:BSTAT, hk:HSTAT, mlb:{}, sc:{ goals:[p=>pv(p,'goals
   shots:[p=>pv(p,'shots'),'shots'], shots_on_target:[p=>pv(p,'sot'),'shots on target'], to_receive_card:[p=>pv(p,'cards'),'cards'] } };
 // the plays worth showing: no clock stoppages, period markers or single pitches
 const PBP_SKIP = /timeout|^(end|start) (of )?(period|game|quarter|half|inning|batter)|^(period|game) (start|end)|^end game|^pitch \d|enters the game for|subbing (in|out)/i;
+// one live game's ESPN summary read into X.box: box score and plays (also used by the watch room)
+function boxOf(g, s){
+  const f = fam(g.sp || 'nfl');
+  if (f==='sc') return { at: Date.now(), final: g.state==='post', sp: g.sp, ...scBox(s) };
+  const stats = {}, names = {}, ids = {}, num = v => parseFloat(String(v)) || 0;
+  for (const team of s.boxscore?.players || []) for (const grp of team.statistics || []) for (const a of grp.athletes || []){
+    const name = pnorm(a.athlete?.displayName); if (!name) continue;
+    if (a.athlete.id){ names[a.athlete.id] = a.athlete.displayName; ids[name] = String(a.athlete.id); }
+    const p = stats[name] ??= {}, pre = f==='fb' ? grp.name+'.' : f==='mlb' ? (grp.type || '')+'.' : '';
+    (grp.keys || []).forEach((key, i)=>{ const raw = a.stats?.[i] ?? '0', sep = key.includes('/') ? '/' : key.includes('-') ? '-' : null;
+      if (sep){ const [x, y] = String(raw).split(sep).map(Number), [kx, ky] = key.split(sep); p[pre+kx] = x || 0; p[pre+ky] = y || 0; }
+      else p[pre+key] = num(raw); });
+  }
+  const raw = f==='fb' ? [...(s.drives?.previous || []), ...(s.drives?.current ? [s.drives.current] : [])].flatMap(d=>d.plays || []) : s.plays || [];
+  const seen = new Set(), plays = [];
+  for (const q of raw){ const t = String(q.text ?? '').trim(), id = String(q.id ?? plays.length);
+    if (!t || seen.has(id) || (!q.scoringPlay && (PBP_SKIP.test(q.type?.text || '') || PBP_SKIP.test(t)))) continue; seen.add(id);
+    plays.push({ id, t, per:q.period?.number ?? null, clk:q.clock?.displayValue ?? null, hs:Number(q.homeScore), as:Number(q.awayScore), sc:!!q.scoringPlay,
+      ids:(q.participants || []).map(x=>String(x.athlete?.id ?? '')).filter(Boolean) }); }
+  // who scored: football from the scoring summary (touchdowns), basketball from the first made basket
+  const scorers = [];
+  if (f==='fb') for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
+  if (f==='bb'){ const fb = plays.find(q=>q.sc && q.ids[0]); if (fb && names[fb.ids[0]]) scorers.push(pnorm(names[fb.ids[0]])); }
+  return { at: Date.now(), final: g.state==='post', sp: g.sp || 'nfl', stats, scorers, ids, sum: f==='mlb' ? s : null, plays: plays.slice(-500) };
+}
+async function xBox(k){
+  const g = S.live[k], c = (X.box ??= {})[k]; if (c && (c.final || Date.now() - c.at < 20000)) return;
+  try { X.box[k] = boxOf(g, await espn(`${SPORTS[g.sp || 'nfl'].espn}/summary?event=${g.id}`)); } catch {}
+}
 // one ESPN summary per live game you have a bet on: box score (player props) and play-by-play (the tracker on Sweat).
 // Games with only game-line bets are fetched while Sweat is open; games with a player prop whenever scores refresh.
 async function xLoadBox(){
@@ -7338,33 +7395,7 @@ async function xLoadBox(){
   }
   X.box ??= {};
   const before = Object.fromEntries([...need].map(k=>[k, X.box[k]?.plays?.at(-1)?.id]));
-  await Promise.all([...need].map(async k=>{
-    const g = S.live[k], c = X.box[k]; if (c && (c.final || Date.now() - c.at < 20000)) return;
-    try {
-      const f = fam(g.sp || 'nfl'), s = await espn(`${SPORTS[g.sp || 'nfl'].espn}/summary?event=${g.id}`);
-      if (f==='sc'){ X.box[k] = { at: Date.now(), final: g.state==='post', sp: g.sp, ...scBox(s) }; return; }
-      const stats = {}, names = {}, ids = {}, num = v => parseFloat(String(v)) || 0;
-      for (const team of s.boxscore?.players || []) for (const grp of team.statistics || []) for (const a of grp.athletes || []){
-        const name = pnorm(a.athlete?.displayName); if (!name) continue;
-        if (a.athlete.id){ names[a.athlete.id] = a.athlete.displayName; ids[name] = String(a.athlete.id); }
-        const p = stats[name] ??= {}, pre = f==='fb' ? grp.name+'.' : f==='mlb' ? (grp.type || '')+'.' : '';
-        (grp.keys || []).forEach((key, i)=>{ const raw = a.stats?.[i] ?? '0', sep = key.includes('/') ? '/' : key.includes('-') ? '-' : null;
-          if (sep){ const [x, y] = String(raw).split(sep).map(Number), [kx, ky] = key.split(sep); p[pre+kx] = x || 0; p[pre+ky] = y || 0; }
-          else p[pre+key] = num(raw); });
-      }
-      const raw = f==='fb' ? [...(s.drives?.previous || []), ...(s.drives?.current ? [s.drives.current] : [])].flatMap(d=>d.plays || []) : s.plays || [];
-      const seen = new Set(), plays = [];
-      for (const q of raw){ const t = String(q.text ?? '').trim(), id = String(q.id ?? plays.length);
-        if (!t || seen.has(id) || (!q.scoringPlay && (PBP_SKIP.test(q.type?.text || '') || PBP_SKIP.test(t)))) continue; seen.add(id);
-        plays.push({ id, t, per:q.period?.number ?? null, clk:q.clock?.displayValue ?? null, hs:Number(q.homeScore), as:Number(q.awayScore), sc:!!q.scoringPlay,
-          ids:(q.participants || []).map(x=>String(x.athlete?.id ?? '')).filter(Boolean) }); }
-      // who scored: football from the scoring summary (touchdowns), basketball from the first made basket
-      const scorers = [];
-      if (f==='fb') for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
-      if (f==='bb'){ const fb = plays.find(q=>q.sc && q.ids[0]); if (fb && names[fb.ids[0]]) scorers.push(pnorm(names[fb.ids[0]])); }
-      X.box[k] = { at: Date.now(), final: g.state==='post', sp: g.sp || 'nfl', stats, scorers, ids, sum: f==='mlb' ? s : null, plays: plays.slice(-500) };
-    } catch {}
-  }));
+  await Promise.all([...need].map(xBox));
   pbpFlips(before);
   if (sweat && Object.values(S.live || {}).some(g=>simOn(g.sp || 'nfl') && g.state==='in')) await xSimLive().catch(()=>false);
 }
@@ -7598,13 +7629,13 @@ function renderSweat(){
           <div class="hbig"><b class="cond">${esc(v[1] || '')}</b><small>${esc(v[2] || '')} · needed ${need}</small><i class="hstamp" aria-hidden="true">HIT</i></div><span class="swbar sw-ok"><i style="width:100%"></i></span>
           <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small><b class="sw-ok" style="white-space:nowrap">+${money(Number(x.stake)*Number(x.odds) - Number(x.stake))} when it settles</b></div></div>`; }
       return `<div class="card swc"><div class="top"><span class="t"><b>${esc(t.sel)}</b><small>${esc(t.market)} · ${esc(vs(x))}</small></span>${ret(x)}</div>
-        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}${simChip(x)}${pbpBox(x, legs)}</div>`; }
+        <div class="mid"><small>${esc(s.score || '')}${s.clock ? ` · <em class="lv">● ${esc(s.clock)}</em>` : ''}</small>${pill(s)}</div>${s.k==='pre' ? '' : bar(s)}${simChip(x)}${pbpBox(x, legs)}${roomLink(legs)}</div>`; }
     const ok = legs.filter(q=>q.s.k==='won' || (q.s.k==='live' && q.s.good)).length, lost = legs.filter(q=>q.s.k==='lost').length, started1 = legs.some(q=>q.s.k!=='pre');
     const head = dead ? [`${lost} pick${lost===1?'':'s'} already lost`, 'Out'] : !started1 ? ['No picks started yet', 'Not started'] : [`${ok} of ${legs.length} picks on track`, key.s.text];
     return `<div class="card swc ${dead?'dead':''}"><div class="top"><span class="t"><b>${legs.length}-Pick Parlay <i>${fmtOdds(x.odds)}</i></b><small>${money(x.stake).replace('.00','')} stake</small></span>${ret(x)}</div>
       <div class="mid"><small>${esc(head[0])}</small>${dead ? '<span class="xpill sw-no">Out</span>' : pill(key.s, head[1])}</div>
       ${legs.map(({ l, s })=>`<div class="swleg"><span class="d sw-${cls(s)}"></span><span class="t"><b>${esc(sel(l))}</b><small>${esc(s.score || vs(l))}${s.clock ? ' · '+esc(s.clock) : ''}</small></span><em class="sw-${cls(s)}">${esc(s.text)}</em></div>`).join('')}
-      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}${dead ? '' : simChip(x)}${pbpBox(x, legs)}</div>`;
+      ${started1 ? bar(dead ? { k:'lost', w:100 } : key.s) : ''}${dead ? '' : simChip(x)}${pbpBox(x, legs)}${dead ? '' : roomLink(legs)}</div>`;
   };
   const grpOf = r => { if (r.dead) return 'out'; const lv = r.legs.filter(q=>q.s.k==='live' || q.s.k==='unk'); if (!lv.length) return r.legs.some(q=>q.s.k==='won') ? 'ok' : 'pre';
     return lv.some(q=>isTight(q.s)) ? 'close' : lv.every(q=>q.s.k==='unk') ? 'play' : lv.every(q=>q.s.k==='unk' || q.s.good) ? 'ok' : 'back'; };
@@ -7746,6 +7777,235 @@ async function xGo(k){
   else { S.tab='profile'; S.ppage=k; XPAGES[k]?.[1]?.().then(render); }
   S.game=null; if (location.hash) history.replaceState(null,'',location.pathname); render(); window.scrollTo(0,0);
 }
+// ===== watch room: one live page per game. Plays, chance swings and chat share one timeline (supabase/sql/watch_room.sql) =====
+// Chances are the BetSim model's estimate, played on from the state after each play (sim/watch.js); a live bet shows Kalshi's price.
+// You see yourself and your friends; stakes are never sent.
+const RM = { id:null };
+const RM_RX = ['LET’S GO','NO WAY','SWEATING','OOF'], RM_STEP = 30, RM_SIMS = 1000;
+const roomOpenFor = m => { if (!m || isFut(m)) return false; const d = new Date(m.commence_time) - Date.now(); return d < 3600e3 && (m.status==='open' || d > -12*3600e3); };
+const roomKey = b => b.kind[0]+b.id;
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ')+' and '+a.at(-1);
+// the way in, on the game page
+function roomRow(m){
+  if (!roomOpenFor(m)) return '';
+  const r = X.rooms?.[m.id]?.d, fr = (r?.people || []).filter(p=>!p.me), bets = fr.filter(p=>p.bets.length), here = fr.filter(p=>p.here).length;
+  const names = bets.length > 2 ? [bets[0].name, bets[1].name, `${bets.length - 2} more`] : bets.map(p=>p.name);
+  const sub = [names.length ? `${andList(names)} ${bets.length===1 ? 'has a bet' : 'have bets'} on this` : 'Plays, chances and chat in one feed', here ? `${here} here now` : ''].filter(Boolean).join(' · ');
+  return `<button class="roomrow" data-room="${m.id}"><span class="t"><b class="cond">WATCH ROOM</b><small>${esc(sub)}</small></span>${here ? '<i class="rlive" aria-hidden="true"></i>' : ''}<span class="chev" aria-hidden="true">›</span></button>`;
+}
+async function roomPeek(m){
+  if (!S.login || !roomOpenFor(m)) return; const c = (X.rooms ??= {})[m.id]; if (c && Date.now() - c.at < 25e3) return;
+  X.rooms[m.id] = { at:Date.now(), d:c?.d }; const r = await sb.rpc('get_watch_room', { p_player: pid, p_match: m.id, p_here: false }); if (r.error) return;
+  X.rooms[m.id].d = r.data; const j = JSON.stringify(r.data); if (S.game?.id===m.id && j!==c?.j) softRender(viewKey()); X.rooms[m.id].j = j;
+}
+setInterval(()=>{ if (S.booted && !document.hidden && !RM.id && S.tab==='games' && S.game) roomPeek(S.game); }, 30000);
+// from Sweat: the first of the bet's games that is on now
+const roomLink = legs => { const q = legs.find(q=>q.s.k==='live' || q.s.k==='unk'); return q && q.l.match_id ? `<button class="roomlink" data-room="${q.l.match_id}">Watch room ›</button>` : ''; };
+
+async function roomOpen(id){
+  if (RM.id===id) return; roomShut();
+  const m = S.matches.find(x=>x.id===id) || (await sb.from('matches').select('*').eq('id', id).maybeSingle()).data;
+  if (!m){ history.replaceState(null, '', location.pathname); return route(); }
+  Object.assign(RM, { id, m, d:null, tl:[], P:new Map(), now:{}, shown:RM_STEP, sel:null, col:{}, j:'', g:null, espnAt:0, busy:false, err:false, del:null, loaded:false, opener:document.activeElement });
+  const el = document.createElement('div'); el.id = 'room'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','Watch room');
+  el.innerHTML = `<div class="rmin"><div class="rmbar"><button data-rmback="1" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 class="cond">WATCH ROOM</h1><span id="rmHere"></span></div>
+    <div id="rmScore"></div><div id="rmBets"></div><div class="rmfeed" id="rmFeed" tabindex="0" aria-label="Live feed"><div id="rmList" role="log"></div></div><button id="rmNew" hidden>New ↓</button><div id="rmFoot"></div></div>`;
+  document.body.append(el); document.documentElement.classList.add('roomon'); roomFit(); roomFoot(); roomDraw();
+  el.querySelector('[data-rmback]').focus({ preventScroll:true });
+  $('#rmFeed').addEventListener('scroll', ()=>{ if (roomAtEnd()) $('#rmNew').hidden = true; }, { passive:true });
+  RM.t1 = setInterval(()=>{ if (!document.hidden) roomSync(); }, 4000); RM.t2 = setInterval(()=>{ if (!document.hidden) roomPlays(); }, 3000);
+  await Promise.all([roomSync(), roomPlays()]);
+}
+function roomShut(){
+  if (!RM.id) return; clearInterval(RM.t1); clearInterval(RM.t2); const o = RM.opener; if (X.rooms) delete X.rooms[RM.id];
+  RM.id = null; $('#room')?.remove(); document.documentElement.classList.remove('roomon'); if (o?.isConnected) o.focus({ preventScroll:true });
+}
+const roomBack = () => { if (RM.inApp){ RM.inApp = false; history.back(); } else location.hash = 'game-'+RM.id; };
+// the room fills what the keyboard leaves free
+function roomFit(){ const el = $('#room'), v = window.visualViewport; if (!el || !v) return; el.style.height = v.height+'px'; el.style.top = v.offsetTop+'px'; }
+window.visualViewport?.addEventListener('resize', roomFit); window.visualViewport?.addEventListener('scroll', roomFit);
+const roomAtEnd = () => { const f = $('#rmFeed'); return !f || f.scrollTop > -40; };
+
+// who's here, bets and messages: every 4 seconds
+async function roomSync(){
+  const id = RM.id; if (!id || !S.login) return;
+  const r = await sb.rpc('get_watch_room', { p_player: pid, p_match: id, p_here: true }); if (RM.id!==id) return;
+  if (r.error){ RM.err = !RM.d; if (RM.err) roomDraw(); return; }
+  RM.err = false; const j = JSON.stringify(r.data); if (j===RM.j) return; RM.j = j;
+  const m = RM.m; for (const p of r.data.people) for (const b of p.bets) b.legs = b.legs.map(l=>({ ...l, ...(l.match_id===id ? { sport:m.sport, sport_key:m.sport_key, info:m.info } : {}) }));
+  const was = JSON.stringify(RM.d?.people.map(p=>p.bets.map(roomKey))), wasOpen = RM.d?.open; RM.d = r.data;
+  for (const p of r.data.people) if (!p.me && !(p.name in RM.col)) RM.col[p.name] = Object.keys(RM.col).length % 6 + 1; // a colour stays with its person
+  if (wasOpen!==r.data.open) roomFoot(); roomDraw();
+  if (was!==JSON.stringify(r.data.people.map(p=>p.bets.map(roomKey)))){ await roomPrices(); roomSim(); }
+}
+const roomBets = () => (RM.d?.people || []).flatMap(p=>p.bets);
+async function roomPrices(){
+  const ids = [...new Set(roomBets().filter(b=>b.status==='pending').flatMap(b=>b.legs).filter(l=>l.market_key==='live').map(l=>l.outcome_id))]; if (!ids.length) return;
+  const r = await sb.from('outcomes').select(LIVE_COLS).in('id', ids); if (!r.error){ S.liveO ??= new Map(); for (const o of r.data || []) S.liveO.set(o.id, o); }
+}
+// the score and the plays: ESPN every 10 seconds while the game is on, every minute before and after
+async function roomPlays(){
+  const id = RM.id, m = RM.m; if (!id || RM.busy || Date.now() - RM.espnAt < (RM.g?.state==='in' || (!RM.g && started(m)) ? 10e3 : 60e3)) return;
+  RM.busy = true; RM.espnAt = Date.now();
+  try {
+    if (ck(m)){ await ckScores(); const g = ckState(m); RM.g = { ...g, sp:'cricket' }; await roomPrices(); if (RM.id===id){ RM.loaded = true; roomSimCk(); roomDraw(); } return; }
+    const k = gameKey(m), sp = sportId(m); if (!S.live?.[k]) await loadScores();
+    // a game that has left the scoreboard: the model knows which ESPN game it was, and which side ESPN calls home
+    let ev = S.live?.[k]?.id, flip = false; const meta = !ev && simOn(sp) ? (await simModel(id))?.model?.meta : null; ev ||= meta?.espn_event;
+    if (ev){
+      const [s, W] = await Promise.all([espn(`${SPORTS[sp].espn}/summary?event=${ev}`), import('./sim/watch.js')]); if (RM.id!==id) return;
+      const c = s.header?.competitions?.[0], cs = c?.competitors || [], side = w => cs.find(x=>x.homeAway===w), st = c?.status || {};
+      flip = !!meta?.espn_home && sp!=='soccer' && sp!=='mlb' && side('away')?.team?.displayName===meta.espn_home;
+      const pts = w => Number(side(w)?.score ?? NaN), g = { id:ev, sp, state: st.type?.state || 'pre', detail: st.type?.shortDetail || '', per: st.period, clk: st.displayClock, hs: pts(flip ? 'away' : 'home'), as: pts(flip ? 'home' : 'away') };
+      (S.live ??= {})[k] = { ...S.live[k], ...g }; RM.g = g;
+      let tl = g.state==='pre' ? [] : W.timeline(sp, s); const fl = x => ({ ...x, hs:x.as, as:x.hs, ...(x.poss ? { poss: x.poss==='home' ? 'away' : 'home' } : {}) });
+      RM.nowS = W.nowState(tl); if (flip){ RM.nowS = RM.nowS && fl(RM.nowS); tl = tl.map(e=>({ ...e, hs:e.as, as:e.hs, state:fl(e.state) })); }
+      RM.tl = tl; if (g.state!=='pre') (X.box ??= {})[k] = boxOf(g, s);
+    }
+    // parlays with a pick in another game that is on now need that game's box score too
+    const near = new Set(roomBets().filter(b=>b.status==='pending').flatMap(b=>b.legs).filter(l=>l.match_id!==id && started(l) && S.live?.[gameKey(l)]?.id && S.live[gameKey(l)].state!=='pre').map(gameKey));
+    await Promise.all([roomPrices(), ...[...near].map(xBox)]);
+    if (RM.id===id){ RM.loaded = true; roomDraw(); await roomSim(); }
+  } catch { if (RM.id===id){ RM.loaded = true; roomDraw(); } } finally { RM.busy = false; }
+}
+// ----- chances -----
+const roomProp = e => roomBets().some(b=>b.legs.some(l=>l.match_id===RM.id && l.sel_player && X.box?.[gameKey(RM.m)] && playFor(e, l, X.box[gameKey(RM.m)])));
+// plays worth a look at the model: scores and turning points, a bet's player, and every football play
+const roomCand = () => { const f = fam(sportId(RM.m)); return RM.tl.filter(e=>e.sc || e.big || f==='fb' || f==='sc' || roomProp(e)); };
+const roomPk = e => e.id+':'+e.hs+':'+e.as;
+async function roomSim(){
+  const id = RM.id, sp = sportId(RM.m); if (!id || !simOn(sp)) return; if (RM.simming){ RM.again = true; return; }
+  RM.simming = true;
+  try {
+    const bets = roomBets().filter(b=>b.legs.every(l=>l.market_key!=='live')), L = await simLib(), d = await simModel(id); if (!d || !bets.length || RM.id!==id) return;
+    const A = L.forGame(d.model), game = A.fromJSON(d.model), ix = A.playerIndex(game), plan = [];
+    for (const b of bets){
+      const mine = b.legs.filter(l=>l.match_id===id && !['void','push'].includes(l.status)), rest = b.kind==='parlay' ? b.legs.filter(l=>l.match_id!==id && !['won','void','push'].includes(l.status)) : [];
+      const legs = mine.map(l=>simLegOf(A, l, null, ix)); let k = 1; if (!legs.length || legs.some(l=>!l)) continue;
+      if (rest.length) try { k = await simChance({ legs:rest }); } catch { k = null; }
+      if (k!=null) plan.push({ key:roomKey(b), legs, k });
+    }
+    if (RM.id!==id) return;
+    const at = from => { const res = A.simulate(game, RM_SIMS, { seed:7, from }), o = {}; for (const q of plan){ const h = q.legs.map(l=>A.legHits(res, l)); if (h.every(Boolean)) o[q.key] = A.jointChance(h) * q.k; } return o; };
+    const pre = RM.g?.state!=='in' && RM.g?.state!=='post';
+    if (pre || RM.nowS){ RM.now = at(pre ? null : RM.nowS); roomDraw(); }
+    // the feed, newest first, a few at a time so the page stays smooth; what is worked out once is kept
+    const C = roomCand(), need = q => { const c = RM.P.get(roomPk(q)); return !c || plan.some(x=>!(x.key in c)); };
+    let n = 0; for (let i = C.length - 1; i >= Math.max(0, C.length - 1 - roomLook()); i--){
+      if (!need(C[i])) continue; RM.P.set(roomPk(C[i]), at(C[i].state)); await new Promise(r=>setTimeout(r)); if (RM.id!==id) return; if (++n % 10===0) roomDraw(); }
+    if (n) roomDraw();
+  } catch {} finally { RM.simming = false; if (RM.again){ RM.again = false; if (RM.id) roomSim(); } }
+}
+const roomLook = () => fam(sportId(RM.m))==='fb' ? RM.shown*2 : RM.shown + 1;
+// cricket: the win estimate of a chase, for bets on the winner
+function roomSimCk(){ const g = ckState(RM.m); RM.now = {}; for (const b of roomBets()) if (b.kind==='single' && b.legs[0].market_key==='h2h'){ const p = ckChance(RM.m, g, b.legs[0].sel_label); if (p!=null) RM.now[roomKey(b)] = p; } }
+// { p: 0-1 or null, t: what the ring says, c: colour class }
+function roomChance(b){
+  if (b.status==='won') return { p:1, t:'Won', c:'ok' }; if (b.status==='lost') return { p:0, t:'Lost', c:'no' }; if (b.status!=='pending') return { p:null, t:'Void', c:'pre' };
+  const l = b.legs[0]; if (b.legs.some(x=>x.status==='lost')) return { p:0, t:'Out', c:'no' };
+  if (RM.g?.state==='post'){ const f = roomFinal(b); if (f) return f; }
+  let p = RM.now[roomKey(b)] ?? null; if (b.kind==='single' && l.market_key==='live'){ const o = S.liveO?.get(l.outcome_id); p = o?.active ? pMid(o) : null; }
+  if (p!=null) return { p, t:simPct(p).replace('under ','<'), c:'' };
+  const ss = b.legs.map(x=>legLive({ ...x, legStatus: b.kind==='parlay' ? x.status : null })), c = ss.map(swCls);
+  if (ss.every(s=>s.k==='pre')) return { p:null, t:'Soon', c:'pre' };
+  return ss.some(s=>s.k==='lost') ? { p:null, t:'Out', c:'no' } : c.includes('no') ? { p:null, t:'Behind', c:'no' } : c.every(k=>k==='ok') ? { p:null, t:'Ahead', c:'ok' } : { p:null, t:'Live', c:'warn' };
+}
+// the game is over but the bet hasn't settled: what the final score says (ESPN's list of plays can stop short, so not the model)
+function roomFinal(b){
+  const end = l => { if (['won','lost','void','push'].includes(l.status) && b.kind==='parlay') return l.status==='push' ? 'void' : l.status; if (l.match_id!==RM.id || l.market_key==='live') return null;
+    const s = legLive({ ...l, legStatus:null }); return ['won','lost','void'].includes(s.k) ? s.k : s.k!=='live' ? null : s.tie || s.text==='Push as it stands' ? 'void' : s.good ? 'won' : 'lost'; };
+  const r = b.legs.map(end); return r.includes('lost') ? { p:0, t:'Missed', c:'no' } : r.includes(null) ? null : r.every(x=>x==='void') ? { p:null, t:'Push', c:'pre' } : { p:1, t:'Hit', c:'ok' };
+}
+const roomBetName = b => { if (b.kind==='parlay') return `${b.legs.length}-pick parlay`; const l = b.legs[0], t = betTitle({ ...l, id:b.id }); return /^h2h(_3_way)?$/.test(l.market_key) && l.sel_label!=='Draw' ? `${nick(l.sel_label)} to win` : FULL.has(l.market_key) ? t.sel : `${t.sel} · ${t.market}`; };
+const roomNeed = b => { if (b.status!=='pending') return ''; if (b.kind==='parlay'){ const r = liveSum(b.legs, true); return r ? r.small : 'Not started'; } return esc(legLive({ ...b.legs[0], legStatus:null }).text || ''); };
+// the bet a person's ring shows: a pick on the game itself, then a player pick, then a parlay; the newest of those
+const roomMain = p => { const r = b => (b.status==='pending' ? 0 : 10) + (b.kind==='parlay' ? 2 : FULL.has(b.legs[0].market_key) ? 0 : 1); return p.bets.length ? p.bets.reduce((a, b)=>r(b) < r(a) ? b : a) : null; };
+const roomCol = p => p.me ? 'var(--p0)' : `var(--p${RM.col[p.name] || 1})`;
+// how a play moved each person's bets: the one it moved most, when that is 3 points or more
+function roomMoves(e, prev){
+  const a = prev && RM.P.get(roomPk(prev)), z = RM.P.get(roomPk(e)); if (!a || !z) return [];
+  return (RM.d?.people || []).map(p=>{ let best = null; for (const b of p.bets){ const k = roomKey(b), x = a[k], y = z[k]; if (x==null || y==null) continue; const f = Math.round(x*100), t = Math.round(y*100), d = Math.abs(t - f); if (d >= 3 && (!best || d > best.d)) best = { p, b, f, t, d }; } return best; }).filter(Boolean).sort((x, y)=>y.d - x.d);
+}
+// football play text without the clock, formation and shirt numbers in front of the names
+const roomFbText = t => t.replace(/^\(\d*:\d+\)\s*/, '').replace(/^(\((No Huddle|Shotgun)[^)]*\)|No Huddle-Shotgun|No Huddle|Shotgun)\s*/i, '').replace(/#\d+\s+(?=[A-Z])/g, '').replace(/, End Of Play\.?/i, '') || t;
+// ----- drawing -----
+function roomDraw(){
+  if (!RM.id || !$('#room')) return; const m = RM.m, D = RM.d, g = RM.g, put = (id, h) => { const el = $(id); if (el._h!==h){ el._h = h; el.innerHTML = h; return true; } return false; };
+  const here = D ? D.people.filter(p=>p.here).length : 0; put('#rmHere', here ? `${here} here` : '');
+  // score
+  const hf = soc(m) || ck(m), T = hf ? [m.home, m.away] : [m.away, m.home], on = g && g.state!=='pre' && !g.wait, sc = t => { if (!on) return ''; const v = ck(m) ? ckShort(t===m.home ? g.ht : g.at) : t===m.home ? g.hs : g.as; return v==='' || v==null || Number.isNaN(v) ? '–' : v; };
+  const d = on && !ck(m) ? g.hs - g.as : null, lead = ck(m) ? ckSay(m) : d==null || Number.isNaN(d) ? '' : d===0 ? 'Tied' : `${nick(d > 0 ? m.home : m.away)} ${g.state==='post' ? 'won ' : ''}by ${Math.abs(d)}`;
+  put('#rmScore', `<div class="rmsc ${ck(m) ? 'ck' : ''}"><span class="s">${badge(T[0])}<b class="cond">${esc(sc(T[0]))}</b></span><span class="m"><em class="${g?.state==='in' ? 'lv' : ''}">${esc(on ? g.detail || 'Live' : started(m) ? RM.loaded ? 'Started' : 'Loading' : `${dayKey(m.commence_time)} · ${timeStr(m.commence_time)}`)}</em><small>${esc(on ? lead : `${nick(T[0])} ${hf ? 'v' : '@'} ${nick(T[1])}`)}</small></span><span class="s r"><b class="cond">${esc(sc(T[1]))}</b>${badge(T[1])}</span></div>`);
+  // everyone's bets
+  const P = D?.people || []; if (!P.some(p=>p.name===RM.sel)) RM.sel = (P.find(p=>p.bets.length) || P[0])?.name ?? null;
+  const ring = p => { const b = roomMain(p), c = b ? roomChance(b) : { p:null, t:'No bet', c:'pre' }, R = 20, C = 2*Math.PI*R, name = p.me ? 'You' : p.name;
+    return `<button class="rmp ${p.name===RM.sel ? 'on' : ''}" data-rmsel="${esc(p.name)}" aria-pressed="${p.name===RM.sel}" aria-label="${esc(`${name}, ${b ? roomBetName(b)+', '+c.t : 'no bet'}`)}" style="--c:${roomCol(p)}"><span class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="${R}" class="bg"/>${c.p ? `<circle cx="24" cy="24" r="${R}" class="fg" stroke-dasharray="${(C*c.p).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><i>${esc((p.me ? 'You' : p.name).slice(0, 1).toUpperCase())}</i></span><b class="cond ${c.p==null || /[a-z]/i.test(c.t) ? 'w sw-'+c.c : ''}">${esc(c.t)}</b></button>`; };
+  const s = P.find(p=>p.name===RM.sel), keep = $('#rmBets .rmstrip')?.scrollLeft || 0, keepY = $('#rmBets .rmsel')?.scrollTop || 0;
+  const lines = s ? s.bets.map(b=>{ const c = roomChance(b), nd = roomNeed(b), more = s.bets.length > 1 || (b.kind==='parlay'); return `<div><span class="n"><b>${esc(s.me ? 'You' : s.name)}</b> · ${esc(roomBetName(b))}</span><span class="q">${nd}${more && (c.p!=null || !nd) ? `${nd ? ' · ' : ''}${esc(c.t)}` : ''}</span></div>${b.kind==='parlay' ? `<div class="lg">${b.legs.map(l=>esc(fullSel({ market_key:l.market_key, label:l.sel_label, player:l.sel_player, point:l.sel_point }))).join(' · ')}</div>` : ''}`; }).join('') || `<div><span class="n"><b>${esc(s.me ? 'You' : s.name)}</b> · ${s.me ? 'no bet on this game' : 'watching, no bet'}</span></div>` : '';
+  if (put('#rmBets', P.length ? `<div class="rmstrip">${P.map(ring).join('')}</div><div class="rmsel" ${s?.bets.length > 2 ? 'tabindex="0"' : ''}>${lines}</div>` : '')){ const x = $('#rmBets .rmstrip'); if (x) x.scrollLeft = keep; const y = $('#rmBets .rmsel'); if (y) y.scrollTop = keepY; }
+  roomFeed();
+  const last = RM.cards?.at(-1)?.id ?? null, mine = D?.msgs.findLast(x=>x.kind==='rx' && x.me && x.play===last)?.body; document.querySelectorAll('#rmFoot [data-rmrx]').forEach(b=>{ const v = !!last && b.dataset.rmrx===mine; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
+}
+function roomFeed(){
+  const D = RM.d, C = roomCand(), sp = sportId(RM.m), f = fam(sp), out = [], cards = [];
+  const ev = C.map((e, i)=>({ e, mv: roomMoves(e, C[i-1]) })).filter(x=>x.e.sc || x.e.big || x.mv.length), from = Math.max(0, ev.length - RM.shown), win = ev.slice(from);
+  const pos = new Map(RM.tl.map((e, i)=>[e.id, i])), msgs = []; let li = -1; for (const x of D?.msgs || []){ if (x.play!=null && pos.has(x.play)) li = pos.get(x.play); msgs.push({ x, i: x.play!=null && pos.has(x.play) ? pos.get(x.play) : li }); }
+  const start = from ? pos.get(win[0].e.id) : -Infinity, by = new Map(), slot = i => { let k = -1; for (let j = 0; j < win.length; j++) if (pos.get(win[j].e.id) <= i) k = j; else break; return k; };
+  for (const q of msgs) if (q.i >= start || !from){ const k = slot(q.i); (by.get(k) ?? by.set(k, []).get(k)).push(q.x); }
+  const who = n => (D?.people || []).find(p=>p.name===n) || { name:n }, nm = x => x.me ? 'You' : x.name, tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+  const bub = x => x.kind==='rx' ? `<p class="rmrxl">${esc(nm(x))}: <b class="cond">${esc(x.body)}</b></p>` : x.me ? `<div class="rmme"><button data-rmmsg="${x.id}" aria-expanded="${RM.del===x.id}" aria-label="${esc(`You: ${x.body}. Show time and delete`)}">${esc(x.body)}</button>${RM.del===x.id ? `<small>${tm(x.at)} · <button data-rmdel="${x.id}">Delete</button></small>` : ''}</div>`
+    : `<div class="rmmsg"><span class="av cond" style="--c:${roomCol(who(x.name))}" aria-hidden="true">${esc(x.name.slice(0, 1).toUpperCase())}</span><div><small>${esc(x.name)} · ${tm(x.at)}</small><p>${esc(x.body)}</p></div></div>`;
+  const hf = soc(RM.m), score = e => { const h = `${tAbbr(RM.m.home)} ${e.hs}`, a = `${tAbbr(RM.m.away)} ${e.as}`; return hf ? `${h}, ${a}` : `${a}, ${h}`; };
+  for (const x of by.get(-1) || []) out.push(bub(x));
+  win.forEach(({ e, mv }, j)=>{ const all = by.get(j) || [], rx = all.filter(x=>x.kind==='rx'); cards.push(e);
+    out.push(`<article class="rmplay ${e.sc ? 'sc' : ''}"><div class="h"><span>${esc(f==='sc' ? e.clk || '' : [perTxt(sp, e.per), e.clk].filter(Boolean).join(' · '))}</span><span>${esc(score(e))}</span></div><p>${esc(f==='fb' ? roomFbText(e.t) : e.t)}</p>${
+      mv.length ? `<div class="mv">${mv.map(q=>`<span><i style="background:${roomCol(q.p)}" aria-hidden="true"></i>${esc(q.p.me ? 'You' : q.p.name)}${q.p.bets.length > 1 ? ` <small>${esc(roomBetName(q.b))}</small>` : ''} <b class="${q.t > q.f ? 'up' : 'dn'}">${q.f} → ${q.t}%</b></span>`).join('')}</div>` : ''}${
+      rx.length ? `<div class="rmrxs">${rx.map(x=>`<span>${esc(nm(x))}: <b class="cond">${esc(x.body)}</b></span>`).join('')}</div>` : ''}</article>`);
+    for (const x of all) if (x.kind!=='rx') out.push(bub(x)); });
+  RM.cards = cards;
+  const est = roomBets().some(b=>b.legs.every(l=>l.market_key!=='live')) && (simOn(sp) || ck(RM.m)), top = [];
+  if (from) top.push(`<button class="rmmore" data-rmmore="1">Earlier plays</button>`);
+  else top.push(`<p class="rmnote">${est ? 'Chances are BetSim’s estimate from the live score. ' : ''}Only you and your friends can see each other here. Stakes are never shown.</p>`);
+  if (!win.length){ const on = RM.g?.state==='in' || RM.g?.state==='post';
+    top.push(`<p class="rmempty">${!RM.loaded ? 'Loading the game…' : ck(RM.m) ? 'Cricket has no play-by-play here. The score and chances above stay live.' : !started(RM.m) ? 'Plays show up here once the game starts.' : on ? 'No big plays yet. They land here as they happen.' : 'No play-by-play for this game. You can still chat.'}</p>`); }
+  if (RM.err) top.push('<p class="rmempty">Couldn’t load the room. Trying again…</p>');
+  else if (S.login && D && D.people.length < 2 && !RM.d.msgs.length) top.push('<p class="rmempty">None of your friends have a bet on this game yet. Anyone who opens this room shows up at the top.</p>');
+  const list = $('#rmList'), fd = $('#rmFeed'), h = top.join('') + out.join(''); if (list._h===h) return;
+  const end = roomAtEnd(), y = fd.scrollTop, H = fd.scrollHeight, lastKey = `${cards.at(-1)?.id}|${D?.msgs.at(-1)?.id}`; list._h = h; list.innerHTML = h;
+  // reading further up: stay on the same lines while new ones land below
+  if (!end){ const newer = RM.lastKey!==lastKey; fd.scrollTop = newer ? y - (fd.scrollHeight - H) : y; if (newer) $('#rmNew').hidden = false; }
+  RM.lastKey = lastKey;
+}
+function roomFoot(){
+  const el = $('#rmFoot'); if (!el) return;
+  el.innerHTML = !S.login ? '<div class="rmlogin"><span>Set a username to see friends’ bets and chat here.</span><button class="rmsend" data-rmlogin="1">Go to Profile</button></div>'
+    : RM.d && !RM.d.open ? `<p class="rmempty">${started(RM.m) ? 'This room has closed. You can still read it.' : 'This room opens an hour before the start.'}</p>`
+    : `<div class="rmrx">${RM_RX.map(t=>`<button class="cond" data-rmrx="${t}" aria-pressed="false">${t}</button>`).join('')}</div><div class="rmin2"><input id="rmIn" maxlength="280" placeholder="Message the room" aria-label="Message the room" autocomplete="off" enterkeyhint="send"><button class="rmsend" id="rmSend">Send</button></div>`;
+}
+async function roomSend(kind, body, play){
+  if (await rpc('send_room_message', { p_player: pid, p_match: RM.id, p_kind: kind, p_body: body, p_play: play ?? null })===undefined) return false;
+  $('#rmFeed').scrollTop = 0; await roomSync(); return true;
+}
+document.addEventListener('click', async e=>{
+  const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
+  if (d.room){ RM.inApp = true; sfx('nav'); location.hash = 'room-'+d.room; return; }
+  if (!RM.id || !t.closest('#room')) return;
+  if (d.rmback) roomBack();
+  else if (d.rmsel!=null){ RM.sel = d.rmsel; roomDraw(); [...document.querySelectorAll('#room [data-rmsel]')].find(b=>b.dataset.rmsel===RM.sel)?.focus({ preventScroll:true }); }
+  else if (d.rmmore){ RM.shown += RM_STEP; roomDraw(); roomSim(); }
+  else if (d.rmmsg){ const id = Number(d.rmmsg); RM.del = RM.del===id ? null : id; roomDraw(); document.querySelector(`#room [data-rmmsg="${id}"]`)?.focus({ preventScroll:true }); }
+  else if (d.rmdel){ t.disabled = true; if (await rpc('delete_room_message', { p_player: pid, p_id: Number(d.rmdel) })!==undefined){ RM.del = null; await roomSync(); } else t.disabled = false; }
+  else if (d.rmlogin){ roomShut(); history.replaceState(null, '', location.pathname); S.game = null; S.tab = 'profile'; S.ppage = null; render(); window.scrollTo(0, 0); }
+  else if (d.rmrx){ t.disabled = true; if (await roomSend('rx', d.rmrx, RM.cards?.at(-1)?.id)) sfx('add', 1); t.disabled = false; }
+  else if (t.id==='rmNew'){ $('#rmFeed').scrollTop = 0; t.hidden = true; }
+  else if (t.id==='rmSend'){ const el = $('#rmIn'), v = el.value.trim(); if (!v) return el.focus(); t.disabled = true; el.focus(); if (await roomSend('msg', v, RM.tl.at(-1)?.id) && el.value.trim()===v) el.value = ''; t.disabled = false; }
+});
+document.addEventListener('keydown', e=>{ if (!RM.id) return;
+  if (e.key==='Enter' && e.target.id==='rmIn' && !e.isComposing){ e.preventDefault(); $('#rmSend')?.click(); }
+  else if (e.key==='Escape'){ e.preventDefault(); roomBack(); }
+  else if (e.key==='Tab'){ const f = [...document.querySelectorAll('#room button:not([disabled]):not([hidden]),#room input,#room [tabindex="0"]')], i = f.indexOf(document.activeElement); if (i < 0 || (e.shiftKey ? i===0 : i===f.length - 1)){ e.preventDefault(); f.at(e.shiftKey ? -1 : 0)?.focus(); } } });
+document.addEventListener('visibilitychange', ()=>{ if (RM.id && !document.hidden){ RM.espnAt = 0; roomSync(); roomPlays(); } });
+
 // ===== messages: one-to-one chats between friends (text, a shared bet, mute, block and report) =====
 const M_IC = { chat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H9.5L4.5 20z"/></svg>', tkt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 0 0-4V6H4z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg>',
   send:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg>', dots:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',

@@ -11,6 +11,7 @@
 - `mlb.js` plays a baseball game out batter by batter: the batting order against the starting pitcher, then the bullpen; steals, wild pitches,
   double plays, sacrifice flies and extra bases at real rates; extra innings with a runner on second.
 - `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
+- `watch.js` lists a game's plays with the state after each one, for the watch room (browser only).
 
 The same files run in the browser (Sweat, slip chart, duels) and in the `game-sim` and `sgp` edge functions (copies sit next to each function).
 
