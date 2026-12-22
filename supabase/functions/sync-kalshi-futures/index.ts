@@ -15,7 +15,7 @@ const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
 const MAX_SPREAD = 0.10;
 const MIN_INTERVAL_MS = 3 * 60 * 1000;
-const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4 };
+const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4, mls: 2.6 };
 
 // type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm, qual)
 // kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
@@ -33,6 +33,7 @@ const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   ncaaf: { key: "americanfootball_ncaaf", sport: "American Football", league: "College football" },
   ncaab: { key: "basketball_ncaab", sport: "College Basketball", league: "College basketball" },
   cricket: { key: "cricket", sport: "Cricket", league: "Cricket" },
+  mls: { key: "soccer_usa_mls", sport: "Soccer", league: "MLS" },
 };
 export function specs(): Spec[] {
   const out: Spec[] = [];
@@ -78,6 +79,10 @@ export function specs(): Spec[] {
   k("cricket", "champ", "ipl", "IPL champion", "KXIPL");
   // countries by Kalshi's own names ("person": never matched to our teams, and a country's matches don't pause it)
   k("cricket", "qual", "oly", "To qualify for the 2028 Olympics", "KXSOCRICKETQUAL", "yes", "person", { dated: true });
+  // MLS
+  k("mls", "champ", "cup", "MLS Cup winner", "KXMLSCUP");
+  k("mls", "conf", "east", "Eastern Conference champion", "KXMLSEAST"); k("mls", "conf", "west", "Western Conference champion", "KXMLSWEST");
+  k("mls", "leader", "goals", "Golden Boot (most goals)", "KXMLSLEADER", "one", "person");
   // College football
   k("ncaaf", "champ", "title", "College football champion", "KXNCAAF");
   k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");
@@ -102,7 +107,10 @@ export const norm = memo((s: string) => s.normalize("NFD").replace(/[\u0300-\u03
 // the books and Kalshi spell some teams differently: each of our names is also tried with these spellings
 const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^csu /, "cal state "], [/^cal baptist /, "california baptist "],
   [/^fairleigh dickinson /, "fdu "], [/^college of charleston /, "charleston "], [/^chicago white sox$/, "chicago ws"], [/^athletics$/, "a s"],
-  [/^oakland athletics$/, "a s"], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
+  [/^oakland athletics$/, "a s"], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "],
+  // MLS clubs
+  [/^la galaxy$/, "los angeles galaxy"], [/^lafc$/, "los angeles fc"], [/^red bull new york$/, "new york rb"], [/^inter miami /, "miami "], [/^sporting kansas city$/, "kansas city"], [/^real salt lake$/, "salt lake"],
+  [/^d c united$/, "dc united"], [/^cf montreal$/, "montreal"], [/^fc (cincinnati|dallas)$/, "$1"], [/^state louis city sc$/, "saint louis city sc"], [/^vancouver whitecaps$/, "vancouver whitecaps fc"]];
 const variants = memo((o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))]);
 export function fits(kal: string, ours: string) {
   const k = norm(kal);
@@ -114,6 +122,9 @@ const MLB_TEAMS = ["Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles"
   "Colorado Rockies", "Detroit Tigers", "Houston Astros", "Kansas City Royals", "Los Angeles Angels", "Los Angeles Dodgers", "Miami Marlins", "Milwaukee Brewers", "Minnesota Twins",
   "New York Mets", "New York Yankees", "Athletics", "Philadelphia Phillies", "Pittsburgh Pirates", "San Diego Padres", "San Francisco Giants", "Seattle Mariners", "St. Louis Cardinals",
   "Tampa Bay Rays", "Texas Rangers", "Toronto Blue Jays", "Washington Nationals"];
+const MLS_TEAMS = ["Atlanta United FC", "Austin FC", "CF Montréal", "Charlotte FC", "Chicago Fire FC", "Colorado Rapids", "Columbus Crew", "D.C. United", "FC Cincinnati", "FC Dallas", "Houston Dynamo FC", "Inter Miami CF",
+  "LA Galaxy", "LAFC", "Minnesota United FC", "Nashville SC", "New England Revolution", "New York City FC", "Orlando City SC", "Philadelphia Union", "Portland Timbers", "Real Salt Lake", "Red Bull New York", "San Diego FC",
+  "San Jose Earthquakes", "Seattle Sounders FC", "Sporting Kansas City", "St. Louis CITY SC", "Toronto FC", "Vancouver Whitecaps"];
 // A Kalshi name maps to one of our teams when exactly one fits; when several do ("Alabama": Crimson Tide and Alabama St),
 // the one named exactly, else not a "State" school, else the one with the shortest name ("Florida Gators")
 export function teamName(kal: string, teams: string[]) {
@@ -258,7 +269,7 @@ async function run(only: string | null) {
     // the names from the sport's latest games (last season's, out of season)
     const { data: ms } = await db.from("matches").select("home,away,commence_time,status").eq("source", "odds_api").eq("sport_key", SPORT[sp].key).order("commence_time", { ascending: false }).limit(5000);
     const got = [...new Set<string>((ms ?? []).flatMap((m: any) => [String(m.home), String(m.away)]))];
-    teams.set(sp, got.length ? got : sp === "mlb" ? MLB_TEAMS : []);
+    teams.set(sp, sp === "mls" ? MLS_TEAMS : got.length ? got : sp === "mlb" ? MLB_TEAMS : []);
     const now = Date.now(), on = new Set<string>();
     for (const m of ms ?? []) { const t = Date.parse(m.commence_time); if (m.status === "open" && t <= now && now - t < GAME_HOURS[sp] * 3600e3) { on.add(m.home); on.add(m.away); } }
     playing.set(sp, on);

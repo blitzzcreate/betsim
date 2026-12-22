@@ -84,6 +84,12 @@ export const SPORTS: Record<string, { key: string; pre: string; series: Ser[] }>
   mlb: { key: "baseball_mlb", pre: "KXMLB", series: [...GAMEL("KXMLB", "runs"),
     W("KXMLBF5", "First 5 innings winner"), { s: "KXMLBEXTRAS", kind: "yesno", cat: "Periods", title: "Extra innings" },
     P("KXMLBHIT", "Hits"), P("KXMLBHR", "Home runs"), P("KXMLBTB", "Total bases"), P("KXMLBRBI", "RBIs"), P("KXMLBKS", "Strikeouts")] },
+  // MLS: 90 minutes plus stoppage time, so a draw is a result of its own. Its pregame picks are the mls function's.
+  mls: { key: "soccer_usa_mls", pre: "KXMLS", series: [{ s: "KXMLSGAME", kind: "team", cat: "Game", title: "Match result" }, ...GAMEL("KXMLS", "goals").slice(1),
+    { s: "KXMLSBTTS", kind: "yesno", cat: "Game", title: "Both teams to score" }, { s: "KXMLSFTTS", kind: "team", cat: "Game", title: "First team to score" },
+    W("KXMLS1H", "1st half result"), { s: "KXMLS1HSPREAD", kind: "spread", cat: "Periods", title: "1st half spread" }, { s: "KXMLS1HTOTAL", kind: "total", cat: "Periods", title: "1st half total" }, { s: "KXMLS1HBTTS", kind: "yesno", cat: "Periods", title: "Both teams to score, 1st half" },
+    W("KXMLS2H", "2nd half result"), { s: "KXMLS2HSPREAD", kind: "spread", cat: "Periods", title: "2nd half spread" }, { s: "KXMLS2HTOTAL", kind: "total", cat: "Periods", title: "2nd half total" }, { s: "KXMLS2HBTTS", kind: "yesno", cat: "Periods", title: "Both teams to score, 2nd half" },
+    { s: "KXMLSADVANCE", kind: "team", cat: "Game", title: "To advance" }, P("KXMLSGOAL", "Goals")] },
 };
 const sportOfKey = (k: string) => Object.entries(SPORTS).find(([, v]) => v.key === k)?.[0];
 
@@ -96,7 +102,10 @@ export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g
 // is also tried with these spellings; a match still needs both teams to fit, on the same date
 const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^se /, "southeast "], [/^csu /, "cal state "],
   [/ univ /, " university "], [/ int l /, " international "], [/^southern jaguars$/, "southern university"], [/^fairleigh dickinson /, "fdu "],
-  [/^loyola chicago /, "loyola chicago "], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
+  [/^loyola chicago /, "loyola chicago "], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "],
+  // MLS clubs
+  [/^la galaxy$/, "los angeles galaxy"], [/^lafc$/, "los angeles fc"], [/^red bull new york$/, "new york rb"], [/^inter miami /, "miami "], [/^sporting kansas city$/, "kansas city"], [/^real salt lake$/, "salt lake"],
+  [/^d c united$/, "dc united"], [/^cf montreal$/, "montreal"], [/^fc (cincinnati|dallas)$/, "$1"], [/^state louis city sc$/, "saint louis city sc"], [/^vancouver whitecaps$/, "vancouver whitecaps fc"]];
 const variants = (o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))];
 export function nameFits(kal: string, ours: string) {
   const k = norm(kal);
@@ -143,7 +152,7 @@ export function picks(ser: Ser, mk: any, code: string, team: (abbr: string) => s
   const yesOnly = (label: string, player: string | null = null, point: number | null = null) => out.push({ side: "yes", label, player, point });
   switch (ser.kind) {
     case "team": {
-      const t = /^TIE$/.test(suffix) ? "Tie" : team(suffix);
+      const t = /^TIE$/.test(suffix) ? (ser.s.startsWith("KXMLS") ? "Draw" : "Tie") : suffix === "NONE" ? "No goal" : team(suffix);
       if (t) yesOnly(t);
       break;
     }

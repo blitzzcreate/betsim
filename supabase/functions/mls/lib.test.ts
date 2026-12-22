@@ -1,0 +1,27 @@
+import * as L from "./lib.ts";
+const eq = (a: any, b: any, w: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log("FAIL", w, JSON.stringify(a), "want", JSON.stringify(b)); bad++; } else n++; }; let bad = 0, n = 0;
+const m = { id: 1, home: "Seattle Sounders FC", away: "LAFC" };
+for (const [a, b, w] of [["Los Angeles F", "LAFC", true], ["Los Angeles G", "LA Galaxy", true], ["Los Angeles FC", "LA Galaxy", false], ["Los Angeles", "LAFC", false], ["New York City", "Red Bull New York", false], ["New York RB", "Red Bull New York", true], ["Montréal", "CF Montréal", true], ["DC", "D.C. United", true], ["Saint Louis", "St. Louis CITY SC", true]] as const) eq(L.same(a, b), w, `${a}/${b}`);
+eq(L.codeDay("27FEB20SEALAFC"), "2027-02-20", "day");
+const mk = (t: string, y: number, no: number, x: any = {}) => ({ status: "active", yes_sub_title: t, yes_ask_dollars: String(y), no_ask_dollars: String(no), yes_bid_dollars: String(1 - no), ticker: "T-" + t, ...x });
+const rows = (s: Record<string, any[]>) => L.rowsOf(L.kalshiBoard(m, (k) => s[k] ?? []), m, "Kalshi", "t").map((r) => [r.market_key, r.label, r.player, r.point, r.price]);
+eq(rows({ GAME: [mk("Seattle", .5, .52), mk("Los Angeles F", .28, .74), mk("Tie", .26, .76)] }), [["h2h_3_way", m.home, null, null, 2], ["h2h_3_way", m.away, null, null, 3.5714], ["h2h_3_way", "Draw", null, null, 3.8462]], "result");
+eq(rows({ GAME: [mk("Seattle", .5, .52), mk("Los Angeles F", .28, .74)] }), [], "no draw price, no result market");
+eq(rows({ GAME: [mk("Seattle", .6, .52), mk("Los Angeles F", .38, .74), mk("Tie", .36, .76)] }), [], "too wide");
+eq(rows({ SPREAD: [mk("Los Angeles F wins by more than 1.5 goals", .2, .83, { floor_strike: 1.5 })] }), [["spreads", m.away, null, -1.5, 5], ["spreads", m.home, null, 1.5, 1.2048]], "spread");
+eq(rows({ SCORE: [mk("Reg Time: Los Angeles F wins 2-1", .1, .92), mk("Reg Time: Draw 1-1", .12, .9)] }).map((r) => r[1]), [`${m.home}:1|${m.away}:2`, `${m.home}:1|${m.away}:1`], "scores are home first");
+eq(rows({ TEAMTOTAL: [mk("Reg Time: Seattle over 1.5 goals", .5, .52, { floor_strike: 1.5 })] }), [], "team totals need both teams");
+eq(rows({ GOAL: [mk("A B: 1+", .3, .72, { floor_strike: .5 })] }), [], "one scorer isn't a market");
+const ev = (t: string, title: string, o: string[], ask: number, bid: number, line: any = null) => ({ id: "9", sportsMarketType: t, groupItemTitle: title, outcomes: JSON.stringify(o), bestAsk: ask, bestBid: bid, line, active: true });
+eq(L.rowsOf(L.polyBoard(m, [{ markets: [ev("total_corners", "O/U 9.5", ["Over", "Under"], .52, .5, 9.5), ev("total_corners", "O/U 12.5", ["Over", "Under"], .6, .01, 12.5)] }]), m, "Polymarket", "t").map((r) => [r.market_key, r.label, r.point, r.price, r.side]), [["total_corners", "Over", 9.5, 1.9231, "yes"], ["total_corners", "Under", 9.5, 2, "no"]], "corners, wide quotes left out");
+eq([L.polyResult({ closed: true, outcomePrices: '["1","0"]' }, "pm:1", "yes"), L.polyResult({ closed: true, outcomePrices: '["1","0"]' }, "pm:1", "no"), L.polyResult({ closed: true, outcomePrices: '["0.5","0.5"]' }, "pm:1", "yes"), L.polyResult({ closed: false }, "pm:1", "yes")], ["won", "lost", "void", null], "polymarket results");
+eq([L.polyPrice({ bestAsk: .5, bestBid: .48 }, "pm:1", "yes"), L.polyPrice({ bestAsk: .5, bestBid: .6 }, "pm:1", "no"), L.polyPrice({ closed: true, bestAsk: .5 }, "pm:1", "yes")], [2, 2.5, null], "polymarket price");
+const box = (h: number[], a: number[], pl: any = {}) => L.boxOf({ header: { competitions: [{ competitors: [{ homeAway: "home", linescores: h.map((v) => ({ displayValue: String(v) })) }, { homeAway: "away", linescores: a.map((v) => ({ displayValue: String(v) })) }] }] },
+  rosters: [{ roster: Object.entries(pl).map(([k, s]: any) => ({ starter: !s.bench, subbedIn: false, athlete: { displayName: k }, stats: Object.entries(s).map(([name, value]) => ({ name, value })) })) }] })!;
+const o = (k: string, l: string, p: any = null, pl: any = null) => ({ market_key: k, label: l, point: p, player: pl }), R = (x: any, b: any) => L.bookResult(x, m, b);
+const d = box([1, 0, 1, 0], [0, 1, 0, 0]), w = box([2, 0], [0, 1], { "Lionel Messi": { totalGoals: 1, shotsOnTarget: 3, yellowCards: 1 }, "Sub Man": { bench: true } });
+eq([R(o("h2h_3_way", "Draw"), d), R(o("draw_no_bet", m.home), d), R(o("double_chance", `${m.home} or Draw`), d), R(o("double_chance", `${m.home} or ${m.away}`), d), R(o("totals", "Over", 2.5), d)], ["won", "void", "won", "lost", "lost"], "extra time doesn't count");
+eq([R(o("h2h_3_way", m.home), w), R(o("double_chance", `${m.away} or Draw`), w), R(o("double_chance", `${m.home} or ${m.away}`), w), R(o("btts", "Yes"), w), R(o("totals", "Over", 2.5), w)], ["won", "lost", "won", "won", "won"], "a home win");
+eq([R(o("player_shots_on_target", "Over", 2.5, "Lionel Messi"), w), R(o("player_to_receive_card", "Yes", null, "Lionel Messi"), w), R(o("player_assists", "Over", .5, "Lionel Messi"), w), R(o("player_shots", "Over", .5, "Sub Man"), w), R(o("player_shots", "Over", .5, "Nobody Here"), w)], ["won", "won", "lost", "void", "void"], "players");
+eq([L.chance("Draw or Los Angeles FC", m), L.chance("Seattle Sounders FC / Los Angeles FC", m), L.chance("Seattle Sounders FC", m)], ["LAFC or Draw", "Seattle Sounders FC or LAFC", null], "double chance names");
+console.log(n, "passed", bad, "failed"); if (bad) Deno.exit(1);
