@@ -1,4 +1,4 @@
-# BetSim model (NBA, NFL, NHL, college basketball and football, soccer)
+# BetSim model (NBA, NFL, NHL, college basketball and football, soccer, MLB)
 
 - `nba.js` plays a basketball game out possession by possession (NBA, and men's college basketball with its own constants: two 20-minute halves, ~68 possessions);
   `nbaprep.js` turns BetSim's data into its input and its results into prices and charts.
@@ -8,6 +8,8 @@
   choices, field goals by distance, punts, the clock, two-point tries, overtime), for the NFL and college football; `nflprep.js` is its glue.
 - `soccer.js` plays a football match out minute by minute: goals come at a rate that depends on the score, the time and red cards, and each goal,
   assist, shot, card and corner goes to a player or a side (line-ups, substitutions). All numbers are the 90 minutes plus stoppage time, as bets settle.
+- `mlb.js` plays a baseball game out batter by batter: the batting order against the starting pitcher, then the bullpen; steals, wild pitches,
+  double plays, sacrifice flies and extra bases at real rates; extra innings with a runner on second.
 - `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
 
 The same files run in the browser (Sweat, slip chart, duels) and in the `game-sim` and `sgp` edge functions (copies sit next to each function).
@@ -230,3 +232,43 @@ During a match (4,840 matches replayed from their goals and red cards): the home
 minute and it won 43.8 / 43.8 / 43.9%; when the model said over 90% it won 97.3% (model 97.1%).
 
 Known gaps: no weather, referee names, injuries before line-ups or motivation beyond what the lines carry; extra time and shootouts aren't played.
+
+## MLB
+
+**What it is tuned to.** The no-vig moneyline and main total, then the players' lines: hits, total bases, home runs, walks, strikeouts and steals for
+batters; strikeouts, outs, hits allowed and walks for starting pitchers. The winner and the total come first when lines disagree. Runs, RBIs and
+earned runs aren't tuned: they follow from the game. Form: up to 100 games per player across seasons, pulled toward the league average. The starter
+is the pitcher the books post lines for, else ESPN's probable; the batting order is ESPN's once posted, else the batters with lines.
+
+**Constants** (`LG`, `FIT`) are measured on every play of 2,362 games of the 2026 season.
+
+**Backtest**, 1,436 games of 2026 with a closing moneyline and total; players' earlier games only, no player lines (so these are looser than in use).
+The constants come from the same season; the players' numbers don't look ahead.
+
+| | Model | Happened |
+|---|---|---|
+| Home team wins | 53.1% | 52.6% |
+| Home team by 2+ / away team by 2+ | 35.8% / 35.1% | 35.7% / 36.4% |
+| First five innings: home leads / tied | 44.6% / 15.4% | 45.5% / 14.7% |
+| A run in the first inning | 50.7% | 51.5% |
+| Batter: a hit / two or more | 60.9% / 21.8% | 60.4% / 21.5% |
+| Batter: home run / an RBI / a run | 11.7% / 30.2% / 37.8% | 11.9% / 29.4% / 37.8% |
+| Batter: 2+ total bases / strikes out | 35.3% / 61.6% | 35.1% / 61.2% |
+| Starter: 6+ strikeouts / 18+ outs | 34.2% / 37.1% | 34.9% / 36.3% |
+| Starter: 6+ hits / 3+ earned runs | 35.9% / 40.6% | 36.4% / 41.3% |
+
+How much more often two picks land together (1.00 = unrelated):
+
+| Pair | Model | Happened |
+|---|---|---|
+| Home run & his team wins | 1.28 | 1.29 |
+| Home run & over | 1.33 | 1.28 |
+| RBI & the batter ahead scores | 1.38 | 1.42 |
+| 2+ total bases & an RBI, same batter | 1.86 | 1.86 |
+| Starter 6+ strikeouts & his team wins | 1.14 | 1.10 |
+| Starter 18+ outs & under | 1.34 | 1.26 |
+| Leads after five & wins | 1.54 | 1.57 |
+
+During a game (start of the 4th, 7th and 9th): said under 10% -> won 2.8%, 10-30 -> 16%, 30-50 -> 39%, 50-70 -> 58%, 70-90 -> 82%, over 90 -> 97.5%.
+
+Known gaps: a starter's outs run about 2% long; no left/right matchups, named relievers, ballpark or weather beyond what the total carries.

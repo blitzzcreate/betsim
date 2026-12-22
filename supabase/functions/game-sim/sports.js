@@ -7,6 +7,7 @@ import * as P from './nbaprep.js';
 import * as N from './nhlprep.js';
 import * as FP from './nflprep.js';
 import * as SC from './soccer.js';
+import * as BB from './mlb.js';
 
 const HOOPS_SGP = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
 const HOOPS_CHART = { player_points: ['pts', 'points'], player_rebounds: ['reb', 'rebounds'], player_assists: ['ast', 'assists'], player_threes: ['tpm', 'threes'], player_blocks: ['blk', 'blocks'], player_steals: ['stl', 'steals'] };
@@ -32,7 +33,7 @@ const football = league => ({ ...FP, league, buildModel: (form, m, out, now, out
   secs: (p, clk, playoff) => FP.secs(p, clk, playoff, league) });
 
 // keyed by the odds feed's sport_key
-export const SPORTS = { basketball_nba: hoops('nba'), basketball_ncaab: hoops('ncaab'), icehockey_nhl: nhl, americanfootball_nfl: football('nfl'), americanfootball_ncaaf: football('ncaaf'), soccer: SC };
+export const SPORTS = { basketball_nba: hoops('nba'), basketball_ncaab: hoops('ncaab'), icehockey_nhl: nhl, americanfootball_nfl: football('nfl'), americanfootball_ncaaf: football('ncaaf'), soccer: SC, baseball_mlb: BB };
 // the app's sport ids
-export const BY_ID = { nba: SPORTS.basketball_nba, ncaab: SPORTS.basketball_ncaab, nhl: SPORTS.icehockey_nhl, nfl: SPORTS.americanfootball_nfl, ncaaf: SPORTS.americanfootball_ncaaf, soccer: SC };
+export const BY_ID = { nba: SPORTS.basketball_nba, ncaab: SPORTS.basketball_ncaab, nhl: SPORTS.icehockey_nhl, nfl: SPORTS.americanfootball_nfl, ncaaf: SPORTS.americanfootball_ncaaf, soccer: SC, mlb: BB };
 export const forGame = j => BY_ID[j?.league] || BY_ID.nba;

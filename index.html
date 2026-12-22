@@ -2455,9 +2455,14 @@ function renderBets(){
 const swOf = x => !x.cashed && (x.status==='won' || x.status==='lost') ? X.sw?.[String(x.id)] : null;
 const isBadBeat = x => { const v = swOf(x); return !!v && x.status==='lost' && v.hi >= .9; };
 const isComeback = x => { const v = swOf(x); return !!v && x.status==='won' && v.lo < .1; };
+// the chart's clock per sport: marks along the bottom, how often the model looked, and a moment in words
+const SW_AX = { nba:[[[12,'Q2'],[24,'Q3'],[36,'Q4']],'Tip','2 minutes of game time'], ncaab:[[[20,'2nd half']],'Tip','2 minutes of game time'], nhl:[[[20,'P2'],[40,'P3']],'Start','3 minutes of game time'], nfl:[[[15,'Q2'],[30,'Q3'],[45,'Q4']],'Kickoff','5 minutes of game time'],
+  soccer:[[[48,'Half-time']],'Kickoff','3 minutes'], mlb:[[[60,'4th'],[120,'7th']],'1st inning','half inning'] }; SW_AX.ncaaf = SW_AX.nfl;
+const swSp = x => sportId(matchOf((x.legs || [x])[0])), inTh = n => n + (n===1 ? 'st' : n===2 ? 'nd' : n===3 ? 'rd' : 'th');
+const swAt = (x, m) => { const sp = swSp(x); return sp==='mlb' ? `in the ${inTh(Math.max(1, Math.ceil(m/20)))} inning` : sp==='soccer' ? (m <= 48 ? `at ${Math.min(45, m)}′` : `at ${Math.min(90, m - 3)}′`) : `at ${m}′`; };
 function swLine(x){
   const v = swOf(x); if (!v) return '';
-  const t = isBadBeat(x) ? `Bad beat · was ${Math.round(v.hi*100)}% to win at ${v.hi_at}′` : isComeback(x) ? `Comeback · was down to ${Math.max(1, Math.round(v.lo*100))}% at ${v.lo_at}′` : '';
+  const t = isBadBeat(x) ? `Bad beat · was ${Math.round(v.hi*100)}% to win ${swAt(x, v.hi_at)}` : isComeback(x) ? `Comeback · was down to ${Math.max(1, Math.round(v.lo*100))}% ${swAt(x, v.lo_at)}` : '';
   return t ? `<div class="clv"><span class="xpill ${isBadBeat(x) ? 'swbad' : 'swgood'}">${t}</span></div>` : '';
 }
 function swChart(x){
@@ -2466,10 +2471,10 @@ function swChart(x){
   const d = pts.map((q,i)=>(i?'L':'M')+X_(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ');
   const mark = (m, c, lab) => `<circle cx="${X_(m).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="5" style="fill:var(--text);stroke:var(--card);stroke-width:2"/><text x="${Math.min(W-4, Math.max(left+4, X_(m))).toFixed(1)}" y="${(c > .5 ? Y(c)+17 : Y(c)-9).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--text);stroke:var(--card);stroke-width:4px;paint-order:stroke">${lab}</text>`;
   const grid = [0, .5, 1].map(c=>`<line x1="${left}" x2="${W-4}" y1="${Y(c)}" y2="${Y(c)}" style="stroke:var(--line)${c===.5 ? ';stroke-dasharray:3 3' : ''}"/><text x="${left-6}" y="${Y(c)+4}" font-size="10" text-anchor="end" style="fill:var(--muted)">${c*100}%</text>`).join('');
-  const qs = [12, 24, 36].map(m=>`<text x="${X_(m)}" y="${H-5}" font-size="10" text-anchor="middle" style="fill:var(--muted)">Q${m/12+1}</text>`).join('') + `<text x="${left}" y="${H-5}" font-size="10" style="fill:var(--muted)">Tip</text>`;
+  const ax = SW_AX[swSp(x)] || SW_AX.nba, qs = ax[0].filter(q=>q[0] < end).map(([m, t])=>`<text x="${X_(m)}" y="${H-5}" font-size="10" text-anchor="middle" style="fill:var(--muted)">${t}</text>`).join('') + `<text x="${left}" y="${H-5}" font-size="10" style="fill:var(--muted)">${ax[1]}</text>`;
   const key = isBadBeat(x) ? mark(v.hi_at, v.hi, Math.round(v.hi*100)+'%') : isComeback(x) ? mark(v.lo_at, v.lo, Math.max(1, Math.round(v.lo*100))+'%') : '';
-  return `<div class="swrep"><b>Chance to win through the game</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance to win: high ${Math.round(v.hi*100)}% at minute ${v.hi_at}, low ${Math.round(v.lo*100)}% at minute ${v.lo_at}, final ${x.status==='won' ? 'won' : 'lost'}.">${grid}${qs}
-    <path d="${d}" fill="none" style="stroke:var(--up);stroke-width:2;stroke-linejoin:round"/>${key}</svg><small>BetSim model estimate every 2 minutes of game time, from the score and box score then.</small></div>`;
+  return `<div class="swrep"><b>Chance to win through the game</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance to win: high ${Math.round(v.hi*100)}% ${swAt(x, v.hi_at)}, low ${Math.round(v.lo*100)}% ${swAt(x, v.lo_at)}, final ${x.status==='won' ? 'won' : 'lost'}.">${grid}${qs}
+    <path d="${d}" fill="none" style="stroke:var(--up);stroke-width:2;stroke-linejoin:round"/>${key}</svg><small>BetSim model estimate every ${ax[2]}, from the score and box score then.</small></div>`;
 }
 
 // ---------- graphs ----------
@@ -2884,11 +2889,12 @@ function pickGroups(key, player){
 const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
 const SGP_NHL = /^(h2h|spreads|totals|team_totals|player_(points|goals|assists|shots_on_goal|total_saves|goal_scorer_anytime))$/;
 const SGP_FB = /^(h2h|spreads|totals|team_totals|player_(pass_yds|pass_tds|pass_attempts|pass_completions|pass_interceptions|rush_yds|rush_attempts|rush_tds|reception_yds|receptions|reception_tds|rush_reception_yds|pass_rush_yds|pass_rush_reception_yds|rush_reception_tds|tds_over|anytime_td))$/;
+const SGP_BB = /^(h2h|spreads|totals|team_totals|batter_(hits|total_bases|home_runs|rbis|runs_scored|walks|strikeouts|stolen_bases|singles|doubles|triples|hits_runs_rbis)|pitcher_(strikeouts|outs|hits_allowed|walks|earned_runs))$|^(h2h|h2h_3_way|spreads|totals|team_totals)_1st_[1357]_innings$/;
 const SGP_SC = /^(h2h_3_way|spreads|totals|team_totals|btts|double_chance|draw_no_bet|correct_score|first_team_to_score|total_corners|team_corners|player_(goal_scorer_anytime|goals|assists|goals_assists|shots|shots_on_target|to_receive_card))$|^(h2h_3_way|spreads|totals|team_totals|btts|correct_score)_h[12]$/;
 // sports the BetSim model covers, with the markets it can put in a same-game parlay (mirrors sim/sports.js)
-const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL, nfl: SGP_FB, ncaaf: SGP_FB, soccer: SGP_SC };
+const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL, nfl: SGP_FB, ncaaf: SGP_FB, soccer: SGP_SC, mlb: SGP_BB };
 const simOn = sp => !!SIM_SP[sp];
-const sgpBase = k => String(k||'').replace(/_alternate(?=$|_h[12]$)/,'').replace(/^alternate_/,'');
+const sgpBase = k => String(k||'').replace(/_alternate(?=$|_h[12]$|_1st_\d_innings$)/,'').replace(/^alternate_/,'');
 const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime|anytime_td|receive_card/.test(o.market_key) || /^yes$/i.test(o.label)) && !(Number(o.point)*2 % 1); // quarter goal lines pay in halves
 const overlaps = (a, b) => { const g = pickGroups(a.market_key, a.player); return pickGroups(b.market_key, b.player).some(x=>g.includes(x)); };
 const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && !(sgpable(a) && sgpable(b) && !overlaps(a, b));
@@ -5245,13 +5251,15 @@ const SIM_STAT_BY = { nba: SIM_STAT, ncaab: SIM_STAT, nhl: { player_points:['pts
 SIM_STAT_BY.nfl = SIM_STAT_BY.ncaaf = { player_pass_yds:['pyd','pass yds'], player_pass_attempts:['patt','pass attempts'], player_pass_completions:['pcmp','completions'], player_pass_tds:['ptd','pass TDs'],
   player_rush_yds:['ryd','rush yds'], player_rush_attempts:['ratt','carries'], player_reception_yds:['reyd','rec yds'], player_receptions:['rec','catches'] };
 SIM_STAT_BY.soccer = { player_shots:['sh','shots'], player_shots_on_target:['sot','shots on target'], player_goals:['g','goals'], player_assists:['a','assists'], player_goals_assists:['ga','goals + assists'] };
+SIM_STAT_BY.mlb = { batter_hits:['h','hits'], batter_total_bases:['tb','total bases'], batter_home_runs:['hr','home runs'], batter_rbis:['rbi','RBIs'], batter_runs_scored:['r','runs'], batter_walks:['bb','walks'], batter_strikeouts:['k','strikeouts'], batter_hits_runs_rbis:['hrr','hits + runs + RBIs'],
+  pitcher_strikeouts:['pk','strikeouts'], pitcher_outs:['po','outs'], pitcher_hits_allowed:['ph','hits allowed'], pitcher_walks:['pbb','walks'], pitcher_earned_runs:['per','earned runs'] };
 // the books spell some footballers their own way: every word of the shorter name in the longer one, when that fits one player
 const simName = (L, name) => { const e = L.find(p=>pnorm(p.name)===pnorm(name)); if (e) return e; const W = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z]+/).filter(Boolean), a = W(name), c = L.filter(p=>{ const b = W(p.name), [x, y] = a.length <= b.length ? [a, b] : [b, a]; return x.length > 1 && x.every(w=>y.includes(w)); }); return c.length===1 ? c[0] : undefined; };
 function slipSim(o){
   if (!o.player || isLive(o) || isFut(o) || !simOn(sportId(matchOf(o))) || o.point==null) return '';
   const st = SIM_STAT_BY[sportId(matchOf(o))][sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
   const c = SIM.mods[o.match_id]; if (!c){ SIM.mods[o.match_id] = { d:null, at:0, busy:1 }; simModel(o.match_id).then(d=>{ if (d && S.slip.some(x=>x.match_id===o.match_id)) syncSlip(); }); return ''; }
-  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players, d.model.home.goalie, d.model.away.goalie].filter(Boolean), pq = pl && simName(pl, o.player), h = pq && d.dists?.players?.[pq.id]?.[st[0]];
+  const d = c.d, pl = d && ['home','away'].flatMap(w=>{ const t = d.model[w]; return t.bat ? (/^pitcher/.test(o.market_key) ? [t.sp] : t.bat) : [...t.players, t.goalie]; }).filter(p=>p?.name), pq = pl && simName(pl, o.player), h = pq && d.dists?.players?.[pq.id]?.[st[0]];
   if (!h?.length) return '';
   const n = h.reduce((a,b)=>a+b,0), line = Number(o.point), wins = v => under ? v < line : v > line;
   const p = h.reduce((a,c,v)=>a+(wins(v)?c:0),0)/n;
@@ -7141,7 +7149,7 @@ const XPAGES = { explain:[renderExplain, null, 'EXPLAIN BETS'], week:[renderWeek
   privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'], model:[renderModelAcc, loadModelAcc, 'MODEL ACCURACY'] };
 // ----- model accuracy: after every game, the BetSim model's chances against what happened (get_model_accuracy) -----
 async function loadModelAcc(){ const { data, error } = await sb.rpc('get_model_accuracy', { p_days: X.maDays || 60 }); if (!error) X.ma = data; }
-const MA_SP = { soccer:'Soccer', nba:'NBA', ncaab:'College basketball', nhl:'NHL', nfl:'NFL', ncaaf:'College football' };
+const MA_SP = { soccer:'Soccer', mlb:'MLB', nba:'NBA', ncaab:'College basketball', nhl:'NHL', nfl:'NFL', ncaaf:'College football' };
 const MA_PAIR = { 'same player':'Two lines, same player', 'two players':'Two players', 'prop+side':'Player & spread or winner', 'prop+total':'Player & game total',
   'side+total':'Spread or winner & total', 'prop+team':'Player & team total', 'side+team':'Spread or winner & team total', 'team+total':'Team total & game total', 'game+side':'Result & other match picks', 'game+total':'Goals & other match picks', 'game+prop':'Player & other match picks', 'game+team':'Team goals & other match picks' };
 function renderModelAcc(){
@@ -7269,7 +7277,7 @@ async function xLoadBox(){
       const scorers = [];
       if (f==='fb') for (const sp of s.scoringPlays || []){ const mm = String(sp.text ?? '').match(/^(.+?)\s+(\d+)\s+Yd/i); if (/touchdown/i.test(sp.type?.text ?? '') && mm) scorers.push(pnorm(mm[1])); }
       if (f==='bb'){ const fb = plays.find(q=>q.sc && q.ids[0]); if (fb && names[fb.ids[0]]) scorers.push(pnorm(names[fb.ids[0]])); }
-      X.box[k] = { at: Date.now(), final: g.state==='post', sp: g.sp || 'nfl', stats, scorers, ids, plays: plays.slice(-500) };
+      X.box[k] = { at: Date.now(), final: g.state==='post', sp: g.sp || 'nfl', stats, scorers, ids, sum: f==='mlb' ? s : null, plays: plays.slice(-500) };
     } catch {}
   }));
   pbpFlips(before);
@@ -7419,7 +7427,7 @@ function pbpFlips(before){
     }
   }
 }
-// ----- BetSim model (NBA, NFL, NHL, college basketball and football, soccer): chance to hit, worked out in the browser -----
+// ----- BetSim model (NBA, NFL, NHL, college basketball and football, soccer, MLB): chance to hit, worked out in the browser -----
 // The model for each NBA game (sim_models, tuned before tip-off to the real spread, total and player prop lines) plays the
 // rest of the game out from the live score and box score 1,500 times. It's an estimate, labelled as one; it never sets a price.
 const SIM = { mods:{}, res:{}, ch:{}, lib:null };
@@ -7434,7 +7442,7 @@ const simLegOf = (P, l, g, ix) => P.legFor({ market_key: l.market_key, label: l.
 async function simGame(l){
   const L = await simLib(), d = await simModel(l.match_id); if (!d) return null;
   const A = L.forGame(d.model), M = A, P = A;
-  const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], sc = d.model.league==='soccer', now = sc && b?.sum && g?.state!=='pre' ? A.states(b.sum).at(-1) : null, last = sc ? now && { id:'s'+Math.round(now.sec), hs:now.hs, as:now.as+':'+b.at } : b?.plays?.at(-1);
+  const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], sc = !!A.states, now = sc && b?.sum && g?.state!=='pre' ? A.states(b.sum).at(-1) : null, last = sc ? now && { id:'s'+Math.round(now.sec), hs:now.hs, as:now.as+':'+b.at } : b?.plays?.at(-1);
   if (g && g.state!=='pre' && !last) return null;   // in progress (or over) but no box score yet: no projection
   const tag = g && g.state!=='pre' ? last.id+':'+last.hs+':'+last.as : 'pre', c = SIM.res[l.match_id];
   if (c && c.tag===tag) return c;

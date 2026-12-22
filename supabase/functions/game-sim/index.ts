@@ -14,7 +14,7 @@ import { SPORTS } from "./sports.js";
 import { byId as SOC_LG, LEAGUES as SOC } from "../soccer/leagues.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean; soc?: boolean };
+type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean; soc?: boolean; bb?: boolean };
 const CFG: Record<string, Cfg> = {
   basketball_nba: { id: "nba", espn: "basketball/nba", sbq: "", nbaTable: true, step: 120, college: false },
   basketball_ncaab: { id: "ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", nbaTable: false, step: 120, college: true },
@@ -22,6 +22,7 @@ const CFG: Record<string, Cfg> = {
   americanfootball_nfl: { id: "nfl", espn: "football/nfl", sbq: "", nbaTable: false, step: 300, college: false, fb: true },
   americanfootball_ncaaf: { id: "ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=400", nbaTable: false, step: 300, college: true, fb: true },
   soccer: { id: "soccer", espn: "soccer/all", sbq: "", nbaTable: false, step: 180, college: false, soc: true }, // every competition, by ESPN's match id
+  baseball_mlb: { id: "mlb", espn: "baseball/mlb", sbq: "", nbaTable: false, step: 600, college: false, bb: true }, // step: one half inning
 };
 async function espn(c: Cfg, path: string) {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${c.espn}${path}`, { headers: { "User-Agent": "BetSim/1.0 (play-money simulator)", Accept: "application/json" } });
@@ -47,6 +48,8 @@ const sameTeam = (t: any, name: string) => {
 function boxRows(c: Cfg, d: any, id: string) {
   const comp = d.header?.competitions?.[0]; if (!comp?.status?.type?.completed) return [];
   const names: Record<string, string> = {}; for (const t of comp.competitors) names[t.team.id] = t.team.displayName;
+  // baseball: one row as a batter and one as a pitcher (id + "p"); form runs on from one season to the next
+  if (c.bb) return (SPORTS as any).baseball_mlb.boxRows(d).map((r: any) => ({ sport: c.id, game_id: id, played_at: comp.date, season: "all", ...r }));
   if (c.fb) return footballRows(c, d, id, comp, names);
   const rows: any[] = [], base = (t: any, a: any) => ({ game_id: id, played_at: comp.date, season: seasonOf(comp.date), team_id: t.team.id, team: names[t.team.id] ?? t.team.displayName,
     player_id: a.athlete.id, name: a.athlete.displayName, starter: !!a.starter });
@@ -156,6 +159,8 @@ async function findEvent(c: Cfg, m: any) {
     const sb = await espn(c, `/scoreboard?dates=${etDay(new Date(new Date(m.commence_time).getTime() + off * 864e5))}${c.sbq}`);
     for (const e of sb.events ?? []) {
       const p = pick(e);
+      // baseball: a doubleheader is the same two teams twice in a day
+      if (c.bb && p.home && p.away && Math.abs(new Date(e.date).getTime() - new Date(m.commence_time).getTime()) > 2 * 3600e3) { loose.push(p); continue; }
       if (p.home && p.away) return p;
       // college: the books spell some schools their own way. One team that matches, in a game starting within three hours of ours, is the same game
       if (c.college && (p.home || p.away) && Math.abs(new Date(e.date).getTime() - new Date(m.commence_time).getTime()) < 3 * 3600e3) {
@@ -179,10 +184,10 @@ async function build(key: string, matchId: number) {
   const sum = await espn(c, `/summary?event=${ev.id}`);
   const out = new Set<string>();
   for (const t of sum.injuries ?? []) for (const i of t.injuries ?? []) if (OUT_STATUS.test(i.status ?? "")) out.add(A.pnorm(i.athlete?.displayName));
-  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.soc ? socSport(SOC_LG.get(m.info?.lg)) : c.id, p_teams: [ev.home, ev.away], p_n: c.fb ? 8 : 20 });
+  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.soc ? socSport(SOC_LG.get(m.info?.lg)) : c.id, p_teams: [ev.home, ev.away], p_n: c.fb ? 8 : c.bb ? 100 : 20 });
   if (error) throw error;
-  const lineups = c.soc ? A.lineups(sum, ev) : null;
-  const game: any = A.buildModel(form ?? [], { home: ev.home, away: ev.away, playoff: sum.header?.season?.type === 3, neutral: !!sum.header?.competitions?.[0]?.neutralSite }, out, Date.now(), outs ?? [], { lineups });
+  const lineups = A.lineups ? A.lineups(sum, ev) : null;
+  const game: any = A.buildModel(form ?? [], { home: ev.home, away: ev.away, playoff: sum.header?.season?.type === 3, neutral: !!sum.header?.competitions?.[0]?.neutralSite }, out, Date.now(), outs ?? [], { lineups, probables: A.probables?.(sum) });
   if (!game) return { skipped: "not enough player data" };
   const ix = A.playerIndex(game), t = A.targets(outs ?? [], m, ix);
   if (!A.ready(t)) return { skipped: "main lines not posted yet" };
@@ -215,8 +220,8 @@ async function buildNext(key: string, budget: number) {
       const { data: outs } = await db.from("outcomes").select("market_key,label,point,player,price").eq("match_id", m.id).eq("active", true).in("market_key", A.MARKETS).limit(1000);
       stale = inputsFromOutcomes(outs ?? []) !== mod.inputs || (age > 3 * 3600e3 && new Date(m.commence_time).getTime() - Date.now() < 6 * 3600e3);
     }
-    // soccer line-ups come out about an hour before the start and say more about the players than anything else
-    if (key === "soccer" && mod && !mod.lu && new Date(m.commence_time).getTime() - Date.now() < 80 * 60e3) stale = true;
+    // line-ups (soccer about an hour before the start, baseball two to three) say more about the players than anything else
+    if (A.lineups && mod && !mod.lu && new Date(m.commence_time).getTime() - Date.now() < (key === "soccer" ? 80 : 150) * 60e3) stale = true;
     if (stale) {
       const r: any = await build(key, m.id); if (r.built) built.push(r); else skipped.push({ id: m.id, ...r });
       // a game that can't be modelled yet is marked so the queue moves on (retried in 10 minutes)
@@ -302,7 +307,7 @@ function fbStates(key: string, sum: any) {
 // ESPN sometimes lists the teams the other way round from the odds feed (neutral sites, feed errors): the model's "home" is
 // our match's home team, so ESPN's scores (and possession) are swapped to match it
 function states(key: string, sum: any, ourHome?: string) {
-  if (key === "soccer") return (SPORTS as any).soccer.states(sum); // our soccer matches are ESPN's own, home side included
+  if ((SPORTS as any)[key].states) return (SPORTS as any)[key].states(sum); // baseball and our soccer matches are ESPN's own, home side included
   const cs = sum.header?.competitions?.[0]?.competitors ?? [];
   const flip = !!ourHome && cs.find((x: any) => x.team?.displayName === ourHome)?.homeAway === "away";
   const st = states0(key, sum);
@@ -426,7 +431,7 @@ async function check(key: string, limit = 2) {
     const val = (b: any, k: string) => { const st = b.stats ?? b; if (k === "td" && st.td == null) return Number(st.rtd || 0) + Number(st.retd || 0); return Number(st[k] || 0); };
     for (const k of new Set([...Object.keys(box[0].stats ?? box[0]), "td", "sv", "pts", "reb", "ast", "tpm", "stl", "blk", "tov", "g", "a", "sog", ...["pyd","ptd","pint","patt","pcmp","ryd","rtd","ratt","rec","reyd","retd","tgt"]]))
       real.stat[k] = Float64Array.from(box, (b: any) => val(b, k));
-    if (CFG[key].soc) { const st = A.states(await espn(CFG[key], `/summary?event=${ev}`)).at(-1); if (!st) { await mark(0); continue; } real = A.realRes({ ...st, box }); }
+    if (A.states) { const st = A.states(await espn(CFG[key], `/summary?event=${ev}`)).at(-1); if (!st) { await mark(0); continue; } real = A.realRes({ ...st, box }); }
     // the closing line: lines keep changing during the game (and old ones stay stored), so the spread and total are the last
     // ones recorded before the start (line_history), and every other line its last version from before the start
     const start = new Date(m.commence_time).getTime();
