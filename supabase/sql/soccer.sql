@@ -40,7 +40,7 @@ create or replace function public.pick_text(p_player text, p_label text, p_point
 do $$ declare a text := substring((select command from cron.job where jobname = 'cricket-sync') from 'Bearer [A-Za-z0-9._-]+'); r record; begin
   if a is null then raise exception 'no key'; end if;
   perform cron.unschedule(jobname) from cron.job where jobname in ('mls-sync', 'mls-extras', 'mls-feed', 'sync-kalshi-futures-mls', 'kalshi-futures-warm-mls');
-  for r in select * from (values ('soccer-sync','* * * * *','soccer','{"action":"sync"}'), ('soccer-extras','1-58/3 * * * *','soccer','{"action":"extras"}'), ('soccer-feed','17 * * * *','soccer','{"action":"feed"}'), ('live-soccer','30 seconds','live','{"action":"sync","sport":"soccer"}'),
+  for r in select * from (values ('soccer-sync','* * * * *','soccer','{"action":"sync"}'), ('soccer-extras','1-58/3 * * * *','soccer','{"action":"extras"}'), ('soccer-feed','7-57/10 * * * *','soccer','{"action":"feed"}'), ('live-soccer','30 seconds','live','{"action":"sync","sport":"soccer"}'),
       ('sync-kalshi-futures-soccer','7-52/15 * * * *','sync-kalshi-futures','{"sport":"soccer"}'), ('kalshi-futures-warm-soccer','31 */6 * * *','sync-kalshi-futures','{"action":"warm","sport":"soccer"}')) t(n, s, f, b) loop
     perform cron.schedule(r.n, r.s, format('select net.http_post(url := %L, headers := jsonb_build_object(''Content-Type'',''application/json'',''Authorization'',%L), body := %L::jsonb, timeout_milliseconds := 140000)',
       'https://lltcxyqoirmglgqdlrxm.supabase.co/functions/v1/' || r.f, a, r.b));

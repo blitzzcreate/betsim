@@ -2,7 +2,7 @@
 //  - action "sync" (cron, every 5 minutes): the matches Kalshi (a regulated US exchange) is trading and what each side costs
 //    there. A Test has three sides: either team or the Draw. Totals, sixes, fours and team totals are written only while
 //    Kalshi has them open. Then ESPN's scores for the matches on, and grading.
-//  - action "feed" (cron, every 2 hours): what Kalshi doesn't list, from the sportsbooks (Odds API, a few credits): a Test's
+//  - action "feed" (cron, every 30 minutes): what Kalshi doesn't list, from the sportsbooks (Odds API, a few credits): a Test's
 //    winner with the draw, and a T20 or one-day match's total runs.
 // Kalshi picks settle on Kalshi's own result for that market; sportsbook picks on ESPN's final score. A match with no result
 // refunds its bets. Betting closes at the start: there is no in-play betting on cricket.
@@ -215,9 +215,6 @@ async function odds(path: string, params: Record<string, string> = {}) {
 }
 async function feed() {
   const now = Date.now(), ts = iso(now); let added = 0, asked = 0; const rows: L.Row[] = [], looked: number[] = [];
-  const { data: conf } = await db.from("app_config").select("key,value").eq("key", "quota_reserve").maybeSingle();
-  const { data: q } = await db.from("sync_state").select("requests_remaining").eq("key", "americanfootball_nfl").maybeSingle();
-  if (q?.requests_remaining && Number(q.requests_remaining) - 40 < Number(conf?.value ?? 1500)) return { ok: true, off: "saving credits" };
   const { data: mine, error } = await db.from("matches").select(COLS).eq("sport_key", KEY).eq("source", "odds_api").eq("status", "open").gt("commence_time", ts); must({ error }, "read matches");
   const all: any[] = mine ?? [];
   // free: which cricket the feed has in season, and its matches
@@ -225,7 +222,7 @@ async function feed() {
   for (const s of active) {
     const fmt = /test/.test(s.key) ? "Test" : /odi|icc_world_cup|icc_trophy/.test(s.key) ? "ODI" : /hundred/.test(s.key) ? "Hundred" : "T20", women = /women/.test(s.key);
     for (const ev of (await odds(`/sports/${s.key}/events`)) ?? []) {
-      const at = Date.parse(ev.commence_time); if (at <= now || at > now + (fmt === "Test" ? 8 : 1.5) * 864e5 || asked >= 14) continue;
+      const at = Date.parse(ev.commence_time); if (at <= now || at > now + 8 * 864e5 || Date.now() - now > 45e3) continue;
       const home = L.teamName(ev.home_team, women), away = L.teamName(ev.away_team, women); let m = known(all, `odds:${ev.id}`, home, away, ev.commence_time, fmt);
       if (!m && fmt !== "Test") continue; // a limited-overs match comes from Kalshi, which has its winner
       const want = fmt === "Test" ? "h2h_3_way" : "totals";

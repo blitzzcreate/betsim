@@ -40,7 +40,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
   - Picks decided by the first score (first TD scorer, first team to score, first basket) can't be cashed out after the game starts. A slider cashes out part of a bet and the rest stays open. Players choose what happens if the price moves before they confirm. Live prices are fetched on tap by the `quote` action of `sync-nfl`: only the markets that bet needs, at most once a minute per market, shared across players, within `app_config.cashout_daily_credit_budget` and the monthly reserve. Insights has a "Cash out record" card comparing each cash out with letting it ride.
 - Discover tab (`supabase/sql/discover.sql`): a fourth bottom tab that opens on Top (the biggest move as a headline, then five line moves, the top three and you, and four most-bet picks, each linking to its section), plus Movers (each line 24 hours ago and now), Leaders (top five and you, an "Around you" view with places gained since yesterday, and the full board with every filter) and Popular (most-bet picks with their share of open bets on that market, and a Friends view listing friends' open picks by username). An amber dot on the tab appears when a line moves on a game you have an open bet on or your place on the weekly board changes; it clears when the tab is opened.
 - Bet slip holds up to 12 picks: place them as one parlay (`place_parlay`, settled by `settle_parlays` after grading) or as separate single bets
-- Game lines refresh every 30 minutes on NFL game days and every 6 hours on days without a kickoff (usually Tue/Wed/Fri/Sat; props every 12h); full markets load when a game is opened (refreshed every 6h, hourly near kickoff)
+- Game lines refresh every 30 minutes; full markets load when a game is opened (refreshed every 3h, hourly near kickoff). Credit limits and the monthly reserve are off (`supabase/sql/no_credit_limits.sql`)
 - Betting closes at kickoff; bets settle automatically from official final scores and ESPN box scores
 - Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered
 - American or decimal odds display
@@ -99,7 +99,7 @@ Simulation only — no real money.
 ## How data flows
 
 `supabase/functions/sync-nfl` is a Supabase Edge Function:
-- **sync** (every 30 min via `pg_cron`; every 6h on days without an NFL kickoff; bets are still graded from ESPN on every run): game lines for all games into `matches`/`outcomes`, final scores, then grades
+- **sync** (every 30 min via `pg_cron`; bets are still graded from ESPN on every run): game lines for all games into `matches`/`outcomes`, final scores, then grades
   every pending bet using ESPN box scores and pays out via `apply_outcome_results`.
 - **event** (called by the page when a game is opened): every supported market for that game. Rate-limited per game and
   capped by a daily API-credit budget that counts only these per-game requests (`app_config.props_gameday_credit_budget`, 2000, on days with a kickoff;

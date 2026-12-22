@@ -3,8 +3,8 @@
 //  - action "sync" (cron, every minute): closes betting at kickoff, grades, and reads Kalshi for the competitions that are due:
 //    every 5 minutes with a match in the next 6 hours, 10 within a day, 30 otherwise; the schedule once an hour.
 //  - action "extras" (cron, every 3 minutes): Polymarket's prices, for whatever Kalshi doesn't list on a match, league by league.
-//  - action "feed" (cron, hourly): the sportsbooks' (Odds API, a few credits a match) for what neither lists: shots, assists, cards,
-//    double chance, draw no bet. The biggest competitions only, twice a match: the day before and close to kickoff.
+//  - action "feed" (cron, every 10 minutes): the sportsbooks' (Odds API, a few credits a match) for what neither lists: shots, assists, cards,
+//    double chance, draw no bet. Every competition the feed has, more often as kickoff nears (feedAge).
 //  - action "refresh" {outcome_ids}: reads these picks' prices again, for a cash out (Kalshi's are the live function's).
 // A pick settles where its price came from: Kalshi's or Polymarket's own result, or ESPN's box score for a sportsbook pick.
 // In-game betting is the live function's job (matches.kalshi and info.pre/info.k link the two).
@@ -190,35 +190,32 @@ async function odds(path: string, params: Record<string, string> = {}) {
   return { data: await r.json(), cost };
 }
 const pick = (evs: any[], m: any) => { let best: any = null, top = 0; for (const x of evs) { if (Math.abs(Date.parse(x.commence_time) - Date.parse(m.commence_time)) > 20 * HOUR) continue; const f = L.pair(m, [x.home_team, x.away_team]); if (f && f.score > top) { top = f.score; best = x; m.names = f.names; } } return best; };
-const FEED_MAX = 10; // matches asked for in one hourly run
+// How old a match's sportsbook prices may get before they're read again (hours), by hours to kickoff
+export const feedAge = (h: number) => (h <= 3 ? 0.5 : h <= 24 ? 2 : h <= 72 ? 6 : 12);
+const FEED_MS = 90e3; // one run's time; matches it doesn't reach are still due in the next run
 async function feed() {
   const now = Date.now(), ts = iso(now), all = await board(); let spent = 0, added = 0, asked = 0; const out: Record<string, unknown> = {};
-  const { data: conf } = await db.from("app_config").select("value").eq("key", "quota_reserve").maybeSingle(), { data: q } = await db.from("sync_state").select("requests_remaining").eq("key", "americanfootball_nfl").maybeSingle();
-  if (q?.requests_remaining && Number(q.requests_remaining) - FEED_MAX * 10 < Number(conf?.value ?? 1500)) return { ok: true, off: "saving credits" };
   for (const lg of LEAGUES) {
-    if (!lg.oa || Date.now() - now > 60e3) continue;
+    if (!lg.oa || Date.now() - now > FEED_MS) continue;
     try {
-      const { fresh } = lg.big && new Date(now).getUTCHours() % 6 === 0 ? await fixtures(lg, all, now) : { fresh: [] };
-      // a match neither exchange has a price for comes in on the sportsbooks' price, the day before
-      const soon = fresh.filter((m) => until(m, now) < 36 * HOUR); let up = of(all, lg).filter((m) => until(m, now) > 0);
-      if (soon.length && await claim(`${KEY}:${lg.id}:new`, 3600)) {
+      // a match neither exchange has a price for comes in on the sportsbooks' price, as soon as they list it (looked at hourly)
+      const { fresh: soon } = await claim(`${KEY}:${lg.id}:new`, 3500) ? await fixtures(lg, all, now) : { fresh: [] }; let up = of(all, lg).filter((m) => until(m, now) > 0);
+      if (soon.length) {
         const d = await odds(`/sports/${lg.oa}/odds`, { bookmakers: L.BOOKS.join(","), markets: "h2h", oddsFormat: "decimal", dateFormat: "iso" }); spent += d.cost;
         const got = await add(lg, soon, (m) => { const e = pick(d.data ?? [], m); return e ? L.bookRows(m, e, ["h2h_3_way"], ts) : []; }, ts); all.push(...got); up = [...up, ...got]; added += got.length;
       }
-      if (!lg.big) continue;
-      // once the day before, once in the last 3 hours
-      const list = up.filter((m) => { const h = until(m, now) / HOUR, age = (now - Date.parse(m.info?.fed ?? 0)) / HOUR; return h <= 24 && age >= (h <= 3 ? 3 : 24); }).sort((a, b) => until(a, now) - until(b, now)).slice(0, FEED_MAX - asked);
+      const list = up.filter((m) => { const h = until(m, now) / HOUR, age = (now - Date.parse(m.info?.fed ?? 0)) / HOUR; return age >= feedAge(h) - 0.05; }).sort((a, b) => until(a, now) - until(b, now));
       if (!list.length) continue;
       const evs = (await odds(`/sports/${lg.oa}/events`, { dateFormat: "iso" })).data ?? [], old = await picksOf(list.map((m) => m.id), true), rows: L.Row[] = [], looked: number[] = [];
       for (const m of list) {
+        if (Date.now() - now > FEED_MS) break;
         asked++; const e = pick(evs, m), base = (k: string) => k.replace(/_alternate$/, "");
         const have = new Set(old.filter((r) => r.match_id === m.id && tier(r.book) < 2).map((r) => base(r.market_key))), want = [...L.BOOK_ONLY, ...L.BOOK_FILL].filter((k) => !have.has(k));
-        m.info = { ...m.info, fed: ts }; must(await db.from("matches").update({ info: m.info }).eq("id", m.id), "mark asked"); if (!e || !want.length) continue;
+        m.info = { ...m.info, fed: ts }; must(await db.from("matches").update({ info: m.info }).eq("id", m.id), "mark asked"); if (!e) { if (evs.length) looked.push(m.id); continue; } if (!want.length) continue; // no longer listed: its prices come off
         const d = await odds(`/sports/${lg.oa}/events/${e.id}/odds`, { bookmakers: L.BOOKS.join(","), markets: want.map(L.feedKey).join(","), oddsFormat: "decimal", dateFormat: "iso" });
         spent += d.cost; const r = L.bookRows(m, d.data, want, ts); rows.push(...r); looked.push(m.id); if (!m.kalshi) await lead(m, r, ts);
       }
       out[lg.id] = { asked: list.length, ...(await store(looked, rows, 2)) };
-      if (asked >= FEED_MAX) break;
     } catch (e) { out[lg.id] = String((e as Error)?.message ?? e).replace(/apiKey=[^&\s]+/g, "apiKey=…"); }
   }
   return { ok: true, asked, added, credits: spent, leagues: out };

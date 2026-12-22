@@ -1,5 +1,5 @@
 // BetSim game data service: NFL, NBA, college football, college basketball, NHL and MLB. Each sport runs on its own schedule ({"sport":"nba"} etc.).
-//  - action "sync" (cron, every 30 min on game days, every 6h on other days): game lines (moneyline/spread/total) for all games,
+//  - action "sync" (cron, every 30 min): game lines (moneyline/spread/total) for all games,
 //    final scores, and grading of every pending bet (game lines, halves/quarters, player props, TD scorers).
 //  - action "event" (called by the page when a game is opened): every market the US books offer for
 //    that game (alt lines, team totals, quarters/halves, all player props), rate-limited and budgeted.
@@ -23,13 +23,13 @@ type Sport = {
   freshNear: number; freshFar: number;
 };
 const SPORTS: Record<string, Sport> = {
-  nfl: { id: "nfl", key: "americanfootball_nfl", espn: "football/nfl", sbq: "", sport: "American Football", league: "NFL", freshNear: 3600e3, freshFar: 6 * 3600e3 },
-  ncaaf: { id: "ncaaf", key: "americanfootball_ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=300", sport: "American Football", league: "NCAAF", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
-  nba: { id: "nba", key: "basketball_nba", espn: "basketball/nba", sbq: "", sport: "Basketball", league: "NBA", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
-  mlb: { id: "mlb", key: "baseball_mlb", espn: "baseball/mlb", sbq: "", sport: "Baseball", league: "MLB", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  nfl: { id: "nfl", key: "americanfootball_nfl", espn: "football/nfl", sbq: "", sport: "American Football", league: "NFL", freshNear: 3600e3, freshFar: 3 * 3600e3 },
+  ncaaf: { id: "ncaaf", key: "americanfootball_ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=300", sport: "American Football", league: "NCAAF", freshNear: 3600e3, freshFar: 3 * 3600e3 },
+  nba: { id: "nba", key: "basketball_nba", espn: "basketball/nba", sbq: "", sport: "Basketball", league: "NBA", freshNear: 3600e3, freshFar: 3 * 3600e3 },
+  mlb: { id: "mlb", key: "baseball_mlb", espn: "baseball/mlb", sbq: "", sport: "Baseball", league: "MLB", freshNear: 3600e3, freshFar: 3 * 3600e3 },
   // "College Basketball" (not "Basketball") so a bet's sport tells the page which of the two it is
-  ncaab: { id: "ncaab", key: "basketball_ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", sport: "College Basketball", league: "NCAAB", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
-  nhl: { id: "nhl", key: "icehockey_nhl", espn: "hockey/nhl", sbq: "", sport: "Ice Hockey", league: "NHL", freshNear: 3 * 3600e3, freshFar: 12 * 3600e3 },
+  ncaab: { id: "ncaab", key: "basketball_ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", sport: "College Basketball", league: "NCAAB", freshNear: 3600e3, freshFar: 3 * 3600e3 },
+  nhl: { id: "nhl", key: "icehockey_nhl", espn: "hockey/nhl", sbq: "", sport: "Ice Hockey", league: "NHL", freshNear: 3600e3, freshFar: 3 * 3600e3 },
 };
 const pick = (id: unknown) => (typeof id === "string" && Object.hasOwn(SPORTS, id) ? SPORTS[id] : SPORTS.nfl);
 const sportOf = (key: string) => Object.values(SPORTS).find((s) => s.key === key) ?? SPORTS.nfl;
@@ -38,9 +38,6 @@ const espnBase = (sp: Sport) => `https://site.api.espn.com/apis/site/v2/sports/$
 const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers", "hardrockbet", "bovada", "betonlineag"];
 const FEATURED = ["h2h", "spreads", "totals"];
 const SYNC_MIN_INTERVAL_MS = 4 * 60 * 1000;
-// Days with no NFL kickoff (usually Tue/Wed/Fri/Sat): game lines every 6h instead of every 30 min, props every 12h
-const OFF_DAY_INTERVAL_MS = 6 * 3600 * 1000;
-const OFF_DAY_PROPS_MS = 12 * 3600 * 1000;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const apiKey = Deno.env.get("ODDS_API_KEY") ?? "";
@@ -542,7 +539,7 @@ async function gradePending(sp: Sport) {
 }
 
 // ---------- Game-day check ----------
-// Only spend API credits on days with an NFL kickoff (US Eastern), or while a game is still awaiting its result.
+// Whether a sport has a game today (US Eastern)
 const etDate = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 async function gameDayStatus(sp: Sport) {
   const { data } = await db.from("matches").select("commence_time").eq("source", "odds_api").eq("sport_key", sp.key).eq("status", "open");
@@ -567,13 +564,6 @@ async function sync(sp: Sport) {
   const { data: state } = await db.from("sync_state").select("*").eq("key", SPORT).maybeSingle();
   if (state?.last_run_at && Date.now() - new Date(state.last_run_at).getTime() < SYNC_MIN_INTERVAL_MS) {
     return { skipped: true, reason: "synced recently" };
-  }
-  const day = await gameDayStatus(sp);
-  // Off day, or a sport out of season (no games listed): refresh lines less often — but still grade finished games
-  // whose box scores just arrived (ESPN is free)
-  if ((!day.gameDay || day.none) && state?.last_ok_at && Date.now() - new Date(state.last_ok_at).getTime() < OFF_DAY_INTERVAL_MS) {
-    const graded = await gradePending(sp);
-    return { skipped: true, reason: `no ${sp.league} games today (lines refresh every 6h)`, bets_graded: graded };
   }
   const ts = new Date().toISOString();
   await db.from("sync_state").upsert({ key: SPORT, last_run_at: ts });
@@ -694,7 +684,7 @@ async function eventMarkets(matchId: number, force = false) {
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
 
-  // Freshness: NFL every 6h, or every hour in the 6h before kickoff; other sports every 12h, or every 3h close to the start
+  // Freshness: every 3h, or every hour in the 6h before the start
   const toKick = new Date(m.commence_time).getTime() - Date.now();
   const maxAge = toKick < 6 * 3600e3 ? sp.freshNear : sp.freshFar;
   // Once a game day (US Eastern), the player markets Kalshi covers are also bought from the books, for the players Kalshi
@@ -704,12 +694,8 @@ async function eventMarkets(matchId: number, force = false) {
   if (!force && !fillDue && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < maxAge) {
     return { fresh: true, updated_at: m.props_updated_at };
   }
-  // On days without games, refresh props less often (every 12h)
-  if (!force && !fillDue && m.props_updated_at && Date.now() - new Date(m.props_updated_at).getTime() < OFF_DAY_PROPS_MS && !(await gameDayStatus(sp)).gameDay) {
-    return { fresh: true, updated_at: m.props_updated_at };
-  }
 
-  // Budget guard: a daily credit cap for these per-game requests, and a reserve that is never touched
+  // Budget guard: a daily credit cap for these per-game requests, and a reserve (both off since 2026-12-22: no_credit_limits.sql)
   const { data: cfg } = await db.from("app_config").select("*");
   const conf = Object.fromEntries((cfg ?? []).map((r: any) => [r.key, Number(r.value)]));
   // Only per-game requests count against this cap (not the 30-minute sync or cash out). Each sport has its own;
