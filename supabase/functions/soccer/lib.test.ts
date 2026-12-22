@@ -1,7 +1,7 @@
 import * as L from "./lib.ts";
 const eq = (a: any, b: any, w: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log("FAIL", w, JSON.stringify(a), "want", JSON.stringify(b)); bad++; } else n++; }; let bad = 0, n = 0;
 const m = { id: 1, home: "Seattle Sounders FC", away: "LAFC" };
-for (const [a, b, w] of [["Los Angeles F", "LAFC", true], ["Los Angeles G", "LA Galaxy", true], ["Los Angeles FC", "LA Galaxy", false], ["Los Angeles", "LAFC", false], ["New York City", "Red Bull New York", false], ["New York RB", "Red Bull New York", true], ["Montréal", "CF Montréal", true], ["DC", "D.C. United", true], ["Saint Louis", "St. Louis CITY SC", true]] as const) eq(L.same(a, b), w, `${a}/${b}`);
+for (const [a, b, w] of [["Los Angeles F", "LAFC", true], ["Los Angeles G", "LA Galaxy", true], ["Los Angeles FC", "LA Galaxy", false], ["Los Angeles", "LAFC", false], ["New York City", "Red Bull New York", false], ["New York RB", "Red Bull New York", true], ["Montréal", "CF Montréal", true], ["DC", "D.C. United", true], ["Saint Louis", "St. Louis CITY SC", true]] as const) eq(L.sim(a, b) >= 2, w, `${a}/${b}`);
 eq(L.codeDay("27FEB20SEALAFC"), "2027-02-20", "day");
 const mk = (t: string, y: number, no: number, x: any = {}) => ({ status: "active", yes_sub_title: t, yes_ask_dollars: String(y), no_ask_dollars: String(no), yes_bid_dollars: String(1 - no), ticker: "T-" + t, ...x });
 const rows = (s: Record<string, any[]>) => L.rowsOf(L.kalshiBoard(m, (k) => s[k] ?? []), m, "Kalshi", "t").map((r) => [r.market_key, r.label, r.player, r.point, r.price]);

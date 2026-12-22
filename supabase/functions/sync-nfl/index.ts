@@ -844,12 +844,12 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
       books = books.filter((n) => !kal.has(n.outcome_id));
     }
   }
-  // MLS picks that aren't Kalshi's (Polymarket's, or a sportsbook's before kickoff) are read again by the mls function
-  const mls = books.filter((n) => n.sport_key === "soccer_usa_mls");
-  if (mls.length) {
-    const { error } = await db.functions.invoke("mls", { body: { action: "refresh", outcome_ids: mls.map((n) => n.outcome_id) } });
+  // Soccer picks that aren't Kalshi's (Polymarket's, or a sportsbook's before kickoff) are read again by the soccer function
+  const soc = books.filter((n) => n.sport_key === "soccer");
+  if (soc.length) {
+    const { error } = await db.functions.invoke("soccer", { body: { action: "refresh", outcome_ids: soc.map((n) => n.outcome_id) } });
     if (error) return { ok: false, reason: "busy" };
-    books = books.filter((n) => !mls.includes(n));
+    books = books.filter((n) => !soc.includes(n));
   }
   const feat = books.filter((n) => FEATURED.includes(n.market_key)), other = books.filter((n) => !FEATURED.includes(n.market_key));
   // game lines: one request a sport covers every game, its cost the number of markets asked for

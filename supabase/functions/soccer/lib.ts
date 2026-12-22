@@ -1,26 +1,45 @@
-// BetSim MLS: the parts with no database or network in them (names, prices, results), so they can be tested on their own.
+// BetSim soccer: the parts with no database or network in them (names, prices, results), so they can be tested on their own.
 
 // ---------- names ----------
-export const norm = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/\./g, "")
-  .replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|sc|cf|afc)\b/g, " ").replace(/\bst\b/g, "saint").replace(/\s+/g, " ").trim();
-// every spelling Kalshi, Polymarket, ESPN and the odds feed use for a club, the first being ESPN's
-const CLUBS = [["Atlanta United FC", "Atlanta"], ["Austin FC", "Austin"], ["CF Montréal", "Montreal Impact"], ["Charlotte FC", "Charlotte"], ["Chicago Fire FC", "Chicago"], ["Colorado Rapids", "Colorado"],
-  ["Columbus Crew", "Columbus", "Columbus Crew SC"], ["D.C. United", "DC", "Washington DC"], ["FC Cincinnati", "Cincinnati"], ["FC Dallas", "Dallas"], ["Houston Dynamo FC", "Houston"], ["Inter Miami CF", "Miami"],
-  ["LA Galaxy", "Los Angeles G", "Los Angeles Galaxy"], ["LAFC", "Los Angeles F", "Los Angeles FC", "Los Angeles Football Club"], ["Minnesota United FC", "Minnesota"], ["Nashville SC", "Nashville"], ["New England Revolution", "New England"],
-  ["New York City FC", "NYCFC"], ["Orlando City SC", "Orlando", "Orlando City"], ["Philadelphia Union", "Philadelphia"], ["Portland Timbers", "Portland"], ["Real Salt Lake", "Salt Lake"], ["Red Bull New York", "New York RB", "New York Red Bulls", "NY Red Bulls"],
-  ["San Diego FC", "San Diego"], ["San Jose Earthquakes", "San Jose"], ["Seattle Sounders FC", "Seattle"], ["Sporting Kansas City", "Kansas City", "Sporting KC"], ["St. Louis CITY SC", "Saint Louis", "St Louis City"], ["Toronto FC", "Toronto"], ["Vancouver Whitecaps", "Vancouver"]];
-// "Los Angeles FC" and "LAFC" keep their FC: without it the first would be any Los Angeles club
-const raw = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
-const BYRAW = new Map<string, number>(), BYNORM = new Map<string, number>();
-CLUBS.forEach((l, i) => l.forEach((n) => { BYRAW.set(raw(n), i); if (norm(n) !== "los angeles") BYNORM.set(norm(n), i); }));
-export const club = (s: string) => BYRAW.get(raw(s)) ?? BYNORM.get(norm(s)) ?? null;
-export function same(a: string, b: string) {
-  const x = club(a), y = club(b); if (x != null && y != null) return x === y;
-  const p = norm(a), q = norm(b); if (!p || !q) return false;
-  return p === q || (p.length > 3 && q.startsWith(p + " ")) || (q.length > 3 && p.startsWith(q + " "));
+const plain = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ł/gi, "l").replace(/đ/gi, "d").replace(/ß/g, "ss").replace(/æ/gi, "ae").replace(/ı/g, "i").toLowerCase();
+// "St. Louis" and "Paris Saint-Germain" / "Paris St Germain" are the same word; club initials and numbers ("1. FC", "Schalke 04") say little
+export const norm = (s: string) => plain(s).replace(/&/g, " and ").replace(/[.'’]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|sc|cf|afc|cd|ac|as|ss|ssc|sv|vfb|vfl|tsg|bk|if|fk|sk|nk|ks|club|\d+)\b/g, " ")
+  .replace(/\bst\b/g, "saint").replace(/\butd\b/g, "united").replace(/\s+/g, " ").trim() || plain(s).replace(/[^a-z0-9 ]/g, " ").trim();
+// spellings no rule would connect, ESPN's first (Kalshi's, Polymarket's and the odds feed's after it)
+const ALIAS: string[][] = [["Deportivo La Coruña", "Deportivo", "Deportivo De La Coruna", "Dep. La Coruna"], ["Queens Park Rangers", "QPR"], ["Go Ahead Eagles", "GA Eagles"], ["Athletico Paranaense", "Athletico-PR", "Paranaense"], ["Atlético-MG", "Atletico Mineiro"], ["United Arab Emirates", "UAE"], ["LAFC", "Los Angeles F", "Los Angeles FC", "Los Angeles Football Club"], ["LA Galaxy", "Los Angeles G", "Los Angeles Galaxy"], ["New York City FC", "NYCFC", "New York City"], ["Red Bull New York", "New York RB", "New York Red Bulls", "NY Red Bulls"],
+  ["D.C. United", "DC", "Washington DC"], ["CF Montréal", "Montreal Impact", "Montreal"], ["Inter Miami CF", "Miami"], ["Wolverhampton Wanderers", "Wolves"], ["Internazionale", "Inter", "Inter Milan", "FC Internazionale Milano"], ["AC Milan", "Milan"],
+  ["Athletic Club", "Athletic Bilbao", "Bilbao"], ["Atlético Madrid", "Atletico", "Club Atletico de Madrid"], ["FC Twente", "Enschede", "Twente Enschede"], ["Paris Saint-Germain", "PSG"], ["FC Cologne", "Koln", "Cologne", "1. FC Koln"], ["Bayern Munich", "Bayern", "Bayern Munchen", "FC Bayern Munchen"],
+  ["Borussia Mönchengladbach", "Gladbach", "Monchengladbach", "M gladbach", "M´gladbach", "Mgladbach"], ["Sporting CP", "Sporting Lisbon", "Sporting Clube de Portugal"], ["Benfica", "SL Benfica", "Sport Lisboa e Benfica"], ["FC Copenhagen", "F.C. København", "FC Kobenhavn", "Kobenhavn", "Copenhagen"], ["Red Star Belgrade", "Crvena Zvezda"], ["Heart of Midlothian", "Hearts"],
+  ["Stade Rennais", "Rennes", "Stade Rennes"], ["AGF", "Aarhus", "AGF Aarhus"], ["Inter Club d'Escaldes", "IC Escaldes", "Inter Escaldes"], ["Hapoel Be'er", "Hapoel Be'er Sheva", "Be`er Sheva", "Hapoel Beer Sheva"], ["Lillestrom", "Lillestroem", "Lillestrøm"], ["Neom SC", "AL Suqoor", "Neom"], ["Al Hazem", "Al-Hazm"], ["Al Ettifaq", "Al-Ittifaq"], ["Tijuana", "Tijuana de Caliente", "Club Tijuana"], ["América", "Club America", "CF America"], ["Pumas UNAM", "UNAM", "Pumas"], ["Guadalajara", "Chivas", "CD Guadalajara"], ["Tigres UANL", "Tigres"], ["Royale Union Saint-Gilloise", "Union Saint-Gilloise", "Union Gilloise", "Union SG"],
+  ["United States", "USA", "United States of America", "USMNT"], ["South Korea", "Korea Republic", "Republic of Korea"], ["North Korea", "Korea DPR", "DPR Korea"], ["Ivory Coast", "Cote d'Ivoire"], ["Türkiye", "Turkey"], ["Iran", "IR Iran"], ["Czechia", "Czech Republic"], ["China", "China PR"], ["Congo DR", "DR Congo", "Democratic Republic of Congo"],
+  ["Cape Verde", "Cabo Verde"], ["Bosnia-Herzegovina", "Bosnia and Herzegovina", "Bosnia"], ["Ireland", "Republic of Ireland"], ["Curacao", "Curaçao"], ["Hong Kong", "Hong Kong China"], ["Chinese Taipei", "Taiwan"]];
+const canon = new Map<string, string>(); ALIAS.forEach((l) => l.forEach((n) => canon.set(plain(n).replace(/[^a-z0-9 ]/g, "").trim(), norm(l[0]) + "#")));
+const key = (s: string) => canon.get(plain(s).replace(/[^a-z0-9 ]/g, "").trim()) ?? norm(s);
+// words many clubs share: on their own they say nothing about which club it is
+const COMMON = new Set("united city real atletico athletic sporting deportivo deportes de la el los the town rovers county albion wanderers women racing union saint san santa sao royal olympique stade dynamo dinamo borussia new york los angeles north south east west rangers inter al and e do da del republic".split(" "));
+const memo = new Map<string, number>();
+// 3: the same name; 2: one is the other cut short; 1: they share a word only a few clubs have; 0: nothing
+export function sim(a: string, b: string): number {
+  const id = a + "|" + b, had = memo.get(id); if (had != null) return had;
+  const x = key(a), y = key(b), p = norm(a).split(" ").filter(Boolean), q = norm(b).split(" ").filter(Boolean); let v = 0;
+  if (x === y) v = 3;
+  else if (p.length && q.length) {
+    const [s, l] = p.length <= q.length ? [p, q] : [q, p];
+    if (s.every((w) => l.includes(w)) && (s.some((w) => !COMMON.has(w)) || s.length > 1)) v = 2;
+    else if (p.some((w) => w.length >= 4 && !COMMON.has(w) && q.some((z) => z === w || (z.length >= 5 && w.length >= 5 && (z.startsWith(w) || w.startsWith(z)))))) v = 1;
+  }
+  if (memo.size > 40000) memo.clear(); memo.set(id, v); return v;
 }
-export type M = { id: number; home: string; away: string };
-const sideOf = (t: string, m: M) => { const h = same(t, m.home), a = same(t, m.away); return h === a ? null : h ? m.home : m.away; };
+export type M = { id: number; home: string; away: string; names?: Record<string, string> };
+// Which of a match's sides two names are, when they are its sides: a club plays once a day in a competition, so one sure name is
+// enough and the other one is then its opponent, however it's spelled. `score` says how sure it is.
+export function pair(m: M, names: string[]): { names: Record<string, string>; score: number } | null {
+  if (names.length !== 2) return null;
+  const [a, b] = names, s = sim(a, m.home) + sim(b, m.away), t = sim(a, m.away) + sim(b, m.home); if (s === t || Math.max(s, t) < 2) return null;
+  return { names: s > t ? { [a]: m.home, [b]: m.away } : { [a]: m.away, [b]: m.home }, score: Math.max(s, t) };
+}
+// the side a name in this match's own markets means
+export const sideOf = (t: string, m: M) => { const n = m.names?.[t]; if (n) return n; const h = sim(t, m.home), a = sim(t, m.away); return h === a ? null : h > a ? m.home : m.away; };
 const other = (t: string, m: M) => (t === m.home ? m.away : m.home);
 export const pnorm = (s: string) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ł/gi, "l").replace(/đ/gi, "d").toLowerCase().replace(/\b(jr|sr|ii|iii)\b\.?/g, "").replace(/[^a-z]/g, "");
 
@@ -32,12 +51,12 @@ export const codeDay = (c: string) => { const m = /^(\d{2})([A-Z]{3})(\d{2})/.ex
 const DAY = 864e5;
 // Kalshi names a game by its two sides and the day it was first set for (US Eastern)
 export function kalshiFor(m: M & { commence_time: string }, events: Map<string, any[]>, pre: string) {
-  const day = Date.parse(etDay(m.commence_time) + "T00:00:00Z"); let best: string | null = null, gap = 9;
+  const day = Date.parse(etDay(m.commence_time) + "T00:00:00Z"); let best: { code: string; names: Record<string, string>; abbr: Record<string, string> } | null = null, top = 0;
   for (const [ev, mks] of events) {
     const code = ev.slice(pre.length + 5), d = codeDay(code); if (!d) continue;
-    const g = Math.abs(Date.parse(d + "T00:00:00Z") - day) / DAY; if (g > 1 || g >= gap) continue;
-    const s = new Set(mks.filter((x) => !isTie(x.yes_sub_title)).map((x) => sideOf(clean(x.yes_sub_title), m)));
-    if (s.size === 2 && !s.has(null)) { best = code; gap = g; }
+    const g = Math.abs(Date.parse(d + "T00:00:00Z") - day) / DAY; if (g > 1) continue;
+    const two = mks.filter((x) => !isTie(x.yes_sub_title)), f = pair(m, two.map((x) => clean(x.yes_sub_title))); if (!f) continue;
+    const sc = f.score - g / 2; if (sc > top) { top = sc; best = { code, names: f.names, abbr: Object.fromEntries(two.map((x) => [String(x.ticker).split("-").pop()!, f.names[clean(x.yes_sub_title)]])) }; }
   }
   return best;
 }
@@ -101,8 +120,8 @@ export function rowsOf(b: Board, m: M, book: string, ts: string, gate = GATE): R
 }
 
 // ---------- Kalshi ----------
-// what each series is, after the league's prefix (KXMLS...)
-export const SERIES = ["GAME", "SPREAD", "TOTAL", "BTTS", "TEAMTOTAL", "1H", "1HSPREAD", "1HTOTAL", "1HBTTS", "1HSCORE", "2H", "2HSPREAD", "2HTOTAL", "2HBTTS", "SCORE", "FTTS", "GOAL", "FIRSTGOAL", "ADVANCE", "CORNERS", "TCORNERS"];
+// what each series is, after the league's prefix (KXEPL...)
+export const SERIES = ["GAME", "SPREAD", "TOTAL", "BTTS", "TEAMTOTAL", "1H", "1HSPREAD", "1HTOTAL", "1HBTTS", "1HSCORE", "2H", "2HSPREAD", "2HTOTAL", "2HBTTS", "SCORE", "FTTS", "GOAL", "FIRSTGOAL", "ADVANCE", "CORNERS", "TCORNERS", "AST", "SOA", "SOT"];
 const clean = (s: any) => String(s ?? "").replace(/^\s*(reg(ulation)? time|1st half|2nd half)\s*:\s*/i, "").replace(/ (wins|advances|to advance|over|under)\b.*$/i, "").trim();
 export const isTie = (s: any) => /^(reg(ulation)? time\s*:\s*)?(tie|draw)\b/i.test(String(s ?? ""));
 const kq = (mk: any): Q => { const y = num(mk.yes_ask_dollars), b = num(mk.yes_bid_dollars) ?? 0; return { ext: mk.ticker, yes: y, no: num(mk.no_ask_dollars) ?? (b > 0 ? 1 - b : null), bid: b }; };
@@ -128,6 +147,9 @@ export function kalshiBoard(m: M, get: (series: string) => any[]) {
     } else if (kind === "GOAL") {
       const who = sub.split(":")[0].trim(); if (!who || pt == null) continue;
       b.single(pt < 1 ? "player_goal_scorer_anytime" : "player_goals_alternate", { ...q, label: pt < 1 ? "Yes" : "Over", player: who, point: pt < 1 ? null : pt });
+    } else if (kind === "AST" || kind === "SOT") {
+      const who = sub.split(":")[0].trim(); if (who && pt != null) b.single(kind === "AST" ? "player_assists_alternate" : "player_shots_on_target_alternate", { ...q, label: "Over", player: who, point: pt });
+    } else if (kind === "SOA") { const who = sub.split(":")[0].trim(); if (who) b.single("player_goals_assists_alternate", { ...q, label: "Over", player: who, point: 0.5 }); // a goal or an assist
     } else if (kind === "FIRSTGOAL") { const who = sub.split(":")[0].trim(); if (who && !/^no goal/i.test(who)) b.single("player_first_goal_scorer", { ...q, label: "Yes", player: who, point: null }); }
   }
   return b;
@@ -225,12 +247,16 @@ export function chance(n: string, m: M) {
 }
 
 // ---------- ESPN ----------
-export type Ev = { id: string; date: string; home: string; away: string; hs: number; as: number; state: string; name: string; done: boolean; off: boolean; note: string };
+export type Ev = { id: string; date: string; home: string; away: string; hs: number; as: number; state: string; name: string; done: boolean; off: boolean; note: string; t: { h: Team; a: Team } };
+export type Team = { s: string; a: string; c: string };
+const teamOf = (t: any): Team => ({ s: t.shortDisplayName ?? t.displayName, a: t.abbreviation ?? "", c: t.color ?? "" });
+// a fixture whose sides aren't known yet ("Group C Winner", "TBD Away")
+export const unset = (s: string) => /\b(TBD|winner|runner|loser|place|group [a-l]\b)/i.test(s);
 export function espnEvents(d: any): Ev[] {
   return (d?.events ?? []).map((e: any) => {
     const c = e.competitions?.[0], h = c?.competitors?.find((x: any) => x.homeAway === "home"), a = c?.competitors?.find((x: any) => x.homeAway === "away"), s = e.status?.type ?? c?.status?.type ?? {}; if (!h || !a) return null;
     return { id: String(e.id), date: e.date, home: h.team.displayName, away: a.team.displayName, hs: Number(h.score), as: Number(a.score), state: s.state ?? "pre", name: s.name ?? "", done: s.state === "post" && s.completed === true,
-      off: /POSTPON|CANCEL|ABANDON|FORFEIT/i.test(s.name ?? ""), note: String(e.season?.slug ?? "") };
+      off: /POSTPON|CANCEL|ABANDON|FORFEIT/i.test(s.name ?? ""), note: String(e.season?.slug ?? ""), t: { h: teamOf(h.team), a: teamOf(a.team) } };
   }).filter(Boolean) as Ev[];
 }
 export type Box = { reg: { h: number; a: number }; h1: { h: number; a: number }; extra: boolean; players: Map<string, Record<string, number>>; pens: { h: number; a: number } | null };

@@ -1,21 +1,26 @@
--- MLS (sport_key 'soccer_usa_mls'): matches and prices are written by the mls function, in-game picks by the live function.
-do $$ declare d text; begin
+-- Soccer (sport_key 'soccer', every league): matches and prices are written by the soccer function, in-game picks by the live function.
+do $$ declare d text; f text; begin
+  -- MLS was a sport of its own for a day: it's one of soccer's leagues now
+  foreach f in array array['priv.bots_bet', 'priv.duel_games', 'priv.due_base'] loop
+    select pg_get_functiondef(f::regproc) into d;
+    if position('soccer_usa_mls' in d) > 0 then execute replace(d, 'soccer_usa_mls', 'soccer'); end if;
+  end loop;
   -- like cricket: out of the bots' records (they compare simple rules over the same sports since the start) and out of duels
   select pg_get_functiondef('priv.bots_bet'::regproc) into d;
-  if position('soccer_usa_mls' in d) = 0 then
+  if position('''soccer''' in d) = 0 then
     if position('x.sport_key is distinct from ''cricket''' in d) = 0 then raise exception 'bots_bet changed'; end if;
-    execute replace(d, 'x.sport_key is distinct from ''cricket''', 'coalesce(x.sport_key, '''') not in (''cricket'', ''soccer_usa_mls'')');
+    execute replace(d, 'x.sport_key is distinct from ''cricket''', 'coalesce(x.sport_key, '''') not in (''cricket'', ''soccer'')');
   end if;
   select pg_get_functiondef('priv.duel_games'::regproc) into d;
-  if position('soccer_usa_mls' in d) = 0 then
+  if position('''soccer''' in d) = 0 then
     if position('m.sport_key is distinct from ''cricket''' in d) = 0 then raise exception 'duel_games changed'; end if;
-    execute replace(d, 'm.sport_key is distinct from ''cricket''', 'coalesce(m.sport_key, '''') not in (''cricket'', ''soccer_usa_mls'')');
+    execute replace(d, 'm.sport_key is distinct from ''cricket''', 'coalesce(m.sport_key, '''') not in (''cricket'', ''soccer'')');
   end if;
   -- "Seattle Sounders FC v LAFC starts in 20 min"
   select pg_get_functiondef('priv.due_base'::regproc) into d;
-  if position('soccer_usa_mls' in d) = 0 then
+  if position('''soccer''' in d) = 0 then
     if position('case when m.sport_key = ''cricket'' then m.home' in d) = 0 then raise exception 'due_base changed'; end if;
-    execute replace(d, 'case when m.sport_key = ''cricket'' then m.home', 'case when m.sport_key in (''cricket'', ''soccer_usa_mls'') then m.home');
+    execute replace(d, 'case when m.sport_key = ''cricket'' then m.home', 'case when m.sport_key in (''cricket'', ''soccer'') then m.home');
   end if;
   -- decided by the first goal, like a first touchdown: no cash out once the match starts
   select pg_get_functiondef('priv.cash_calc'::regproc) into d;
@@ -34,8 +39,9 @@ create or replace function public.pick_text(p_player text, p_label text, p_point
 -- schedules (the Authorization header is copied from the job that runs the live function, so no key is written here)
 do $$ declare a text := substring((select command from cron.job where jobname = 'cricket-sync') from 'Bearer [A-Za-z0-9._-]+'); r record; begin
   if a is null then raise exception 'no key'; end if;
-  for r in select * from (values ('mls-sync','3-58/5 * * * *','mls','{"action":"sync"}'), ('mls-extras','6-51/15 * * * *','mls','{"action":"extras"}'), ('mls-feed','17 * * * *','mls','{"action":"feed"}'),
-      ('sync-kalshi-futures-mls','2-59/5 * * * *','sync-kalshi-futures','{"sport":"mls"}'), ('kalshi-futures-warm-mls','31 */6 * * *','sync-kalshi-futures','{"action":"warm","sport":"mls"}')) t(n, s, f, b) loop
+  perform cron.unschedule(jobname) from cron.job where jobname in ('mls-sync', 'mls-extras', 'mls-feed', 'sync-kalshi-futures-mls', 'kalshi-futures-warm-mls');
+  for r in select * from (values ('soccer-sync','* * * * *','soccer','{"action":"sync"}'), ('soccer-extras','1-58/3 * * * *','soccer','{"action":"extras"}'), ('soccer-feed','17 * * * *','soccer','{"action":"feed"}'), ('live-soccer','30 seconds','live','{"action":"sync","sport":"soccer"}'),
+      ('sync-kalshi-futures-soccer','7-52/15 * * * *','sync-kalshi-futures','{"sport":"soccer"}'), ('kalshi-futures-warm-soccer','31 */6 * * *','sync-kalshi-futures','{"action":"warm","sport":"soccer"}')) t(n, s, f, b) loop
     perform cron.schedule(r.n, r.s, format('select net.http_post(url := %L, headers := jsonb_build_object(''Content-Type'',''application/json'',''Authorization'',%L), body := %L::jsonb, timeout_milliseconds := 140000)',
       'https://lltcxyqoirmglgqdlrxm.supabase.co/functions/v1/' || r.f, a, r.b));
   end loop;

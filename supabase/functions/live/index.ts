@@ -14,6 +14,7 @@
 //    the odds feed for them. A market whose Kalshi price is too wide (see kalshi_max_overround) is left to the sportsbooks.
 //  - action "pregame_refresh" {outcome_ids}: reads those Kalshi pregame picks again (for a cash out).
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
+import { LEAGUES } from "../soccer/leagues.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const K = "https://api.elections.kalshi.com/trade-api/v2";
@@ -33,7 +34,7 @@ async function kget(path: string): Promise<any> {
     if (r.ok) return await r.json();
     if (r.status === 404) return null;
     if (i >= 3 || (r.status !== 429 && r.status < 500)) throw new Error(`kalshi ${r.status} ${path.split("?")[0]}`);
-    await sleep(400 * 2 ** i);
+    await sleep(Math.max(400 * 2 ** i, Math.min(5000, 1000 * Number(r.headers.get("x-ratelimit-reset") ?? 0)))); // Kalshi says when it will answer again
   }
 }
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -46,7 +47,7 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 // kind: team (a winner: one market per team, sometimes a Tie), spread, total, tt (team total), prop (player ladder),
 //       yesno (overtime, extra innings), margin (winning margin ranges)
 // cat is the section it shows under in the app; title names the market.
-type Ser = { s: string; kind: "team" | "spread" | "total" | "tt" | "prop" | "yesno" | "margin"; cat: string; title: string };
+type Ser = { s: string; kind: "team" | "spread" | "total" | "tt" | "prop" | "yesno" | "margin"; cat: string; title: string; draw?: boolean };
 const P = (s: string, title: string): Ser => ({ s, kind: "prop", cat: "Players", title });
 const W = (s: string, title: string): Ser => ({ s, kind: "team", cat: "Periods", title });
 const GAMEL = (pre: string, unit: string): Ser[] => [
@@ -84,14 +85,16 @@ export const SPORTS: Record<string, { key: string; pre: string; series: Ser[] }>
   mlb: { key: "baseball_mlb", pre: "KXMLB", series: [...GAMEL("KXMLB", "runs"),
     W("KXMLBF5", "First 5 innings winner"), { s: "KXMLBEXTRAS", kind: "yesno", cat: "Periods", title: "Extra innings" },
     P("KXMLBHIT", "Hits"), P("KXMLBHR", "Home runs"), P("KXMLBTB", "Total bases"), P("KXMLBRBI", "RBIs"), P("KXMLBKS", "Strikeouts")] },
-  // MLS: 90 minutes plus stoppage time, so a draw is a result of its own. Its pregame picks are the mls function's.
-  mls: { key: "soccer_usa_mls", pre: "KXMLS", series: [{ s: "KXMLSGAME", kind: "team", cat: "Game", title: "Match result" }, ...GAMEL("KXMLS", "goals").slice(1),
-    { s: "KXMLSBTTS", kind: "yesno", cat: "Game", title: "Both teams to score" }, { s: "KXMLSFTTS", kind: "team", cat: "Game", title: "First team to score" },
-    W("KXMLS1H", "1st half result"), { s: "KXMLS1HSPREAD", kind: "spread", cat: "Periods", title: "1st half spread" }, { s: "KXMLS1HTOTAL", kind: "total", cat: "Periods", title: "1st half total" }, { s: "KXMLS1HBTTS", kind: "yesno", cat: "Periods", title: "Both teams to score, 1st half" },
-    W("KXMLS2H", "2nd half result"), { s: "KXMLS2HSPREAD", kind: "spread", cat: "Periods", title: "2nd half spread" }, { s: "KXMLS2HTOTAL", kind: "total", cat: "Periods", title: "2nd half total" }, { s: "KXMLS2HBTTS", kind: "yesno", cat: "Periods", title: "Both teams to score, 2nd half" },
-    { s: "KXMLSADVANCE", kind: "team", cat: "Game", title: "To advance" }, P("KXMLSGOAL", "Goals")] },
 };
 const sportOfKey = (k: string) => Object.entries(SPORTS).find(([, v]) => v.key === k)?.[0];
+// Soccer: one sport with a Kalshi prefix per competition (the soccer function links each match: info.pre, info.k). 90 minutes plus
+// stoppage time, so a draw is a result of its own. Pregame picks are the soccer function's too.
+const SOC: [string, Omit<Ser, "s" | "draw">][] = [["GAME", { kind: "team", cat: "Game", title: "Match result" }], ["SPREAD", { kind: "spread", cat: "Game", title: "Spread" }], ["TOTAL", { kind: "total", cat: "Game", title: "Total goals" }],
+  ["TEAMTOTAL", { kind: "tt", cat: "Game", title: "Team totals" }], ["BTTS", { kind: "yesno", cat: "Game", title: "Both teams to score" }], ["FTTS", { kind: "team", cat: "Game", title: "First team to score" }], ["ADVANCE", { kind: "team", cat: "Game", title: "To advance" }],
+  ...(["1st", "2nd"] as const).flatMap((h, i): [string, Omit<Ser, "s" | "draw">][] => [[`${i + 1}H`, { kind: "team", cat: "Periods", title: `${h} half result` }], [`${i + 1}HSPREAD`, { kind: "spread", cat: "Periods", title: `${h} half spread` }],
+    [`${i + 1}HTOTAL`, { kind: "total", cat: "Periods", title: `${h} half total` }], [`${i + 1}HBTTS`, { kind: "yesno", cat: "Periods", title: `Both teams to score, ${h} half` }]]),
+  ["GOAL", { kind: "prop", cat: "Players", title: "Goals" }], ["AST", { kind: "prop", cat: "Players", title: "Assists" }], ["SOT", { kind: "prop", cat: "Players", title: "Shots on target" }]];
+export const SOCCER = new Map<string, Sp>(LEAGUES.filter((l) => l.k && l.s.length).map((l) => [l.k!, { key: "soccer", pre: l.k!, series: SOC.filter(([c]) => l.s.includes(c)).map(([c, x]) => ({ s: l.k! + c, ...x, draw: true })) }]));
 
 // ---------- matching a Kalshi game to ours ----------
 // Kalshi names teams by place ("Boston", "Los Angeles L", "Montana St.", "Miami (FL)"); ours are full names.
@@ -102,10 +105,7 @@ export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g
 // is also tried with these spellings; a match still needs both teams to fit, on the same date
 const ALIAS: [RegExp, string][] = [[/^gw /, "george washington "], [/^se /, "southeastern "], [/^se /, "southeast "], [/^csu /, "cal state "],
   [/ univ /, " university "], [/ int l /, " international "], [/^southern jaguars$/, "southern university"], [/^fairleigh dickinson /, "fdu "],
-  [/^loyola chicago /, "loyola chicago "], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "],
-  // MLS clubs
-  [/^la galaxy$/, "los angeles galaxy"], [/^lafc$/, "los angeles fc"], [/^red bull new york$/, "new york rb"], [/^inter miami /, "miami "], [/^sporting kansas city$/, "kansas city"], [/^real salt lake$/, "salt lake"],
-  [/^d c united$/, "dc united"], [/^cf montreal$/, "montreal"], [/^fc (cincinnati|dallas)$/, "$1"], [/^state louis city sc$/, "saint louis city sc"], [/^vancouver whitecaps$/, "vancouver whitecaps fc"]];
+  [/^loyola chicago /, "loyola chicago "], [/^n colorado /, "northern colorado "], [/^miss valley state /, "mississippi valley state "]];
 const variants = (o: string) => [o, ...ALIAS.filter(([re]) => re.test(o)).map(([re, to]) => o.replace(re, to))];
 export function nameFits(kal: string, ours: string) {
   const k = norm(kal);
@@ -152,7 +152,7 @@ export function picks(ser: Ser, mk: any, code: string, team: (abbr: string) => s
   const yesOnly = (label: string, player: string | null = null, point: number | null = null) => out.push({ side: "yes", label, player, point });
   switch (ser.kind) {
     case "team": {
-      const t = /^TIE$/.test(suffix) ? (ser.s.startsWith("KXMLS") ? "Draw" : "Tie") : suffix === "NONE" ? "No goal" : team(suffix);
+      const t = /^TIE$/.test(suffix) ? (ser.draw ? "Draw" : "Tie") : suffix === "NONE" ? "No goal" : team(suffix);
       if (t) yesOnly(t);
       break;
     }
@@ -229,7 +229,7 @@ async function mapGames(sp: Sp, mine: any[]) {
 async function gameRows(sp: Sp, m: any, ts: string) {
   // team abbreviations from the winner market ("...-BOS" is Boston)
   const game = await kget(`/markets?event_ticker=${sp.pre}GAME-${m.kalshi}&limit=50`);
-  const abbr = new Map<string, string>();
+  const abbr = new Map<string, string>(Object.entries(m.info?.k ?? {}));
   for (const mk of game?.markets ?? []) {
     const a = mk.ticker.split("-").pop(), n = mk.yes_sub_title;
     const t = nameFits(n, m.home) ? m.home : nameFits(n, m.away) ? m.away : null;
@@ -272,16 +272,63 @@ export async function sportRows(sp: Sp, games: any[], ts: string) {
 }
 // Check: what live betting would offer for a game today, without writing any pick (Kalshi lists games before they start)
 async function preview(body: any) {
-  const { data: m } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi").eq("id", Number(body.match_id)).maybeSingle();
-  const id = m && sportOfKey(m.sport_key); if (!m || !id) return { ok: false };
-  const sp = SPORTS[id];
-  if (!m.kalshi) await mapGames(sp, [m]);
+  const { data: m } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,info").eq("id", Number(body.match_id)).maybeSingle();
+  const sp = m && (m.sport_key === "soccer" ? SOCCER.get((m.info as any)?.pre) : SPORTS[sportOfKey(m.sport_key) ?? ""]); if (!m || !sp) return { ok: false };
+  if (!m.kalshi && sp.key !== "soccer") await mapGames(sp, [m]);
   if (!m.kalshi) return { ok: true, kalshi: null };
   const rows = await gameRows(sp, m, new Date().toISOString());
   const by: Record<string, number> = {};
   for (const r of rows) by[r.grp] = (by[r.grp] ?? 0) + 1;
   return { ok: true, kalshi: m.kalshi, picks: rows.length, offered: rows.filter((r) => r.active).length, by, sample: rows.filter((r) => r.active).slice(0, 6).map((r) => [r.grp, r.label, r.player, r.point, r.price, r.bid]) };
 }
+async function write(m: any, rows: any[], ts: string) {
+  // a side nobody is selling has no price: it can't be written as one (price is required), so a pick we already
+  // list keeps its last price but stops being offered, and a new one waits until it has a price
+  const priced = rows.filter((r) => r.price != null), bare = rows.filter((r) => r.price == null);
+  for (let i = 0; i < priced.length; i += 500) {
+    const { error } = await db.from("outcomes").upsert(priced.slice(i, i + 500), { onConflict: "match_id,sel_key" });
+    if (error) throw new Error(`live upsert: ${error.message}`);
+  }
+  for (const r of bare) await db.from("outcomes").update({ bid: r.bid, active: false, updated_at: ts }).eq("match_id", r.match_id).eq("sel_key", r.sel_key);
+  // markets Kalshi closed (a quarter that ended, a player ruled out) stop being offered
+  await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("market_key", "live").eq("book", "kalshi").eq("active", true).lt("updated_at", ts);
+  return rows.length;
+}
+// Soccer has dozens of matches in progress on a Saturday, over many competitions, and Kalshi limits how fast it can be asked. So a
+// match's markets are read by their tickers (the ones on the board before kickoff and those found since), 100 at a time, and each
+// competition's full lists are read now and then for lines added during the match.
+async function soccer() {
+  const now = Date.now(), { data } = await db.from("matches").select("id,home,away,commence_time,kalshi,info").eq("source", "odds_api").eq("sport_key", "soccer").eq("status", "open").not("kalshi", "is", null)
+    .lte("commence_time", new Date(now).toISOString()).gte("commence_time", new Date(now - 3.5 * 3600e3).toISOString());
+  const games = (data ?? []).filter((m: any) => SOCCER.has(m.info?.pre)); if (!games.length) return { ok: true, live: 0 };
+  const known = new Map<number, Set<string>>(), byT = new Map<string, any>(); let markets = 0, full = 0;
+  for (let from = 0; ; from += 1000) {
+    const { data: o, error } = await db.from("outcomes").select("id,match_id,ext").in("match_id", games.map((m: any) => m.id)).in("book", ["Kalshi", "kalshi"]).is("result", null).like("ext", "KX%").order("id").range(from, from + 999);
+    if (error) throw new Error(`soccer picks: ${error.message}`);
+    for (const x of o ?? []) (known.get(x.match_id) ?? known.set(x.match_id, new Set()).get(x.match_id)!).add(x.ext);
+    if ((o ?? []).length < 1000) break;
+  }
+  const ts = new Date().toISOString(), done = new Set<number>();
+  for (const pre of [...new Set<string>(games.map((m: any) => m.info.pre))]) {
+    if (full >= 2 || (await db.rpc("cash_claim", { p_key: `live:${pre}`, p_secs: 480 })).data !== true) continue;
+    const on = games.filter((m: any) => m.info.pre === pre), sp = SOCCER.get(pre)!; full++;
+    // a few matches: one call for each of their markets; many: the whole series at once
+    const byEvent = new Map<string, any[]>(), asks = on.length < 2 ? sp.series.map((x) => `event_ticker=${x.s}-${on[0].kalshi}`) : sp.series.map((x) => `series_ticker=${x.s}&status=open`);
+    const lists = await pool(asks, 2, (q) => kget(`/markets?${q}&limit=1000`).catch(() => undefined)); if (lists.some((l) => l === undefined)) continue; // read by ticker below
+    for (const l of lists) for (const mk of l?.markets ?? []) (byEvent.get(mk.event_ticker) ?? byEvent.set(mk.event_ticker, []).get(mk.event_ticker)!).push(mk);
+    for (const m of on) { markets += await write(m, soccerRows(sp, m, (ser) => byEvent.get(`${ser.s}-${m.kalshi}`) ?? [], ts), ts); done.add(m.id); }
+  }
+  const rest = games.filter((m: any) => !done.has(m.id) && known.has(m.id)), all = rest.flatMap((m: any) => [...known.get(m.id)!]), failed = new Set<string>();
+  await pool(Array.from({ length: Math.ceil(all.length / 100) }, (_, i) => all.slice(i * 100, i * 100 + 100)), 3, async (t) => {
+    try { for (const mk of (await kget(`/markets?limit=1000&tickers=${t.map(encodeURIComponent).join(",")}`))?.markets ?? []) byT.set(mk.ticker, mk); } catch { t.forEach((x) => failed.add(x)); }
+  });
+  for (const m of rest) {
+    const mine = [...known.get(m.id)!]; if (mine.some((t) => failed.has(t))) continue;
+    markets += await write(m, soccerRows(SOCCER.get(m.info.pre)!, m, (ser) => mine.filter((t) => t.startsWith(`${ser.s}-`)).map((t) => byT.get(t)).filter(Boolean), ts), ts);
+  }
+  return { ok: true, live: games.length, full, picks: markets, unread: failed.size };
+}
+const soccerRows = (sp: Sp, m: any, of: (ser: Ser) => any[], ts: string) => sp.series.flatMap((ser, i) => rowsFor(m, m.kalshi, ser, of(ser).filter((x: any) => x.status === "active"), (a) => m.info?.k?.[a] ?? null, i, ts));
 async function sync() {
   const since = new Date(Date.now() - LIVE_HOURS * 3600e3).toISOString(), now = new Date().toISOString();
   const { data: live } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,status")
@@ -296,20 +343,7 @@ async function sync() {
     const on = mine.filter((x: any) => x.kalshi);
     if (!on.length) continue;
     const ts = new Date().toISOString(), all = await sportRows(sp, on, ts);
-    for (const m of on) {
-      const rows = all.get(m.id) ?? [];
-      // a side nobody is selling has no price: it can't be written as one (price is required), so a pick we already
-      // list keeps its last price but stops being offered, and a new one waits until it has a price
-      const priced = rows.filter((r) => r.price != null), bare = rows.filter((r) => r.price == null);
-      for (let i = 0; i < priced.length; i += 500) {
-        const { error } = await db.from("outcomes").upsert(priced.slice(i, i + 500), { onConflict: "match_id,sel_key" });
-        if (error) throw new Error(`live upsert: ${error.message}`);
-      }
-      for (const r of bare) await db.from("outcomes").update({ bid: r.bid, active: false, updated_at: ts }).eq("match_id", r.match_id).eq("sel_key", r.sel_key);
-      // markets Kalshi closed (a quarter that ended, a player ruled out) stop being offered
-      await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("market_key", "live").eq("book", "kalshi").eq("active", true).lt("updated_at", ts);
-      markets += rows.length;
-    }
+    for (const m of on) markets += await write(m, all.get(m.id) ?? [], ts);
   }
   // sportsbook props are only read while someone watches the game: once nobody has for 3 minutes they stop being offered
   await db.from("outcomes").update({ active: false }).eq("market_key", "live").like("ext", "odds:%").eq("active", true)
@@ -834,7 +868,7 @@ Deno.serve(async (req) => {
     if (body.action === "props") return json(await oddsProps(body));
     if (body.action === "pregame") return json(await pregame(body));
     if (body.action === "pregame_refresh") return json(await pregameRefresh(body));
-    return json(await sync());
+    return json(await (body.sport === "soccer" ? soccer() : sync()));
   } catch (e) {
     return json({ error: String(e instanceof Error ? e.message : e) }, 502);
   }
