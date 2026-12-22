@@ -909,8 +909,9 @@
 .rkp .achp{margin:0}
 .rke{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
 .rks{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:8px}
-.rks>span{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
-.rks b{font-size:20px}
+@media (max-width:359px){.rkt{flex-wrap:wrap}.rkp{width:100%}}
+.rks>span{flex:1 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
+.rks b{font-size:20px;flex:none;white-space:nowrap}
 .rks small{font-size:11px;color:var(--muted);line-height:1.2}
 .gds{padding:12px 14px}
 .gds .gdh{margin-bottom:2px;align-items:center;gap:8px}
@@ -3487,7 +3488,7 @@ function renderTopGames(){
       X.pop ? 0 : xLoadPop().then(()=>1), S.movers ? 0 : loadMovers().then(()=>1)]).then(r=>{ if (r.some(Boolean) && S.top) softRender(); }, ()=>{}); }
   const live = S.matches.map(m=>({ m, g: gameState(m) })).filter(x=>x.g.state==='in');
   const gd = gdShort(), picks = topPicks(GD[gdKey()]?.mid), compact = store.get('betsim_topview') !== 'full';
-  let html = xBreakBanner() + myStrip() + rankBanner() + hiCard() + weekCard();
+  let html = rankBanner() + xBreakBanner() + myStrip() + hiCard() + weekCard();
   if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span> · BET IN-GAME</div>` + liveStrip(live, []);
   const ups = upsets(live); if (ups.length) html += upStrip(ups);
   html += gd + xChecklist() + tgStreaks([GD[gdKey()]?.mid, ...picks.map(x=>x.m.id)]) + tgCrowd() + tgLast() + tgFut();
