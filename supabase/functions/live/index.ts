@@ -15,6 +15,7 @@
 //  - action "pregame_refresh" {outcome_ids}: reads those Kalshi pregame picks again (for a cash out).
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
 import { LEAGUES } from "../soccer/leagues.ts";
+import { isCricket, LIVE_GAP, liveRows } from "../cricket/lib.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const K = "https://api.elections.kalshi.com/trade-api/v2";
@@ -329,6 +330,22 @@ async function soccer() {
   return { ok: true, live: games.length, full, picks: markets, unread: failed.size };
 }
 const soccerRows = (sp: Sp, m: any, of: (ser: Ser) => any[], ts: string) => sp.series.flatMap((ser, i) => rowsFor(m, m.kalshi, ser, of(ser).filter((x: any) => x.status === "active"), (a) => m.info?.k?.[a] ?? null, i, ts));
+// Cricket: the cricket function found each match's Kalshi markets before the start (a Test has a Draw), so the winners of every match
+// in progress are read in one call, by ticker, and a runs market (rarely listed) by its event, for every line. A Test lasts five days.
+async function cricket() {
+  const now = Date.now(), { data, error } = await db.from("matches").select("id,home,away,commence_time,info").eq("source", "odds_api").eq("sport_key", "cricket").eq("status", "open")
+    .lte("commence_time", new Date(now).toISOString()).gte("commence_time", new Date(now - 6 * 864e5).toISOString()); if (error) throw new Error(`cricket: ${error.message}`);
+  const games = (data ?? []).filter((m: any) => m.info?.fmt === "Test" || now - Date.parse(m.commence_time) < 14 * 3600e3); if (!games.length) return { on: 0, picks: 0 };
+  const { data: o, error: e2 } = await db.from("outcomes").select("match_id,market_key,ext").in("match_id", games.map((m: any) => m.id)).eq("book", "Kalshi").not("ext", "is", null).limit(1000); if (e2) throw new Error(`cricket picks: ${e2.message}`);
+  const win = [...new Set((o ?? []).filter((x: any) => /^h2h/.test(x.market_key)).map((x: any) => x.ext as string))], byT = new Map<string, any>(), ts = new Date().toISOString(); let n = 0;
+  for (const c of chunks(win, 100)) for (const mk of (await kget(`/markets?limit=1000&tickers=${c.map(encodeURIComponent).join(",")}`))?.markets ?? []) byT.set(mk.ticker, mk);
+  for (const m of games) {
+    const mine = (o ?? []).filter((x: any) => x.match_id === m.id), w = [...new Set(mine.filter((x: any) => /^h2h/.test(x.market_key)).map((x: any) => x.ext))].map((t) => byT.get(t as string)).filter(Boolean);
+    const evs = [...new Set(mine.filter((x: any) => !/^h2h/.test(x.market_key)).map((x: any) => String(x.ext).replace(/-[^-]+$/, "")))];
+    const more = await pool(evs, 2, (e) => kget(`/markets?event_ticker=${encodeURIComponent(e)}&limit=1000`)); if (mine.length) n += await write(m, liveRows(m, [w, ...more.map((d) => d?.markets ?? [])], ts), ts);
+  }
+  return { on: games.length, picks: n };
+}
 async function sync() {
   const since = new Date(Date.now() - LIVE_HOURS * 3600e3).toISOString(), now = new Date().toISOString();
   const { data: live } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,status")
@@ -345,11 +362,13 @@ async function sync() {
     const ts = new Date().toISOString(), all = await sportRows(sp, on, ts);
     for (const m of on) markets += await write(m, all.get(m.id) ?? [], ts);
   }
+  // on its own, so trouble with one never holds up the other
+  const ck = await cricket().catch((e) => ({ error: String(e?.message ?? e) }));
   // sportsbook props are only read while someone watches the game: once nobody has for 3 minutes they stop being offered
   await db.from("outcomes").update({ active: false }).eq("market_key", "live").like("ext", "odds:%").eq("active", true)
     .lt("updated_at", new Date(Date.now() - 3 * 60e3).toISOString());
   const graded = await grade();
-  return { ok: true, live: games.length, mapped, picks: markets, graded };
+  return { ok: true, live: games.length, mapped, picks: markets, graded, cricket: ck };
 }
 
 // Write the latest Kalshi price of these markets onto their picks (used before a bet and for cash out)
@@ -365,7 +384,7 @@ async function refresh(tickers: string[]) {
     for (const side of ["yes", "no"] as const) {
       const v = mk ? sides(mk)[side] : null, ask = v?.ask && v.ask > 0 ? v.ask : null;
       // with nobody selling this side there is no price to write (it is required): keep the last one, but stop offering it
-      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
+      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!isCricket(t) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
         .eq("market_key", "live").eq("ext", t).eq("side", side);
       if (error) throw new Error(`live refresh: ${error.message}`);
     }
@@ -844,7 +863,7 @@ async function chart(body: any) {
   if (c && Date.now() - new Date(c.at).getTime() < 60e3) return { pts: c.pts };
   const start = Math.floor(new Date((o as any).matches.commence_time).getTime() / 1000) - 600, end = Math.floor(Date.now() / 1000);
   const series = t.split("-")[0];
-  const d = await kget(`/series/${series}/markets/${t}/candlesticks?start_ts=${start}&end_ts=${end}&period_interval=1`);
+  const d = await kget(`/series/${series}/markets/${t}/candlesticks?start_ts=${start}&end_ts=${end}&period_interval=${end - start > 3 * 86400 ? 60 : 1}`); // a Test's five days are too many minutes for one call
   const f = (x: any) => num(x?.close_dollars);
   const pts: number[][] = [];
   for (const k of d?.candlesticks ?? []) {

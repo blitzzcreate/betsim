@@ -5,7 +5,7 @@
 //  - action "feed" (cron, every 30 minutes): what Kalshi doesn't list, from the sportsbooks (Odds API, a few credits): a Test's
 //    winner with the draw, and a T20 or one-day match's total runs.
 // Kalshi picks settle on Kalshi's own result for that market; sportsbook picks on ESPN's final score. A match with no result
-// refunds its bets. Betting closes at the start: there is no in-play betting on cricket.
+// refunds its bets. The picks here close at the start; in-game betting is the live function's job.
 // matches.info holds what the app needs to show a match: format, competition, the live score, the toss and the result line.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as L from "./lib.ts";
@@ -75,7 +75,7 @@ async function sync() {
   // 1. betting closes at the start
   const { data: mine, error } = await db.from("matches").select(COLS).eq("sport_key", KEY).eq("source", "odds_api").eq("status", "open"); must({ error }, "read matches");
   const all: any[] = mine ?? [], begun = all.filter((m) => Date.parse(m.commence_time) <= now);
-  if (begun.length) must(await db.from("outcomes").update({ active: false }).in("match_id", begun.map((m) => m.id)).eq("active", true), "close");
+  if (begun.length) must(await db.from("outcomes").update({ active: false }).in("match_id", begun.map((m) => m.id)).neq("market_key", "live").eq("active", true), "close");
 
   // 2. the matches Kalshi has open, and ESPN's list for their days (names, home side, competition)
   const evs: { ser: L.Ser; ev: string; mks: any[]; at: string }[] = [];
@@ -159,7 +159,7 @@ async function scores(begun: any[], board: L.Espn[], ts: string) {
   // picks someone bet on, still without a result
   const open = new Map<number, any>();
   for (const [tbl, sel] of [["bets", "outcome_id, outcomes!inner(id,match_id,market_key,label,player,point,book,ext,side,result)"], ["parlay_legs", "outcome_id, outcomes!inner(id,match_id,market_key,label,player,point,book,ext,side,result)"]] as const) {
-    const { data, error } = await db.from(tbl).select(sel).in("match_id", ids).in("status", ["pending", "cashed"]).is("outcomes.result", null).limit(3000); must({ error }, `read ${tbl}`);
+    const { data, error } = await db.from(tbl).select(sel).in("match_id", ids).in("status", ["pending", "cashed"]).neq("market_key", "live").is("outcomes.result", null).limit(3000); must({ error }, `read ${tbl}`); // live bets are graded by the live function
     for (const b of data ?? []) open.set((b as any).outcomes.id, (b as any).outcomes);
   }
   // the winner markets tell when a match is over, bet on or not

@@ -107,6 +107,37 @@ export function ladderRows(id: number, key: string, home: string, away: string, 
   }
   return out;
 }
+// In-game picks (market_key 'live') from a match's Kalshi markets, grouped by event. Same rules as before the start for what the
+// winner means; a side is offered between 3¢ and 97¢ and only while someone is buying it within 10¢ of its price, because a
+// small match can have a seller asking far too much. Every strike of a runs market is kept, not just the main one.
+export const LIVE_GRP: Record<string, string> = { totals: "Total runs", team_totals: "Team totals", total_sixes: "Total sixes", total_fours: "Total fours" };
+export const LIVE_GAP = 0.10;
+export const isCricket = (ticker: string) => [...MATCHES, ...LEAGUES, ...EXTRAS].some((x) => ticker.startsWith(x.s + "-"));
+export function liveRows(m: { id: number; home: string; away: string; info?: any }, events: any[][], ts: string) {
+  const women = !!m.info?.women, test = m.info?.fmt === "Test", out: any[] = [];
+  const add = (mk: any, side: "yes" | "no", label: string, player: string | null, point: number | null, title: string, ord: number) => {
+    const ask = askOf(mk, side), bid = f(mk[`${side}_bid_dollars`]) ?? 0;
+    out.push({ match_id: m.id, market_key: "live", sel_key: `live:${mk.ticker}:${side}`, label, player, point, price: ask ? r4(1 / ask) : null, bid, book: "kalshi",
+      active: mk.status === "active" && okAsk(ask) && ask - bid <= LIVE_GAP + 1e-9, updated_at: ts, ext: mk.ticker, side, grp: `Game|${title}`, ord });
+  };
+  for (const all of events) {
+    const mks = all.filter((x) => x.status === "active"); if (!mks.length) continue;
+    const x = EXTRAS.find((e) => mks[0].ticker.startsWith(e.s + "-"));
+    if (!x) {
+      const at = (t: string) => mks.find((k) => !isDraw(k) && sameSide(teamName(k.yes_sub_title, women), t)), h = at(m.home), a = at(m.away), d = mks.find(isDraw);
+      if (!h || !a || h === a || test !== !!d) continue;
+      add(h, "yes", m.home, null, null, "Winner", 0); if (d) add(d, "yes", "Draw", null, null, "Winner", 1); add(a, "yes", m.away, null, null, "Winner", 2);
+      continue;
+    }
+    const n = 1000 * (1 + Object.keys(LIVE_GRP).indexOf(x.key));
+    for (const k of mks) {
+      const pt = f(k.floor_strike); if (pt == null) continue; let who: string | null = null;
+      if (x.key === "team_totals") { const t = teamName(String(k.yes_sub_title ?? "").replace(/ over .*$/i, ""), women); who = sameSide(t, m.home) ? m.home : sameSide(t, m.away) ? m.away : null; if (!who) continue; }
+      add(k, "yes", "Over", who, pt, LIVE_GRP[x.key], n + Math.min(999, Math.round(pt))); add(k, "no", "Under", who, pt, LIVE_GRP[x.key], n + Math.min(999, Math.round(pt)));
+    }
+  }
+  return out;
+}
 // Sportsbook prices from the odds feed: one book for a whole market, the first in `books` that quotes every side recently
 export function bookRows(id: number, home: string, away: string, ev: any, want: "h2h_3_way" | "totals", books: string[], ts: string, now = Date.now(), maxAge = 6 * 3600e3): Row[] {
   const rank = (k: string) => { const i = books.indexOf(k); return i < 0 ? 99 : i; };

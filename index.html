@@ -84,7 +84,7 @@
   .hb{background:var(--card2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;color:var(--text)}
   .hb b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}.hb small{font-size:12px;color:var(--muted)}
   .hb.sel{background:var(--text);border-color:var(--text)}.hb.sel b,.hb.sel small{color:var(--onsel)}
-  .hb.na{visibility:hidden}
+  .hb.na{visibility:hidden}.hb.ckoff{opacity:.55}
   .gmore{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid var(--line);margin-top:4px;padding:10px 2px;font-size:12px;font-weight:600;color:var(--muted)}
   .gmore .go{color:var(--text)}
   @media (max-width:350px){.hbs,.hbcols{grid-template-columns:repeat(3,54px);gap:4px}.hb b{font-size:12px}}
@@ -1514,7 +1514,7 @@ async function loadGames(quick){
   await loadLiveLines();
 }
 // Games in progress: Kalshi's live winner, spread and total for the list (everything else loads on the game page)
-const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < 8*3600e3;
+const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < (ck(m) ? (m.info?.fmt==='Test' ? 144 : 14) : 8)*3600e3; // a Test lasts five days
 async function loadLiveLines(){
   const ids = S.matches.filter(liveNow).map(x=>x.id), L = {};
   if (ids.length){
@@ -1964,7 +1964,7 @@ function oddBtn(o, top, disabled, row){
 function renderChips(){
   const el = $('#chips');
   if (S.tab==='games' && S.game && isLiveGame(S.game)){
-    const cats = ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
+    const cats = ck(S.game) ? [] : ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
     if (cats.length && !cats.includes(S.cat)) S.cat = cats[0];
     el.style.display = cats.length ? 'flex' : 'none'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
@@ -2104,7 +2104,7 @@ function renderGames(){
   if (S.sport==='soccer') up.sort((a, b)=>new Date(a.m.commence_time) - new Date(b.m.commence_time) || (LGS[a.m.info?.lg]?.i ?? 99) - (LGS[b.m.info?.lg]?.i ?? 99));
   if (!all.length) return lgChips() + dayPills() + src + `<div class="empty"><b>No ${esc(lgOn()==='all' ? SP().src : lgLabel(lgOn()))} ${S.sport==='cricket' ? 'matches' : 'games'} on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
   let html = top ? dayPills() + src : lgChips() + dayPills() + xBreakBanner() + xChecklist() + src + gameMovers() + (live.length ? liveStrip(live, fin) : '') + stkRail(up);
-  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span>${S.sport==='cricket' ? '' : ' · BET IN-GAME'}</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
+  if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span>${S.sport==='cricket' && !live.some(x=>S.liveL?.[x.m.id]?.length) ? '' : ' · BET IN-GAME'}</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
     + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
   let lastDay = '', lastSlot = '';
   // cricket: the biggest matches first (internationals, then the big leagues), not only by time
@@ -3487,7 +3487,7 @@ function renderTopGames(){
   const live = S.matches.map(m=>({ m, g: gameState(m) })).filter(x=>x.g.state==='in');
   const gd = gdShort(), picks = topPicks(GD[gdKey()]?.mid), compact = store.get('betsim_topview') !== 'full';
   let html = rankBanner() + xBreakBanner() + myStrip() + hiCard() + weekCard();
-  if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span> · BET IN-GAME</div>` + liveStrip(live, []);
+  if (live.length) html += `<div class="tgl"><span class="live">● LIVE NOW</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? ' · BET IN-GAME' : ''}</div>` + liveStrip(live, []);
   const ups = upsets(live); if (ups.length) html += upStrip(ups);
   html += gd + xChecklist() + tgStreaks([GD[gdKey()]?.mid, ...picks.map(x=>x.m.id)]) + tgCrowd() + tgLast() + tgFut();
   if (picks.length) html += `<div class="tgh"><b class="cond">TOP GAMES</b>${xseg([['compact','Compact'],['full','Full']], compact ? 'compact' : 'full', 'tgview')}<button class="favb ${FAV.teams.length || FAV.sports.length ? 'on' : ''}" data-favdlg="1" aria-label="Favourites">${STAR(FAV.teams.length || FAV.sports.length)}</button></div>`;
@@ -5496,7 +5496,7 @@ function scLeg(l, g, score, clock){
 
 // ================= cricket =================
 // Matches and prices come from the cricket function (Kalshi's; a Test's from the sportsbooks when Kalshi hasn't listed it). A Test
-// has a third side, the Draw. Betting closes at the start. Scores and the scorecard are ESPN's, read by the app every 30 seconds.
+// has a third side, the Draw. Once a match starts the live function's in-game prices take over (Kalshi's). Scores and the scorecard are ESPN's, read by the app every 30 seconds.
 const ck = m => sportId(m)==='cricket';
 // name: [abbreviation, colour, second colour, short name]
 const CRK = { 'India':['IND','1B4FBF','FF8F1C'],'Australia':['AUS','FFCD00','00843D'],'England':['ENG','0B2A5B','CE1124'],'New Zealand':['NZ','111111','FFFFFF'],'South Africa':['SA','007A4D','FFB81C'],'Pakistan':['PAK','01411C','FFFFFF'],
@@ -5587,9 +5587,12 @@ function ckRows(m, g){
 function ckCard(m, g = ckState(m)){
   const w = ckWin(m), L = S.lines[m.id] || [], ov = L.find(o=>o.market_key==='totals' && o.label==='Over'), un = L.find(o=>o.market_key==='totals' && o.label==='Under'), say = g.state==='pre' ? '' : ckSay(m, g);
   const pre = g.state==='pre' ? `<div class="ckb">${homeBtn(w.h, tAbbr(m.home), nick(m.home)+' to win')}${w.d ? homeBtn(w.d, 'DRAW', 'The match to be drawn') : ''}${homeBtn(w.a, tAbbr(m.away), nick(m.away)+' to win')}</div>${ov && un ? `<div class="ckb">${homeBtn(ov, 'Over '+num(ov.point)+' runs', fullSel(ov))}${homeBtn(un, 'Under '+num(un.point)+' runs', fullSel(un))}</div>` : ''}` : '';
+  // in progress: Kalshi's live winner prices, when both sides (and the draw) aren't all off
+  const LV = g.state==='in' ? (S.liveL?.[m.id] || []).filter(o=>o.grp==='Game|Winner') : [], lw = l => LV.find(o=>o.label===l), off = t => `<span class="hb ckoff"><b>${esc(t)}</b><small>Off</small></span>`;
+  const lb = (t, top, n) => lw(t) ? homeBtn(lw(t), top, n) : off(top), inb = LV.length ? `<div class="ckb">${lb(m.home, tAbbr(m.home), nick(m.home)+' to win')}${m.info?.fmt==='Test' ? lb('Draw', 'DRAW', 'The match to be drawn') : ''}${lb(m.away, tAbbr(m.away), nick(m.away)+' to win')}</div>` : '', nb = LV.length ? myBetsOn(m) : 0;
   return `<article class="gcard ckc ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}"><div class="ckh"><span>${esc(ckFmt(m))} · ${esc(m.info?.comp || 'Cricket')}</span><span>${g.state==='in' ? `<span class="live">${g.wait ? '' : '● '}${esc(g.detail)}</span>` : g.state==='post' ? 'Final' : ''}</span></div>
-    ${ckRows(m, g)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${pre}
-    <button class="gmore" data-game="${m.id}"><span>${g.state==='pre' ? (w.d ? 'Three ways to bet: a Test can be drawn' : 'Winner of the match') : 'Batting and bowling'}</span><span class="go">${g.state==='pre' ? 'Match page ›' : 'Scorecard ›'}</span></button></article>`;
+    ${ckRows(m, g)}${say ? `<p class="cksay">${esc(say)}</p>` : ''}${pre}${inb}
+    <button class="gmore" data-game="${m.id}"><span>${g.state==='pre' ? (w.d ? 'Three ways to bet: a Test can be drawn' : 'Winner of the match') : nb ? `You have ${nb} bet${nb===1?'':'s'} on this match` : 'Batting and bowling'}</span><span class="go">${g.state==='pre' ? 'Match page ›' : LV.length ? 'Live bets ›' : 'Scorecard ›'}</span></button></article>`;
 }
 function ckPage(m){
   const g = ckState(m), d = S.ckd?.[m.id], say = g.state==='pre' ? '' : ckSay(m, g), full = s => /\(/.test(s) ? s.replace(/^.*?\(/, '').replace(/\)$/, '') : '';
@@ -5604,7 +5607,12 @@ function ckPage(m){
     bets = S.outs.length ? `<div class="src">Prices from ${esc(src.join(' and '))}</div><details class="mk" data-mk="ckw" open><summary>${esc(marketTitle(w3[0]?.market_key || 'h2h', 'cricket'))}</summary><div class="mkb"><div class="${at('Draw') ? 'grid' : 'grid2'}">${[m.home, 'Draw', m.away].map(l=>at(l)).filter(Boolean).map(o=>oddBtn(o, o.label==='Draw' ? 'Draw' : nick(o.label))).join('')}</div></div></details>`
       + keys.filter(k=>!/^h2h/.test(k)).map(k=>renderMarket(k, by.get(k), true)).join('') + lineMoves(m)
       : S.gameLoading ? '<div class="loading small">Getting the prices…</div>' : '<div class="empty"><b>No prices right now</b>They come back as soon as both sides are for sale again.</div>';
-  } else if (g.state==='in' && !d?.inn?.length) bets = '<div class="notice">Betting closed at the start. Bets on this match settle when it ends.</div>';
+  } else if (g.state==='in'){
+    const LV = S.outs.filter(isLive), gs = new Map(); for (const o of LV) (gs.get(o.grp) ?? gs.set(o.grp, []).get(o.grp)).push(o);
+    bets = LV.length ? liveChart(m) + `<div class="src">Live prices from Kalshi, a US prediction market · updated ${ago(LV.reduce((a, o)=>o.updated_at > a ? o.updated_at : a, ''))}</div>` + [...gs.keys()].sort((a, b)=>gs.get(a)[0].ord - gs.get(b)[0].ord).map(k=>liveMarket(k, gs.get(k), true, m)).join('')
+      + '<p class="disclaimer">Live bets are placed 5 seconds after you tap, at the price then. If the price gets worse, you choose whether to take it. They settle on Kalshi’s result.</p>'
+      : S.gameLoading ? '<div class="loading small">Getting live prices…</div>' : '<div class="notice">No live prices for this match right now. Bets you placed before the start settle when it ends.</div>';
+  }
   const rule = m.info?.fmt==='Test' ? 'A Test can end in a draw, so the winner has three sides: back the Draw to win if neither team does. A match abandoned before it starts is refunded.' : 'A super over counts for the winner. A tie, a washout or any match without an official result is refunded.';
   return head + (g.state==='pre' ? bets + ckModel(m, g) : ckModel(m, g) + bets) + ckCardTable(m) + `<p class="disclaimer">${rule} ${by.has('totals') || g.state!=='pre' ? 'Total runs bets are refunded when rain shortens the match. ' : ''}Scores from ESPN. Real odds, play money only.</p>`;
 }
@@ -5613,6 +5621,8 @@ function ckLeg(l){
   const m = S.matches.find(x=>x.id===l.match_id) || { ...l, status:'open' }, g = ckState(m), score = `${tAbbr(l.home)} ${ckShort(g.ht) || '–'} · ${tAbbr(l.away)} ${ckShort(g.at) || '–'}`, clock = g.state==='post' ? 'Final' : g.detail;
   if (g.state==='pre' || g.wait) return { k:'pre', text: g.wait ? 'Not started yet' : 'Not started', close:99, w:0, score };
   const unk = t => ({ k:'unk', text:t, close:50, w:50, score, clock });
+  if (l.market_key==='live' && g.state!=='post'){ const o = S.liveO?.get(l.outcome_id), c = o ? pMid(o) : null; if (c==null || !o.active) return unk(ckSay(m, g) || 'In play');
+    return { k:'live', good:c>=.5, amber:c>=.35 && c<.5, text:`${Math.round(c*100)}% to hit`, close:Math.abs(c-.5)*20, w:Math.max(6, c*100), score, clock }; }
   if (g.state==='post') return unk(g.note || 'Settling');
   if (l.market_key==='totals'){ const c = ckChase(m, g), t = c ? c.runs + (c.other?.runs || 0) : null, pt = Number(l.sel_point); if (t==null) return unk('In play');
     const over = l.sel_label==='Over'; return t > pt ? { k: over ? 'won' : 'lost', good:over, text: over ? `Passed · ${t} runs` : `Over the line · ${t} runs`, close:99, w:100, score, clock } : { k:'live', good:!over, amber:over, text: over ? `${t} runs, needs ${Math.floor(pt) + 1 - t} more` : `${t} runs so far, line ${num(pt)}`, close:20, w:Math.min(100, t/pt*100), score, clock }; }
@@ -5620,11 +5630,11 @@ function ckLeg(l){
   return unk(ckSay(m, g) || 'In play');
 }
 async function ckOpen(id){
-  const vk = viewKey(); S.outs = await loadOutcomes(id); if (S.game?.id!==id) return; S.gameLoading = false; softRender(vk);
-  await Promise.all([ckScores(), ckLoad(S.game)]); if (S.game?.id===id) softRender(vk);
+  const vk = viewKey(), lv = isLiveGame(S.game); S.outs = await (lv ? loadLive(id) : loadOutcomes(id)); if (S.game?.id!==id) return; S.gameLoading = false; softRender(vk);
+  await Promise.all([ckScores(), ckLoad(S.game), lv ? liveChartLoad() : null]); if (S.game?.id===id) softRender(vk);
 }
 // an open match page: the score and the scorecard again every 30 seconds while it's on
-setInterval(async ()=>{ const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !m || !ck(m) || ckState(m).state!=='in') return; const vk = viewKey(); await Promise.all([ckScores(), ckLoad(m)]); if (S.game?.id===m.id && !document.querySelector('dialog[open]')) softRender(vk); }, 30000);
+setInterval(async ()=>{ const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !m || !ck(m) || ckState(m).state!=='in') return; const vk = viewKey(), [outs] = await Promise.all([loadLive(m.id), ckScores(), ckLoad(m), liveChartLoad()]); if (S.game?.id===m.id && outs) S.outs = outs; if (S.game?.id===m.id && !document.querySelector('dialog[open]')) softRender(vk); }, 30000);
 // ----- the cricket model (sim/cricket.js): likely scores, and each side's chance as the match goes on -----
 // Tuned to the last prices before the start, so it adds nothing to the winner before a match; T20s and one-day matches only.
 const CKM = { lib:null, by:new Map(), live:new Map() };
@@ -6452,7 +6462,11 @@ function exInfo(o, m){
   }
   if (type==='live'){
     const [g1, g2 = ''] = String(o.grp || '').split('|');
-    if (sp==='soccer' && m && /(Match|half) result$/.test(g2)){ const h = /^(\S+ half)/.exec(g2)?.[1] || ''; means = o.label==='Draw' ? `You need <b>the ${h || 'match'} to end level</b>.` : mlText(o.label, h); if (o.label!=='Draw') notes.push(`If ${h ? `the ${h}` : 'it'} ends level, this bet loses.`); if (!h) notes.push(otNote()); }
+    if (sp==='cricket' && m){ const test = m.info?.fmt==='Test', n = isOU ? ou(over ? exOver(p) : exUnder(p)) : '', what = { 'Total runs':'runs in the match', 'Total sixes':'sixes in the match', 'Total fours':'fours in the match' }[g2] || `runs by ${esc(o.player || '')}`;
+      means = isOU ? `You need <b>${n} ${what}</b>.` : o.label==='Draw' ? 'You need <b>the match to be drawn</b>: time runs out before either team wins.' : `You need <b>${esc(o.label)} to win the match</b>. The margin doesn’t matter, only who wins.`;
+      if (!isOU) notes.push(test ? (o.label==='Draw' ? 'If either team wins, this bet loses.' : 'If the match is drawn, this bet loses.') : 'If scores finish level and a super over decides it, that counts.');
+      notes.push('It settles on Kalshi’s official result. A match without one is refunded.'); }
+    else     if (sp==='soccer' && m && /(Match|half) result$/.test(g2)){ const h = /^(\S+ half)/.exec(g2)?.[1] || ''; means = o.label==='Draw' ? `You need <b>the ${h || 'match'} to end level</b>.` : mlText(o.label, h); if (o.label!=='Draw') notes.push(`If ${h ? `the ${h}` : 'it'} ends level, this bet loses.`); if (!h) notes.push(otNote()); }
     else if (sp==='soccer' && /^Both teams/.test(g2)){ const h = / (1st|2nd) half$/.exec(g2)?.[1]; means = o.label==='Yes' ? `You need <b>both teams to score${h ? ` in the ${h} half` : ''}</b>.` : `You need <b>at least one team not to score${h ? ` in the ${h} half` : ''}</b>.`; }
     else if (g2==='Winner' && m && [m.home, m.away].includes(o.label)){ means = mlText(o.label, ''); notes.push(otNote()); }
     else if (g2==='Spread' && p != null && m && [m.home, m.away].includes(o.label)) means = spreadText(o.label, '');
