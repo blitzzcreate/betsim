@@ -1,5 +1,6 @@
 // One interface over every sport the BetSim game model covers, used by the app and the edge functions (game-sim, sgp).
-// Each entry: simulate / legHits / chance / jointChance, playerIndex, legFor, buildModel, targets, ready, tune, describe, dists,
+// Each entry: simulate / legHits / chance / jointChance, playerIndex, legFor, buildModel, targets, ready, tune (which can stop
+// between rounds: { stop, from } in, `at` out; soccer's is short and ignores it), describe, dists,
 // sgpPrice, MARKETS (lines the model is tuned to), SGP_KEYS, CHART (stat per prop market for the charts), secs (ESPN clock ->
 // seconds played), liveBox (ESPN box stats -> simulator stats), fromJSON / toJSON.
 import * as M from './nba.js';
@@ -20,7 +21,7 @@ function hoops(league) {
     MAIN_PROPS: P.MAIN_PROPS, MARKETS: ['spreads', 'totals', ...Object.keys(P.MAIN_PROPS)], SGP_KEYS: HOOPS_SGP, CHART: HOOPS_CHART,
     buildModel: (form, m, out, now) => P.buildModel(flat(form), m, out, now, league),
     ready: t => t.spread != null && !!t.total,
-    tune: (game, t) => M.calibrate(game, t, { n: 1500, steps: 8 }),
+    tune: (game, t, o = {}) => M.calibrate(game, t, Object.assign(o, { n: 1500, steps: 8 })),
     describe: t => ({ spread: t.spread, total: t.total, props: t.props.length }),
     // ESPN basketball clocks count down
     secs: (p, clk) => { const [mm, ss] = String(clk || '0:0').split(':'), left = (Number(mm) || 0) * 60 + (parseFloat(ss) || 0);

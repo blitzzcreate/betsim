@@ -9,11 +9,24 @@
 //  5. NBA only: the Sim Bot's same-game parlay
 //  6. accuracy (action 'check'): after each game, the model's chances on every main line and pair against what happened
 // Body: { sport, action?: 'ingest' (from, to) | 'build' (match_id) | 'bot' | 'check' (limit) }. No secrets in this file.
+//
+// Computing time: an edge worker gets about 2 seconds of it over its whole life, however many calls it answers, and when it runs
+// out every call it is answering fails. So (a) models are built by a second function, `game-build` (this same file under another
+// name): one piece of work per worker, and a long tuning pauses and carries on in the next one; (b) the rest keeps count of what
+// it has used and leaves what doesn't fit for the next run; (c) a worker that has used a good part of its time ends itself once it
+// has nothing left to answer, so the next call starts with a new one.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SPORTS } from "./sports.js";
+import { SPORTS as RAW } from "./sports.js";
 import { byId as SOC_LG, LEAGUES as SOC } from "../soccer/leagues.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, db = createClient(Deno.env.get("SUPABASE_URL")!, KEY);
+let used = 80, from = 0, inflight = 0, claimed = false; // ms of computing so far (80: starting up)
+const spent = () => used + (from ? performance.now() - from : 0);
+function cpu<T>(f: () => T): T { if (from) return f(); from = performance.now(); try { return f(); } finally { used += (performance.now() - from) * 1.1; from = 0; } }
+// ends this worker shortly after its last answer (an uncaught error is the only way a function can; it shows in the logs as "worker retired")
+const retire = () => setTimeout(() => { if (!inflight) throw new Error("worker retired: its computing time is used"); }, 60);
+// the sports' simulators, with everything they compute counted
+const SPORTS = Object.fromEntries(Object.entries(RAW).map(([k, A]) => [k, Object.fromEntries(Object.entries(A as any).map(([n, v]) => [n, typeof v === "function" ? (...a: any[]) => cpu(() => (v as any)(...a)) : v]))]));
 type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean; soc?: boolean; bb?: boolean };
 const CFG: Record<string, Cfg> = {
   basketball_nba: { id: "nba", espn: "basketball/nba", sbq: "", nbaTable: true, step: 120, college: false },
@@ -27,7 +40,7 @@ const CFG: Record<string, Cfg> = {
 async function espn(c: Cfg, path: string) {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${c.espn}${path}`, { headers: { "User-Agent": "BetSim/1.0 (play-money simulator)", Accept: "application/json" } });
   if (!r.ok) throw new Error(`ESPN ${r.status} ${path}`);
-  return r.json();
+  const t = await r.text(); return cpu(() => JSON.parse(t));
 }
 const etDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).replaceAll("-", "");
 const seasonOf = (iso: string) => { const d = new Date(iso); return String(d.getUTCMonth() >= 7 ? d.getUTCFullYear() + 1 : d.getUTCFullYear()); };
@@ -101,6 +114,7 @@ async function ingest(c: Cfg, days: string[], cap = 30) {
     const { data: have } = await q.limit(5000);
     const seen = new Set((have ?? []).map((r: any) => r.game_id));
     for (const id of ids.filter((i: string) => !seen.has(i)).slice(0, cap - added)) {
+      if (spent() > 1300) return added; // the rest next time
       const rows = boxRows(c, await espn(c, `/summary?event=${id}`), id);
       if (rows.length) { const { error } = await db.from(table).upsert(rows, { onConflict: conflict }); if (error) throw error; added++; }
     }
@@ -173,7 +187,11 @@ async function findEvent(c: Cfg, m: any) {
 }
 const OUT_STATUS = /^(out|doubtful|suspension|suspended|injured reserve|ir)$/i;
 const inputsFromOutcomes = (outs: any[]) => JSON.stringify(outs.map(o => [o.market_key, o.player ?? "", o.label, Number(o.point), Math.round(100 / Number(o.price))]).sort());
-async function build(key: string, matchId: number) {
+// One worker's share of building a model (game-build). Returns { built } or { skipped }, or { next } with everything the next worker
+// needs to carry on: the tuning uses fixed seeds, so where it is split makes no difference to the result.
+const PIECE = 850; // ms: after this the rest goes to the next worker (one more round of tuning, or nothing, still fits)
+async function build(key: string, matchId: number, st?: any) {
+  if (st) return buildOn(key, matchId, st);
   const c = CFG[key], A = (SPORTS as any)[key];
   const { data: m } = await db.from("matches").select("id,home,away,commence_time,sport_key,status,espn_id,info").eq("id", matchId).maybeSingle();
   if (!m || m.sport_key !== key) return { skipped: "wrong sport" };
@@ -191,13 +209,33 @@ async function build(key: string, matchId: number) {
   if (!game) return { skipped: "not enough player data" };
   const ix = A.playerIndex(game), t = A.targets(outs ?? [], m, ix);
   if (!A.ready(t)) return { skipped: "main lines not posted yet" };
-  A.tune(game, t);
-  const res = A.simulate(game, 5000, { seed: 5 });
   const meta = { espn_event: ev.id, espn_home: ev.home, espn_away: ev.away, out: [...out], targets: A.describe(t), ...(lineups ? { lineups: true } : {}) };
-  const { error: e2 } = await db.from("sim_models").upsert({ match_id: matchId, model: { ...A.toJSON(game), meta }, dists: A.dists(res, game), inputs: inputsFromOutcomes(outs ?? []), built_at: new Date().toISOString() });
+  return buildOn(key, matchId, { game, t, meta, at: 0, inputs: inputsFromOutcomes(outs ?? []), link: !m.espn_id || !!c.soc });
+}
+async function buildOn(key: string, matchId: number, st: any) {
+  const A = (SPORTS as any)[key], { game, t, meta } = st;
+  if (st.at != null) {
+    const o: any = { from: st.at, stop: () => spent() > PIECE }; A.tune(game, t, o);
+    if (o.at != null) return { next: { ...st, at: o.at } };
+    if (spent() > PIECE - 200) return { next: { ...st, at: null } }; // tuned; the last simulation is a piece of its own
+  }
+  const res = A.simulate(game, 5000, { seed: 5 });
+  const { error: e2 } = await db.from("sim_models").upsert({ match_id: matchId, model: { ...A.toJSON(game), meta }, dists: A.dists(res, game), inputs: st.inputs, built_at: new Date().toISOString() });
   if (e2) throw e2;
-  if (!m.espn_id || c.soc) await db.from("matches").update({ espn_id: ev.id }).eq("id", matchId);
-  return { built: matchId, props: t.props.length, out: out.size };
+  if (st.link) await db.from("matches").update({ espn_id: meta.espn_event }).eq("id", matchId);
+  return { built: matchId, props: t.props.length, out: meta.out.length };
+}
+// Has a model built by game-build, piece by piece. A worker that is taken (or ending) says so, and the piece is offered again.
+async function buildAway(key: string, matchId: number): Promise<any> {
+  let st: any, tries = 0, pieces = 0; const t0 = Date.now();
+  while (Date.now() - t0 < 40e3 && tries < 12 && pieces < 8) {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/game-build`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` }, body: JSON.stringify({ sport: key, match_id: matchId, st }) }).catch(() => null);
+    const txt = r ? await r.text() : "", d = r?.ok ? cpu(() => JSON.parse(txt)) : null;
+    if (r?.status === 500) throw new Error(`build ${matchId}: ${txt.slice(0, 200)}`);
+    if (!d) { tries++; await new Promise((ok) => setTimeout(ok, 400 + Math.random() * 600)); continue; }
+    pieces++; if (!d.next) return { ...d, pieces }; st = d.next;
+  }
+  throw new Error(`build ${matchId}: no worker free after ${tries} tries, ${pieces} pieces`);
 }
 async function buildNext(key: string, budget: number) {
   const A = (SPORTS as any)[key];
@@ -223,7 +261,7 @@ async function buildNext(key: string, budget: number) {
     // line-ups (soccer about an hour before the start, baseball two to three) say more about the players than anything else
     if (A.lineups && mod && !mod.lu && new Date(m.commence_time).getTime() - Date.now() < (key === "soccer" ? 80 : 150) * 60e3) stale = true;
     if (stale) {
-      const r: any = await build(key, m.id); if (r.built) built.push(r); else skipped.push({ id: m.id, ...r });
+      const r: any = await buildAway(key, m.id); if (r.built) built.push(r); else skipped.push({ id: m.id, ...r });
       // a game that can't be modelled yet is marked so the queue moves on (retried in 10 minutes)
       // (a game with a model keeps it; one without gets a placeholder that get_sim_model and the other readers ignore)
       if (!r.built) await (mod ? db.from("sim_models").update({ built_at: new Date().toISOString() }).eq("match_id", m.id)
@@ -363,7 +401,7 @@ async function swings(key: string, limit = 1) {
   }
   let doneN = 0;
   for (const [mid, list] of jobs) {
-    if (doneN >= limit) break;
+    if (doneN >= limit || spent() > 1000) break;
     const { data: mod } = await db.from("sim_models").select("model").eq("match_id", mid).maybeSingle();
     if (!mod?.model?.meta?.espn_event) continue;
     const game = A.fromJSON(mod.model), ix = A.playerIndex(game);
@@ -505,6 +543,7 @@ async function liveChances(key: string) {
   if (!bets.length) return 0;
   const sims = new Map<number, any>();
   for (const mid of [...new Set(bets.flatMap(b => b.legs.map((l: any) => l.match_id)))].slice(0, 8)) {
+    if (spent() > 1500) break; // these bets keep their last chance until the next run
     const { data: mod } = await db.from("sim_models").select("model").eq("match_id", mid).maybeSingle();
     if (!mod?.model?.meta?.espn_event) continue;
     const sum = await espn(c, `/summary?event=${mod.model.meta.espn_event}`), st = sum.header?.competitions?.[0]?.status?.type;
@@ -560,30 +599,44 @@ async function simBot() {
   return null;
 }
 
+// game-build: one piece of one model per worker. Only game-sim may call it (it accepts half-built models).
+async function builder(req: Request) {
+  if (req.headers.get("authorization") !== `Bearer ${KEY}`) return Response.json({ error: "not allowed" }, { status: 403 });
+  const b = await req.json().catch(() => ({}));
+  if (!CFG[b.sport] || !Number(b.match_id)) return Response.json({ error: "bad request" }, { status: 400 });
+  if (claimed) { retire(); return Response.json({ busy: true }, { status: 409 }); }
+  claimed = true;
+  try { return Response.json(await build(b.sport, Number(b.match_id), b.st)); }
+  catch (e) { return Response.json({ error: String((e as any)?.message ?? e) }, { status: 500 }); }
+  finally { retire(); }
+}
 Deno.serve(async (req) => {
+  inflight++;
+  try { return await (new URL(req.url).pathname.includes("game-build") ? builder(req) : serve(req)); }
+  finally { inflight--; if (spent() > 700) retire(); }
+});
+async function serve(req: Request) {
   const body = await req.json().catch(() => ({}));
   const key = String(body.sport ?? "basketball_nba"), c = CFG[key];
   if (!c) return Response.json({ ok: false, error: "unsupported sport" }, { status: 400 });
   const out: Record<string, unknown> = { sport: key }, errors: string[] = [];
   const run = async (k: string, f: () => Promise<unknown>) => { try { out[k] = await f(); } catch (e) { errors.push(`${k}: ${(e as Error)?.message ?? e}`); } };
   if (body.action === "ingest") await run("ingested", () => c.soc ? ingestSoccer(Number(body.cap ?? 15), String(body.league ?? "") || undefined, String(body.month ?? "") || undefined) : ingest(c, dayRange(String(body.from), String(body.to ?? body.from)), Number(body.cap ?? 30)));
-  else if (body.action === "build") await run("build", () => build(key, Number(body.match_id)));
+  else if (body.action === "build") await run("build", () => buildAway(key, Number(body.match_id)));
   else if (body.action === "bot") await run("bot", simBot);
   else if (body.action === "gotd") await run("gotd", gotdCall);
   // its own call for sports where a model is built on nearly every regular call (college basketball), so swings still get a turn
   else if (body.action === "swings") await run("swings", () => swings(key, 1));
   else if (body.action === "check") await run("check", () => check(key, Math.min(4, Number(body.limit ?? 2))));
   else {
-    // edge functions get ~2 s of CPU per call: basketball builds one model a call, hockey (cheaper) up to three
-    // edge functions get ~2 s of CPU a call: with several live games simulated, this call skips the model build and ingests less
     liveGames = 0;
     await run("live", () => liveChances(key));
     const busy = liveGames >= 3;
     await run("ingested", () => c.soc ? ingestSoccer(busy ? 2 : 6) : ingestRecent(c, busy ? 4 : undefined));
-    if (busy) out.model = "skipped: live games"; else await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : c.soc ? 4 : 1));
+    await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : c.soc ? 4 : 1));
     const builtAny = Array.isArray(out.model) || busy;
     if (!builtAny) await run("swings", () => swings(key, 1));
     if (key === "basketball_nba" && !builtAny && !out.swings) await run("bot", simBot);
   }
   return Response.json({ ok: !errors.length, ...out, ...(errors.length ? { errors } : {}) }, { status: errors.length ? 500 : 200 });
-});
+}

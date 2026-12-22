@@ -159,7 +159,8 @@ const GAIN = { sog: 0.55, g: 0.7, a: 0.7, pts: 0.7, sv: 0.09 }; // logit gap -> 
 export function calibrate(game, { pHome, total, pOver, props = [] }, opts = {}) {
   const n = opts.n || 2500, steps = opts.steps || 6;
   game.pace = game.pace || 1; game.home.k = game.home.k || 1; game.away.k = game.away.k || 1;
-  for (let s = 0; s < steps; s++) {
+  for (let s = opts.from || 0; s < steps; s++) {
+    if (opts.stop?.()) { opts.at = s; return game; } // (long tunings can pause between rounds, see game-sim)
     const res = simulate(game, n, { seed: 100 + s });
     let hw = 0, ov = 0, un = 0;
     for (let g = 0; g < n; g++) { const h = res.hs[g], a = res.as[g]; if (h > a) hw++; if (total != null) { if (h + a > total) ov++; else if (h + a < total) un++; } }

@@ -73,7 +73,7 @@ export function targets(outs, m, ix) {
   return t;
 }
 export const ready = t => t.pHome != null && t.total != null;
-export const tune = (game, t) => H.calibrate(game, t, { n: 1200, steps: 8 });
+export const tune = (game, t, o = {}) => H.calibrate(game, t, Object.assign(o, { n: 1200, steps: 8 }));
 export const describe = t => ({ moneyline: t.pHome && Math.round(t.pHome * 1000) / 1000, total: t.total, props: t.props.length });
 
 // stat spreads per player for charts

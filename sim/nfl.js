@@ -189,7 +189,8 @@ const logit = p => Math.log(p / (1 - p));
 export function calibrate(game, { spread, total, pCover = null, pOver = null, props = [] }, opts = {}) {
   const n = opts.n || 1500, steps = opts.steps || 7;
   game.pace = game.pace || 1; game.home.k = game.home.k || 1; game.away.k = game.away.k || 1;
-  for (let s = 0; s < steps; s++) {
+  for (let s = opts.from || 0; s < steps; s++) {
+    if (opts.stop?.()) { opts.at = s; return game; } // (long tunings can pause between rounds, see game-sim)
     const res = simulate(game, n, { seed: 100 + s });
     let mt = 0, mm = 0, st2 = 0, sm2 = 0, ov = 0, un = 0, cv = 0, ls = 0;
     for (let g = 0; g < n; g++) { mt += res.hs[g] + res.as[g]; mm += res.hs[g] - res.as[g]; }

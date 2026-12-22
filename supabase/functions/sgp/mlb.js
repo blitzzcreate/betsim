@@ -163,7 +163,8 @@ export const ready = t => t.pHome != null && t.total != null;
 const LEVER = { h: ['s1', 'd2', 't3'], tb: ['d2', 'hr'], hr: ['hr'], k: ['k'], bb: ['bb'], sb: ['sb'] }, GAIN = { h: 0.45, tb: 0.4, hr: 0.95, k: 0.7, bb: 0.85, sb: 0.95, pk: 0.3, po: 0, ph: 0.2, pbb: 0.6 };
 export function calibrate(g, t, opt = {}) {
   const n = opt.n || 1500, steps = opt.steps || (t.props.length ? 14 : 7), tail = t.props.length ? 5 : 1, at = p => logit(clamp(p, 0.01, 0.99)), P = new Map(); for (const s of ['home', 'away']) { for (const b of g[s].bat) P.set(b.id, b); P.set(g[s].sp.id, g[s].sp); }
-  for (let i = 0; i <= steps; i++) {
+  for (let i = opt.from || 0; i <= steps; i++) {
+    if (opt.stop?.()) { opt.at = i; return g; } // (long tunings can pause between rounds, see game-sim)
     // the players' lines first; the last rounds settle the winner and the total, which come before them
     const last = i > steps - tail, props = t.props.length && !last, r = simulate(g, last ? n * 2 : n, { seed: 11 + i }), damp = i < 3 ? 1 : i < 7 ? 0.65 : 0.45;
     if (props) for (const q of t.props) {
@@ -177,7 +178,7 @@ export function calibrate(g, t, opt = {}) {
   }
   return g;
 }
-export const tune = (g, t) => calibrate(g, t);
+export const tune = (g, t, o) => calibrate(g, t, o);
 export const describe = t => ({ home: Math.round(t.pHome * 1000) / 1000, total: t.total, props: t.props.length });
 export function dists(res) {
   const h = a => { const c = []; for (const v of a) c[v] = (c[v] || 0) + 1; return Array.from(c, x => x || 0); }, d = { n: res.n, players: {}, hs: h(res.hs), as: h(res.as) }, ti = res.index.size;

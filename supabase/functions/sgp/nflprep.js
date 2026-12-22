@@ -90,7 +90,7 @@ export function targets(outs, m, ix) {
   return t;
 }
 export const ready = t => t.spread != null && !!t.total;
-export const tune = (game, t) => F.calibrate(game, t, { n: 800, steps: 10 });
+export const tune = (game, t, o = {}) => F.calibrate(game, t, Object.assign(o, { n: 800, steps: 10 }));
 export const describe = t => ({ spread: t.spread, total: t.total, props: t.props.length });
 
 // stat spreads per player for charts (yards below zero count as zero)
