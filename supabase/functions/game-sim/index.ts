@@ -11,15 +11,17 @@
 // Body: { sport, action?: 'ingest' (from, to) | 'build' (match_id) | 'bot' | 'check' (limit) }. No secrets in this file.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SPORTS } from "./sports.js";
+import { byId as SOC_LG, LEAGUES as SOC } from "../soccer/leagues.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean };
+type Cfg = { id: string; espn: string; sbq: string; nbaTable: boolean; step: number; college: boolean; fb?: boolean; soc?: boolean };
 const CFG: Record<string, Cfg> = {
   basketball_nba: { id: "nba", espn: "basketball/nba", sbq: "", nbaTable: true, step: 120, college: false },
   basketball_ncaab: { id: "ncaab", espn: "basketball/mens-college-basketball", sbq: "&groups=50&limit=400", nbaTable: false, step: 120, college: true },
   icehockey_nhl: { id: "nhl", espn: "hockey/nhl", sbq: "", nbaTable: false, step: 180, college: false },
   americanfootball_nfl: { id: "nfl", espn: "football/nfl", sbq: "", nbaTable: false, step: 300, college: false, fb: true },
   americanfootball_ncaaf: { id: "ncaaf", espn: "football/college-football", sbq: "&groups=80&limit=400", nbaTable: false, step: 300, college: true, fb: true },
+  soccer: { id: "soccer", espn: "soccer/all", sbq: "", nbaTable: false, step: 180, college: false, soc: true }, // every competition, by ESPN's match id
 };
 async function espn(c: Cfg, path: string) {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${c.espn}${path}`, { headers: { "User-Agent": "BetSim/1.0 (play-money simulator)", Accept: "application/json" } });
@@ -117,6 +119,31 @@ async function ingestRecent(c: Cfg, cap?: number) {
   return ingest(c, dayRange(from, etDay(new Date())), cap ?? (c.college ? 25 : 12));
 }
 
+// soccer: one competition a call, in turn (all of them come round in about two hours), or the one asked for (league, month).
+// National teams are kept apart (soccerint), so a player still belongs to his club; form runs on across seasons (season "all").
+const socSport = (l?: { intl?: boolean }) => (l?.intl ? "soccerint" : "soccer");
+async function ingestSoccer(cap: number, es?: string, month?: string) {
+  const l = es ? SOC.find((x) => x.es === es) : SOC[Math.floor(Date.now() / 180e3) % SOC.length]; if (!l) return "unknown league";
+  const now = new Date(), ym = (d: Date) => d.toISOString().slice(0, 7).replace("-", ""), sport = socSport(l), A = (SPORTS as any).soccer;
+  const months = month ? [month] : [...new Set([ym(now), ym(new Date(now.getTime() - 3 * 864e5))])]; let added = 0;
+  for (const mo of months) {
+    const sb = await espn({ espn: `soccer/${l.es}` } as Cfg, `/scoreboard?dates=${mo}&limit=400`);
+    const ids: string[] = (sb.events ?? []).filter((e: any) => e.status?.type?.completed && !/POSTPONED|CANCELED|ABANDONED|FORFEIT/.test(e.status.type.name) && (month || now.getTime() - Date.parse(e.date) < 4 * 864e5)).map((e: any) => String(e.id));
+    if (!ids.length) continue;
+    const { data: have } = await db.from("sim_box").select("game_id").eq("sport", sport).in("game_id", ids).eq("starter", true).eq("pos", "G").limit(1000);
+    const seen = new Set((have ?? []).map((r: any) => r.game_id));
+    for (const id of ids.filter((i) => !seen.has(i)).slice(0, cap - added)) {
+      const sum = await espn(CFG.soccer, `/summary?event=${id}`), date = sum.header?.competitions?.[0]?.date;
+      const rows = A.boxRows(sum).map((r: any) => ({ sport, game_id: id, played_at: date, season: "all", ...r }));
+      // some cups post no line-ups, or no player numbers: nothing to learn from those
+      if (rows.length < 22 || !rows.some((r: any) => r.stats.sh > 0)) continue;
+      const { error } = await db.from("sim_box").upsert(rows, { onConflict: "sport,game_id,player_id" }); if (error) throw error; added++;
+    }
+    if (added >= cap) break;
+  }
+  return added ? { league: l.id, added } : 0;
+}
+
 // ---------- 2. models ----------
 async function findEvent(c: Cfg, m: any) {
   const pick = (e: any) => {
@@ -143,26 +170,28 @@ const OUT_STATUS = /^(out|doubtful|suspension|suspended|injured reserve|ir)$/i;
 const inputsFromOutcomes = (outs: any[]) => JSON.stringify(outs.map(o => [o.market_key, o.player ?? "", o.label, Number(o.point), Math.round(100 / Number(o.price))]).sort());
 async function build(key: string, matchId: number) {
   const c = CFG[key], A = (SPORTS as any)[key];
-  const { data: m } = await db.from("matches").select("id,home,away,commence_time,sport_key,status,espn_id").eq("id", matchId).maybeSingle();
+  const { data: m } = await db.from("matches").select("id,home,away,commence_time,sport_key,status,espn_id,info").eq("id", matchId).maybeSingle();
   if (!m || m.sport_key !== key) return { skipped: "wrong sport" };
   // only the markets the model is tuned to (a game can have 2,000+ outcomes and a query returns at most 1,000 rows)
   const { data: outs } = await db.from("outcomes").select("id,market_key,label,point,player,price,active").eq("match_id", matchId).eq("active", true).in("market_key", A.MARKETS).limit(1000);
+  if (c.soc) m.espn_id ??= m.info?.esp ?? null; if (c.soc && !m.espn_id) return { skipped: "ESPN game not found" };
   const ev = await findEvent(c, m); if (!ev) return { skipped: "ESPN game not found" };
   const sum = await espn(c, `/summary?event=${ev.id}`);
   const out = new Set<string>();
   for (const t of sum.injuries ?? []) for (const i of t.injuries ?? []) if (OUT_STATUS.test(i.status ?? "")) out.add(A.pnorm(i.athlete?.displayName));
-  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.id, p_teams: [ev.home, ev.away], p_n: c.fb ? 8 : 20 });
+  const { data: form, error } = c.nbaTable ? await db.rpc("nba_form", { p_teams: [ev.home, ev.away] }) : await db.rpc("sim_form", { p_sport: c.soc ? socSport(SOC_LG.get(m.info?.lg)) : c.id, p_teams: [ev.home, ev.away], p_n: c.fb ? 8 : 20 });
   if (error) throw error;
-  const game: any = A.buildModel(form ?? [], { home: ev.home, away: ev.away, playoff: sum.header?.season?.type === 3 }, out, Date.now(), outs ?? []);
+  const lineups = c.soc ? A.lineups(sum, ev) : null;
+  const game: any = A.buildModel(form ?? [], { home: ev.home, away: ev.away, playoff: sum.header?.season?.type === 3, neutral: !!sum.header?.competitions?.[0]?.neutralSite }, out, Date.now(), outs ?? [], { lineups });
   if (!game) return { skipped: "not enough player data" };
   const ix = A.playerIndex(game), t = A.targets(outs ?? [], m, ix);
   if (!A.ready(t)) return { skipped: "main lines not posted yet" };
   A.tune(game, t);
   const res = A.simulate(game, 5000, { seed: 5 });
-  const meta = { espn_event: ev.id, espn_home: ev.home, espn_away: ev.away, out: [...out], targets: A.describe(t) };
+  const meta = { espn_event: ev.id, espn_home: ev.home, espn_away: ev.away, out: [...out], targets: A.describe(t), ...(lineups ? { lineups: true } : {}) };
   const { error: e2 } = await db.from("sim_models").upsert({ match_id: matchId, model: { ...A.toJSON(game), meta }, dists: A.dists(res, game), inputs: inputsFromOutcomes(outs ?? []), built_at: new Date().toISOString() });
   if (e2) throw e2;
-  if (!m.espn_id) await db.from("matches").update({ espn_id: ev.id }).eq("id", matchId);
+  if (!m.espn_id || c.soc) await db.from("matches").update({ espn_id: ev.id }).eq("id", matchId);
   return { built: matchId, props: t.props.length, out: out.size };
 }
 async function buildNext(key: string, budget: number) {
@@ -174,7 +203,7 @@ async function buildNext(key: string, budget: number) {
   const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const { data: gd } = await db.from("game_of_day").select("match_id").eq("day", day).maybeSingle();
   if (gd) ms.sort((a: any, b: any) => (b.id === gd.match_id ? 1 : 0) - (a.id === gd.match_id ? 1 : 0));
-  const { data: mods } = await db.from("sim_models").select("match_id,inputs,built_at").in("match_id", ms.map((x: any) => x.id));
+  const { data: mods } = await db.from("sim_models").select("match_id,inputs,built_at,lu:model->meta->lineups").in("match_id", ms.map((x: any) => x.id));
   const by = new Map((mods ?? []).map((x: any) => [x.match_id, x]));
   const built: any[] = [], skipped: any[] = [], t0 = Date.now();
   for (const m of ms) {
@@ -186,6 +215,8 @@ async function buildNext(key: string, budget: number) {
       const { data: outs } = await db.from("outcomes").select("market_key,label,point,player,price").eq("match_id", m.id).eq("active", true).in("market_key", A.MARKETS).limit(1000);
       stale = inputsFromOutcomes(outs ?? []) !== mod.inputs || (age > 3 * 3600e3 && new Date(m.commence_time).getTime() - Date.now() < 6 * 3600e3);
     }
+    // soccer line-ups come out about an hour before the start and say more about the players than anything else
+    if (key === "soccer" && mod && !mod.lu && new Date(m.commence_time).getTime() - Date.now() < 80 * 60e3) stale = true;
     if (stale) {
       const r: any = await build(key, m.id); if (r.built) built.push(r); else skipped.push({ id: m.id, ...r });
       // a game that can't be modelled yet is marked so the queue moves on (retried in 10 minutes)
@@ -271,6 +302,7 @@ function fbStates(key: string, sum: any) {
 // ESPN sometimes lists the teams the other way round from the odds feed (neutral sites, feed errors): the model's "home" is
 // our match's home team, so ESPN's scores (and possession) are swapped to match it
 function states(key: string, sum: any, ourHome?: string) {
+  if (key === "soccer") return (SPORTS as any).soccer.states(sum); // our soccer matches are ESPN's own, home side included
   const cs = sum.header?.competitions?.[0]?.competitors ?? [];
   const flip = !!ourHome && cs.find((x: any) => x.team?.displayName === ourHome)?.homeAway === "away";
   const st = states0(key, sum);
@@ -361,10 +393,10 @@ const legLabel = (l: any) => `${l.sel_player ? l.sel_player + " " : ""}${l.sel_l
 // ---------- 6. accuracy: after each game, the model's chances against what happened ----------
 // Every main line the model covers (home side, the over, each player's over or "yes"), with the market's no-vig chance from
 // when the model was built, and every pair of those picks: how often the model expected both to hit, and whether they did.
-const pkind = (k: string) => k === "h2h" || k === "spreads" ? "side" : k === "totals" ? "total" : k === "team_totals" ? "team" : "prop";
+const pkind = (k: string) => /^(h2h|h2h_3_way|spreads|double_chance|draw_no_bet)$/.test(k) ? "side" : k === "totals" ? "total" : k === "team_totals" ? "team" : /^(player|batter|pitcher)_/.test(k) ? "prop" : "game";
 async function check(key: string, limit = 2) {
   const A = (SPORTS as any)[key], since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data: ms } = await db.from("matches").select("id,home,away,commence_time,sport_key,home_score,away_score").eq("sport_key", key).neq("status", "open").not("home_score", "is", null)
+  const { data: ms } = await db.from("matches").select("id,home,away,commence_time,sport_key,home_score,away_score,info").eq("sport_key", key).neq("status", "open").not("home_score", "is", null)
     .gte("commence_time", since).lte("commence_time", new Date(Date.now() - 4 * 3600e3).toISOString()).order("commence_time", { ascending: false }).limit(200);
   if (!ms?.length) return [];
   const { data: done } = await db.from("model_checks").select("match_id").in("match_id", ms.map((m: any) => m.id));
@@ -386,13 +418,15 @@ async function check(key: string, limit = 2) {
     // the real game as a one-game "simulation", so each line is graded the same way the model counts it (results are only
     // recorded for picks someone bet on). A player missing from the box score didn't play: books void those lines.
     const ev = mod.model.meta?.espn_event; if (!ev) { await mark(0); continue; }
-    const { data: box } = CFG[key].nbaTable ? await db.from("nba_box").select("*").eq("game_id", ev) : await db.from("sim_box").select("player_id,stats").eq("sport", CFG[key].id).eq("game_id", ev);
-    if (!box?.length) continue; // box score not in yet: try again on a later run
-    const real: any = { n: 1, hs: Int32Array.of(Number(m.home_score)), as: Int32Array.of(Number(m.away_score)), index: new Map(), stat: {} };
+    const { data: box } = CFG[key].nbaTable ? await db.from("nba_box").select("*").eq("game_id", ev) : await db.from("sim_box").select("player_id,stats").eq("sport", CFG[key].soc ? socSport(SOC_LG.get((m.info as any)?.lg)) : CFG[key].id).eq("game_id", ev);
+    // box score not in yet: try again on a later run (some cups never get one: marked after three days)
+    if (!box?.length) { if (CFG[key].soc && Date.now() - new Date(m.commence_time).getTime() > 3 * 864e5) await mark(0); continue; }
+    let real: any = { n: 1, hs: Int32Array.of(Number(m.home_score)), as: Int32Array.of(Number(m.away_score)), index: new Map(), stat: {} };
     box.forEach((b: any, j: number) => real.index.set(String(b.player_id), j));
     const val = (b: any, k: string) => { const st = b.stats ?? b; if (k === "td" && st.td == null) return Number(st.rtd || 0) + Number(st.retd || 0); return Number(st[k] || 0); };
     for (const k of new Set([...Object.keys(box[0].stats ?? box[0]), "td", "sv", "pts", "reb", "ast", "tpm", "stl", "blk", "tov", "g", "a", "sog", ...["pyd","ptd","pint","patt","pcmp","ryd","rtd","ratt","rec","reyd","retd","tgt"]]))
       real.stat[k] = Float64Array.from(box, (b: any) => val(b, k));
+    if (CFG[key].soc) { const st = A.states(await espn(CFG[key], `/summary?event=${ev}`)).at(-1); if (!st) { await mark(0); continue; } real = A.realRes({ ...st, box }); }
     // the closing line: lines keep changing during the game (and old ones stay stored), so the spread and total are the last
     // ones recorded before the start (line_history), and every other line its last version from before the start
     const start = new Date(m.commence_time).getTime();
@@ -401,9 +435,9 @@ async function check(key: string, limit = 2) {
     const close = new Map<string, number>(); for (const r of lh ?? []) { const k = `${r.market_key}|${r.label}`; if (!close.has(k)) close.set(k, Number(r.point)); }
     const last = new Map<string, any>();
     for (const o of os) if (A.SGP_KEYS.test(o.market_key) && !/alternate/.test(o.market_key)
-      && (o.market_key === "h2h" || o.market_key === "spreads" ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label))) {
+      && (o.market_key === "h2h_3_way" ? true : /^(h2h|spreads|draw_no_bet)$/.test(o.market_key) ? o.label === m.home : o.market_key === "totals" || o.market_key === "team_totals" ? o.label === "Over" : /^(over|yes)$/i.test(o.label))) {
       const k = `${o.market_key}|${o.player ?? ""}|${o.label}`, was = last.get(k), cl = close.get(`${o.market_key}|${o.label}`);
-      if (o.market_key === "spreads" || o.market_key === "totals") { if (cl != null && Number(o.point) === cl && !was) last.set(k, o); continue; }
+      if (!CFG[key].soc && (o.market_key === "spreads" || o.market_key === "totals")) { if (cl != null && Number(o.point) === cl && !was) last.set(k, o); continue; }
       if (o.market_key !== "h2h" && new Date(o.updated_at).getTime() > start) continue; // the winner has no line to move
       if (!was || new Date(o.updated_at) > new Date(was.updated_at) || (o.updated_at === was.updated_at && o.id > was.id)) last.set(k, o);
     }
@@ -413,6 +447,7 @@ async function check(key: string, limit = 2) {
     const inp: any[] = (() => { try { return JSON.parse(mod.inputs || "[]"); } catch { return []; } })();
     const imp = (k: string, pl: string, lab: string, pt: number) => inp.find(r => r[0] === k && r[1] === pl && r[2] === lab && (k === "h2h" || Number(r[3]) === pt))?.[4];
     const other = (o: any) => o.market_key === "h2h" || o.market_key === "spreads" ? m.away : o.label === "Over" ? "Under" : "No";
+    const three = (l: string) => { const v = [m.home, "Draw", m.away].map((x) => inp.find((r) => r[0] === "h2h_3_way" && r[2] === x)?.[4]); return v.every(Boolean) ? inp.find((r) => r[0] === "h2h_3_way" && r[2] === l)[4] / (v[0] + v[1] + v[2]) : null; };
     const L: any[] = [];
     for (const o of pick) {
       const leg = A.legFor(o, m, ix); if (!leg) continue; const h = A.legHits(res, leg); if (!h) continue;
@@ -420,7 +455,7 @@ async function check(key: string, limit = 2) {
       const r = A.legHits(real, leg); if (!r || r[0] === 2) continue;
       const pt = o.market_key === "spreads" ? -Number(o.point) : Number(o.point);
       const a = imp(o.market_key, o.player ?? "", o.label, Number(o.point)), b = imp(o.market_key, o.player ?? "", other(o), o.market_key === "spreads" ? pt : Number(o.point));
-      L.push({ o, h, p: A.chance(h), mkt: a && b ? a / (a + b) : null, hit: r[0] === 1 ? 1 : 0 });
+      L.push({ o, h, p: A.chance(h), mkt: o.market_key === "h2h_3_way" ? three(o.label) : a && b ? a / (a + b) : null, hit: r[0] === 1 ? 1 : 0 });
     }
     const pairs: Record<string, { n: number; mb: number; ind: number; ab: number }> = {};
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -526,7 +561,7 @@ Deno.serve(async (req) => {
   if (!c) return Response.json({ ok: false, error: "unsupported sport" }, { status: 400 });
   const out: Record<string, unknown> = { sport: key }, errors: string[] = [];
   const run = async (k: string, f: () => Promise<unknown>) => { try { out[k] = await f(); } catch (e) { errors.push(`${k}: ${(e as Error)?.message ?? e}`); } };
-  if (body.action === "ingest") await run("ingested", () => ingest(c, dayRange(String(body.from), String(body.to ?? body.from)), Number(body.cap ?? 30)));
+  if (body.action === "ingest") await run("ingested", () => c.soc ? ingestSoccer(Number(body.cap ?? 15), String(body.league ?? "") || undefined, String(body.month ?? "") || undefined) : ingest(c, dayRange(String(body.from), String(body.to ?? body.from)), Number(body.cap ?? 30)));
   else if (body.action === "build") await run("build", () => build(key, Number(body.match_id)));
   else if (body.action === "bot") await run("bot", simBot);
   else if (body.action === "gotd") await run("gotd", gotdCall);
@@ -539,8 +574,8 @@ Deno.serve(async (req) => {
     liveGames = 0;
     await run("live", () => liveChances(key));
     const busy = liveGames >= 3;
-    await run("ingested", () => ingestRecent(c, busy ? 4 : undefined));
-    if (busy) out.model = "skipped: live games"; else await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : 1));
+    await run("ingested", () => c.soc ? ingestSoccer(busy ? 2 : 6) : ingestRecent(c, busy ? 4 : undefined));
+    if (busy) out.model = "skipped: live games"; else await run("model", () => buildNext(key, key === "icehockey_nhl" ? 3 : c.soc ? 4 : 1));
     const builtAny = Array.isArray(out.model) || busy;
     if (!builtAny) await run("swings", () => swings(key, 1));
     if (key === "basketball_nba" && !builtAny && !out.swings) await run("bot", simBot);

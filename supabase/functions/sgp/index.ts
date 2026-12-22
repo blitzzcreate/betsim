@@ -1,4 +1,4 @@
-// BetSim "sgp": prices a same-game parlay with the game model (sim/sports.js: NBA, college basketball, NHL) and holds the price for 2 minutes.
+// BetSim "sgp": prices a same-game parlay with the game model (sim/sports.js) and holds the price for 2 minutes.
 // Body: { player: uuid, outcomes: [ids from one game] }. Returns { quote, price, product, chance, legs: [{ id, chance }], weakest, expires_at }.
 // The price starts from the real price of each pick: the model only says how the picks move together, a 2% model allowance is
 // held back, and it never pays more than the picks multiplied. place_parlay() accepts the quote while every pick's price is unchanged.

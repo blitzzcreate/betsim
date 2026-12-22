@@ -2856,7 +2856,7 @@ function pickGroups(key, player){
   const m = key.match(PERIOD_RE), per = m ? '_'+m[1] : '', pl = player || '';
   const b = key.replace(PERIOD_RE,'').replace(/_alternate$/,'').replace(/^alternate_/,'');
   const P = s => `p:${pl}:${s}${per}`;
-  if (['h2h','h2h_3_way','spreads'].includes(b)) return ['side'+per];
+  if (['h2h','h2h_3_way','spreads','double_chance','draw_no_bet'].includes(b)) return ['side'+per];
   if (b==='totals') return ['total'+per];
   if (b==='correct_score') return ['side'+per, 'total'+per];
   if (b==='halftime_fulltime') return ['side','side_h1'];
@@ -2871,6 +2871,7 @@ function pickGroups(key, player){
     batter_hits_runs_rbis:['batter_hits','batter_runs_scored','batter_rbis'] };
   if (NB[b]) return NB[b].map(x=>`p:${pl}:${x}`);
   if (b==='player_goals' || b==='player_goal_scorer_anytime') return [`p:${pl}:goals`];
+  if (b==='player_goals_assists') return [`p:${pl}:goals`, `p:${pl}:assists`];
   if (b.startsWith('player_')) return [P(b.slice(7))];
   if (/^(batter|pitcher)_/.test(b)) return [P(b)];
   return [`${b}${per}:${pl}`];
@@ -2883,11 +2884,12 @@ function pickGroups(key, player){
 const SGP_KEYS = /^(h2h|spreads|totals|team_totals|player_(points|rebounds|assists|threes|blocks|steals|turnovers|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|blocks_steals|double_double|triple_double))$/;
 const SGP_NHL = /^(h2h|spreads|totals|team_totals|player_(points|goals|assists|shots_on_goal|total_saves|goal_scorer_anytime))$/;
 const SGP_FB = /^(h2h|spreads|totals|team_totals|player_(pass_yds|pass_tds|pass_attempts|pass_completions|pass_interceptions|rush_yds|rush_attempts|rush_tds|reception_yds|receptions|reception_tds|rush_reception_yds|pass_rush_yds|pass_rush_reception_yds|rush_reception_tds|tds_over|anytime_td))$/;
+const SGP_SC = /^(h2h_3_way|spreads|totals|team_totals|btts|double_chance|draw_no_bet|correct_score|first_team_to_score|total_corners|team_corners|player_(goal_scorer_anytime|goals|assists|goals_assists|shots|shots_on_target|to_receive_card))$|^(h2h_3_way|spreads|totals|team_totals|btts|correct_score)_h[12]$/;
 // sports the BetSim model covers, with the markets it can put in a same-game parlay (mirrors sim/sports.js)
-const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL, nfl: SGP_FB, ncaaf: SGP_FB };
+const SIM_SP = { nba: SGP_KEYS, ncaab: SGP_KEYS, nhl: SGP_NHL, nfl: SGP_FB, ncaaf: SGP_FB, soccer: SGP_SC };
 const simOn = sp => !!SIM_SP[sp];
-const sgpBase = k => String(k||'').replace(/_alternate$/,'').replace(/^alternate_/,'');
-const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime|anytime_td/.test(o.market_key) || /^yes$/i.test(o.label));
+const sgpBase = k => String(k||'').replace(/_alternate(?=$|_h[12]$)/,'').replace(/^alternate_/,'');
+const sgpable = o => !!o && !isLive(o) && !isFut(o) && !!SIM_SP[sportId(matchOf(o))]?.test(sgpBase(o.market_key)) && (!/double_double|triple_double|goal_scorer_anytime|anytime_td|receive_card/.test(o.market_key) || /^yes$/i.test(o.label)) && !(Number(o.point)*2 % 1); // quarter goal lines pay in halves
 const overlaps = (a, b) => { const g = pickGroups(a.market_key, a.player); return pickGroups(b.market_key, b.player).some(x=>g.includes(x)); };
 const related = (a, b) => a.id!==b.id && a.match_id===b.match_id && !(sgpable(a) && sgpable(b) && !overlaps(a, b));
 S.sgq = {};
@@ -3138,7 +3140,7 @@ function openSwap(o, c){
   S.swap = { o, c };
   const box = (cap, x) => `<div class="swbox"><div><small>${cap} · ${esc(marketTitle(x.market_key))}</small><b>${esc(fullSel(x))}</b></div><b>${fmtOdds(x.price)}</b></div>`;
   openDlg(`<h2 class="cond">ONE OR THE OTHER</h2>
-    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : 'Outside the NBA, NFL, NHL and college basketball and football, a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
+    <p>${isFut(o) ? 'These picks are from the same futures market and depend on each other, so a parlay can only hold one of them.' : sgpable(o) && c.every(sgpable) ? 'These picks overlap (the same line, side or stat), so a parlay can only hold one of them.' : simOn(sportId(matchOf(o))) ? 'One of these isn’t a pick the BetSim model can price with others from the same game, so a parlay can only hold one of them.' : 'In this sport a parlay holds one pick per game for now. Picks from the same game tend to win or lose together, so multiplying their odds would pay more than they’re worth.'}</p>
     ${c.map(x=>box('In your slip', x)).join('')}${box('You tapped', o)}
     <button class="btn" id="swapYes">Swap to the new pick</button>
     <button class="btn ghost" id="swapKeep" style="margin-top:8px">Keep what’s in my slip</button>
@@ -3946,7 +3948,7 @@ function pushCard(){
     <div class="lmh" style="margin-top:14px"><span>During games</span><span class="muted small">live alerts</span></div>
     ${lsw('lead','Lead changes','When one of your picks starts winning or losing, hits or is beaten')}
     ${lsw('close','Close calls late','A pick within one score in the 4th quarter')}
-    ${lsw('chance','Big swings (NBA, NFL, NHL, college)','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
+    ${lsw('chance','Big swings','Your bet’s chance to hit moves 20 points or more, from the BetSim model')}
     ${lsw('prop','Props hit','A player prop reaches its line')}
     ${lsw('last','Parlay down to one pick','Every other pick has already hit')}
     ${lsw('out','Parlay is out','A pick in your parlay has lost')}
@@ -5242,15 +5244,18 @@ const SIM_STAT = { player_points:['pts','points'], player_rebounds:['reb','rebou
 const SIM_STAT_BY = { nba: SIM_STAT, ncaab: SIM_STAT, nhl: { player_points:['pts','points'], player_goals:['g','goals'], player_assists:['a','assists'], player_shots_on_goal:['sog','shots on goal'], player_total_saves:['sv','saves'] } };
 SIM_STAT_BY.nfl = SIM_STAT_BY.ncaaf = { player_pass_yds:['pyd','pass yds'], player_pass_attempts:['patt','pass attempts'], player_pass_completions:['pcmp','completions'], player_pass_tds:['ptd','pass TDs'],
   player_rush_yds:['ryd','rush yds'], player_rush_attempts:['ratt','carries'], player_reception_yds:['reyd','rec yds'], player_receptions:['rec','catches'] };
+SIM_STAT_BY.soccer = { player_shots:['sh','shots'], player_shots_on_target:['sot','shots on target'], player_goals:['g','goals'], player_assists:['a','assists'], player_goals_assists:['ga','goals + assists'] };
+// the books spell some footballers their own way: every word of the shorter name in the longer one, when that fits one player
+const simName = (L, name) => { const e = L.find(p=>pnorm(p.name)===pnorm(name)); if (e) return e; const W = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z]+/).filter(Boolean), a = W(name), c = L.filter(p=>{ const b = W(p.name), [x, y] = a.length <= b.length ? [a, b] : [b, a]; return x.length > 1 && x.every(w=>y.includes(w)); }); return c.length===1 ? c[0] : undefined; };
 function slipSim(o){
   if (!o.player || isLive(o) || isFut(o) || !simOn(sportId(matchOf(o))) || o.point==null) return '';
   const st = SIM_STAT_BY[sportId(matchOf(o))][sgpBase(o.market_key)], under = /^under$/i.test(o.label); if (!st || !(under || /^over$/i.test(o.label))) return '';
   const c = SIM.mods[o.match_id]; if (!c){ SIM.mods[o.match_id] = { d:null, at:0, busy:1 }; simModel(o.match_id).then(d=>{ if (d && S.slip.some(x=>x.match_id===o.match_id)) syncSlip(); }); return ''; }
-  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players, d.model.home.goalie, d.model.away.goalie].filter(Boolean).find(p=>pnorm(p.name)===pnorm(o.player)), h = pl && d.dists?.players?.[pl.id]?.[st[0]];
+  const d = c.d, pl = d && [...d.model.home.players, ...d.model.away.players, d.model.home.goalie, d.model.away.goalie].filter(Boolean), pq = pl && simName(pl, o.player), h = pq && d.dists?.players?.[pq.id]?.[st[0]];
   if (!h?.length) return '';
   const n = h.reduce((a,b)=>a+b,0), line = Number(o.point), wins = v => under ? v < line : v > line;
   const p = h.reduce((a,c,v)=>a+(wins(v)?c:0),0)/n;
-  return `<div class="lstkbox simsp">${distChart(h, line, wins, st[1])}<small>BetSim model: ${esc(o.player)} ${under ? 'stays under' : 'goes over'} ${num(line)} ${esc(st[1])} in about <b>${Math.round(p*100)}%</b> of ${n.toLocaleString()} simulated games. An estimate, not a price.</small></div>`;
+  return `<div class="lstkbox simsp">${distChart(h, line, wins, st[1])}<small>BetSim model: ${esc(o.player)} ${under ? 'stays under' : 'goes over'} ${num(line)} ${esc(st[1])} in about <b>${Math.round(p*100)}%</b> of ${n.toLocaleString()} simulated games${sportId(matchOf(o))==='soccer' ? ' he plays in' : ''}. An estimate, not a price.</small></div>`;
 }
 // a histogram of simulated values; bars where the pick wins are filled, the line is marked
 function distChart(h, line, wins, unit){
@@ -5456,7 +5461,7 @@ function scBox(s){
   const stats = {}, cs = s.header?.competitions?.[0]?.competitors || [], half = w => (cs.find(x=>x.homeAway===w)?.linescores || []).map(x=>Number(x.displayValue)), cor = w => { const v = (s.boxscore?.teams || []).find(t=>t.homeAway===w)?.statistics?.find(x=>x.name==='wonCorners'); return v ? Number(v.displayValue) : null; };
   for (const t of s.rosters || []) for (const p of t.roster || []){ const v = Object.fromEntries((p.stats || []).map(x=>[x.name, Number(x.value)])); stats[pnorm(p.athlete?.displayName)] = { goals: v.totalGoals || 0, assists: v.goalAssists || 0, shots: v.totalShots || 0, sot: v.shotsOnTarget || 0, cards: (v.yellowCards || 0) + (v.redCards || 0) }; }
   const ev = (s.keyEvents || []).filter(k=>k.text && !/delay/i.test(k.type?.text || '')), goals = ev.filter(k=>k.scoringPlay && !k.shootout);
-  return { stats, scorers: goals.filter(k=>!/own goal/i.test(k.type?.text || '')).map(k=>pnorm(k.participants?.[0]?.athlete?.displayName)), first: goals[0]?.team?.displayName || null, half: { h:half('home'), a:half('away') }, cor: { h:cor('home'), a:cor('away') }, ids:{},
+  return { stats, scorers: goals.filter(k=>!/own goal/i.test(k.type?.text || '')).map(k=>pnorm(k.participants?.[0]?.athlete?.displayName)), first: goals[0]?.team?.displayName || null, half: { h:half('home'), a:half('away') }, cor: { h:cor('home'), a:cor('away') }, ids:{}, sum: s, // the summary itself, for the BetSim model
     plays: ev.map((k, i)=>({ id:String(k.id ?? i), t:k.text, per:k.period?.number ?? null, clk:k.clock?.displayValue ?? null, hs:NaN, as:NaN, sc:!!k.scoringPlay, ids:[] })) };
 }
 // how a soccer bet is doing right now
@@ -7136,9 +7141,9 @@ const XPAGES = { explain:[renderExplain, null, 'EXPLAIN BETS'], week:[renderWeek
   privacy:[renderPrivacy, yLoadPrefs, 'PUBLIC PROFILE'], pub:[renderPub, null, 'PLAYER'], model:[renderModelAcc, loadModelAcc, 'MODEL ACCURACY'] };
 // ----- model accuracy: after every game, the BetSim model's chances against what happened (get_model_accuracy) -----
 async function loadModelAcc(){ const { data, error } = await sb.rpc('get_model_accuracy', { p_days: X.maDays || 60 }); if (!error) X.ma = data; }
-const MA_SP = { nba:'NBA', ncaab:'College basketball', nhl:'NHL', nfl:'NFL', ncaaf:'College football' };
+const MA_SP = { soccer:'Soccer', nba:'NBA', ncaab:'College basketball', nhl:'NHL', nfl:'NFL', ncaaf:'College football' };
 const MA_PAIR = { 'same player':'Two lines, same player', 'two players':'Two players', 'prop+side':'Player & spread or winner', 'prop+total':'Player & game total',
-  'side+total':'Spread or winner & total', 'prop+team':'Player & team total', 'side+team':'Spread or winner & team total', 'team+total':'Team total & game total' };
+  'side+total':'Spread or winner & total', 'prop+team':'Player & team total', 'side+team':'Spread or winner & team total', 'team+total':'Team total & game total', 'game+side':'Result & other match picks', 'game+total':'Goals & other match picks', 'game+prop':'Player & other match picks', 'game+team':'Team goals & other match picks' };
 function renderModelAcc(){
   const back = `<button class="back" data-ppage="">‹ Profile</button>`, d = X.ma;
   const intro = `<p class="muted small" style="margin:4px 2px 12px">After every game, BetSim compares what its model expected with what happened: every main line it covers, and every pair of those lines (the same-game parlay part). Last ${d?.days || 60} days.</p>`;
@@ -7414,7 +7419,7 @@ function pbpFlips(before){
     }
   }
 }
-// ----- BetSim model (NBA, NFL, NHL, college basketball and football): chance to hit, worked out in the browser -----
+// ----- BetSim model (NBA, NFL, NHL, college basketball and football, soccer): chance to hit, worked out in the browser -----
 // The model for each NBA game (sim_models, tuned before tip-off to the real spread, total and player prop lines) plays the
 // rest of the game out from the live score and box score 1,500 times. It's an estimate, labelled as one; it never sets a price.
 const SIM = { mods:{}, res:{}, ch:{}, lib:null };
@@ -7429,13 +7434,14 @@ const simLegOf = (P, l, g, ix) => P.legFor({ market_key: l.market_key, label: l.
 async function simGame(l){
   const L = await simLib(), d = await simModel(l.match_id); if (!d) return null;
   const A = L.forGame(d.model), M = A, P = A;
-  const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], last = b?.plays?.at(-1);
+  const k = l.away+'|'+l.home, g = S.live?.[k], b = X.box?.[k], sc = d.model.league==='soccer', now = sc && b?.sum && g?.state!=='pre' ? A.states(b.sum).at(-1) : null, last = sc ? now && { id:'s'+Math.round(now.sec), hs:now.hs, as:now.as+':'+b.at } : b?.plays?.at(-1);
   if (g && g.state!=='pre' && !last) return null;   // in progress (or over) but no box score yet: no projection
   const tag = g && g.state!=='pre' ? last.id+':'+last.hs+':'+last.as : 'pre', c = SIM.res[l.match_id];
   if (c && c.tag===tag) return c;
   const game = P.fromJSON(d.model), ix = P.playerIndex(game);
   let from = null;
-  if (tag!=='pre'){
+  if (tag!=='pre' && sc) from = now;
+  else if (tag!=='pre'){
     const box = {};
     for (const [name, id] of Object.entries(b.ids || {})) box[id] = A.liveBox(b.stats[name]);
     from = { sec: Math.max(0, A.secs(last.per || 1, last.clk, !!d.model.playoff)), hs: Number(last.hs) || 0, as: Number(last.as) || 0, box };

@@ -1,4 +1,4 @@
-# BetSim model (NBA, NFL, NHL, college basketball and football)
+# BetSim model (NBA, NFL, NHL, college basketball and football, soccer)
 
 - `nba.js` plays a basketball game out possession by possession (NBA, and men's college basketball with its own constants: two 20-minute halves, ~68 possessions);
   `nbaprep.js` turns BetSim's data into its input and its results into prices and charts.
@@ -6,6 +6,8 @@
   playoff overtime); `nhlprep.js` is its glue.
 - `nfl.js` plays a football game out snap by snap (run or pass by down, distance and score, sacks, interceptions, fumbles, fourth-down
   choices, field goals by distance, punts, the clock, two-point tries, overtime), for the NFL and college football; `nflprep.js` is its glue.
+- `soccer.js` plays a football match out minute by minute: goals come at a rate that depends on the score, the time and red cards, and each goal,
+  assist, shot, card and corner goes to a player or a side (line-ups, substitutions). All numbers are the 90 minutes plus stoppage time, as bets settle.
 - `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
 
 The same files run in the browser (Sweat, slip chart, duels) and in the `game-sim` and `sgp` edge functions (copies sit next to each function).
@@ -182,3 +184,49 @@ Chases in 2025-26, none used to build it, without telling it anything about the 
 Calibration on those T20 chases (said -> happened): 25 -> 25, 35 -> 41, 45 -> 47, 55 -> 52, 65 -> 68, 75 -> 74, 85 -> 80, 97 -> 96.
 First innings, 77 Pakistan Super League matches from 2025-26: at 10 overs the final score was in the 80% range 79% of the time,
 off by 18 runs on average. Women's matches: the same ball tables with a lower typical score; not tested on their own.
+
+## Soccer
+
+**What it is tuned to.** The no-vig win, draw and win prices and the main total, matched exactly (the chance of every score is worked out without
+simulation: three levers, one per side's goals and one for how open a level match stays), total corners when posted, and the players' lines: scorer,
+shots, shots on target, assists and cards. Those are one-sided, so a usual margin is taken off first (7% for shots, 13-15% for the rest). Players
+without a line keep their size next to the ones with one. Form: up to 20 matches per player across seasons (clubs and national teams apart), pulled
+toward an ordinary player's in the same position. ESPN's line-ups replace the guess about an hour before the start.
+
+**Constants** (`FIT`, and the time profile) are measured on 7,000 matches of 2025 and 2026 in 16 competitions.
+
+**Backtest.** Matches with a closing line; the model saw the closing result and total prices and each player's earlier matches only, no player lines.
+
+| 2,422 matches | Model | Happened |
+|---|---|---|
+| Draw | 24.2% | 24.6% |
+| Home side ahead at half-time | 34.9% | 35.4% |
+| Both teams score | 57.7% | 57.1% |
+| Over 1.5 / over 3.5 goals | 78.7% / 33.7% | 79.1% / 35.0% |
+| Home side by 2 or more | 22.9% | 23.2% |
+| Home side scores first | 52.5% | 52.5% |
+| Exactly 1-1 / 0-0 / 1-0 | 11.2% / 5.3% / 8.8% | 10.7% / 5.4% / 8.5% |
+| Over 9.5 corners | 54.2% | 53.4% |
+
+| 2,775 matches, 77,681 players, line-ups known | Model | Happened |
+|---|---|---|
+| Scores | 9.1% | 9.0% |
+| Assists | 6.9% | 6.6% |
+| 3+ shots | 10.6% | 10.9% |
+| 1+ shot on target | 24.5% | 24.4% |
+| Booked | 13.5% | 14.0% |
+
+How much more often two picks land together than separate chances would say (1.00 = unrelated):
+
+| Pair | Model | Happened |
+|---|---|---|
+| Top scorer scores & his team wins | 1.41 | 1.39 |
+| Top scorer scores & over 2.5 | 1.33 | 1.32 |
+| Top scorer scores & team scores 2+ | 1.55 | 1.55 |
+| Assist & team-mate scores | 1.64 | 1.62 |
+| Both teams score & over 2.5 | 1.41 | 1.41 |
+
+During a match (4,840 matches replayed from their goals and red cards): the home side's chance was 44.5 / 44.1 / 43.9% at the 48th, 65th and 80th
+minute and it won 43.8 / 43.8 / 43.9%; when the model said over 90% it won 97.3% (model 97.1%).
+
+Known gaps: no weather, referee names, injuries before line-ups or motivation beyond what the lines carry; extra time and shootouts aren't played.
