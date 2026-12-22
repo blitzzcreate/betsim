@@ -914,24 +914,22 @@
 .rks>span{flex:1 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
 .rks b{font-size:20px;flex:none;white-space:nowrap}
 .rks small{font-size:11px;color:var(--muted);line-height:1.2}
-.gds{padding:12px 14px}
-.gds .gdh{margin-bottom:2px;align-items:center;gap:8px}
-.gds .gdh>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.gds .gdm b{white-space:nowrap}
-.gdh .gdtm{margin-left:8px;color:var(--muted);font-weight:600;letter-spacing:0}
+.gds{padding:14px 16px 16px}
+.gds .gdh{margin:0;align-items:flex-start;gap:8px}
+.gdhl{display:flex;flex-direction:column;gap:3px;min-width:0}.gdhl b{white-space:nowrap}
 .gdx{background:none;border:0;color:var(--accent-ink);font:700 13px Inter,sans-serif;min-height:44px;padding:0 2px;margin:-12px 0;cursor:pointer;white-space:nowrap}
-.gdsm{display:flex;align-items:center;gap:8px}
-.gds .gdm{justify-content:flex-start;width:auto;flex:1;min-width:0;padding:0;gap:8px}
-.gds .gdm b{font-size:21px}
+.gds .gdm{padding:10px 0;gap:10px}
+.gds .gdm b{font-size:24px;white-space:nowrap;flex:none}
+.gdsm{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px}
 .gdmini{flex:none}
-.gdsl{margin:2px 0 0;font-size:14px}
+.gdsl{margin:0;font-size:14px;min-width:0}.gdsm .gdsl b{display:block;font-size:17px}.gdsm .gdsl small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .gdlab{color:var(--accent-ink);font-weight:700}
-.gds .gdleg{margin:4px 0 0}
-.gds .gdb{gap:6px;margin:10px 0 0}
-.gds .hb.gdcb2{border:1px solid var(--accent-ink)}
-.gds .hb.gdcb2{flex:1.2;padding:4px 6px;min-width:0}
+.gdl3{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.gdl3 b{display:flex;align-items:center;gap:6px;font-size:18px;line-height:1.1}.gdl3 i{width:10px;height:10px;border-radius:3px}.gdl3 small{display:block;margin-top:2px;font-size:12px;color:var(--muted);white-space:nowrap}
+@media (max-width:359px){.gds .gdm{gap:6px}.gds .gdm b{font-size:19px}.gdsm .gdsl b{font-size:15px}}
+.gds .gdb{gap:8px;margin:14px 0 0}.gds .gdb .hb{height:48px;min-width:0}
+.gds .hb.gdcb2{flex-direction:row;gap:8px;width:100%;height:44px;margin-top:8px;border:1px solid var(--accent-ink)}
 .gds .gdcb2 b{font:700 13px Inter,sans-serif;letter-spacing:.2px;white-space:nowrap}
-.gds .gdcb2 small{font:600 11px Inter,sans-serif;white-space:nowrap;line-height:1.2}
+.gds .gdcb2 small{font:600 12px Inter,sans-serif;white-space:nowrap}
 .gds .gdcb2.on{background:color-mix(in srgb,var(--accent) 18%,var(--card2))}
 .gds .gdcall{margin-top:10px}
 .tglh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px}
@@ -3385,7 +3383,7 @@ function gdCallBtn(m){
   if (!pid) return '';
   if ((!EN.calls || Date.now() - EN.callsAt > 600e3) && !EN.callsBusy) setTimeout(callsLoad, 0);
   const c = EN.calls || {}, s = Number(c.streak) || 0, team = c.today==='home' ? m.home : c.today==='away' ? m.away : null;
-  return `<button class="hb gdcb2 ${X.gdCall ? 'on' : ''}" data-gdcall="1" aria-expanded="${!!X.gdCall}"><b>${team ? 'CALL: ' + esc(tAbbr(team)) : 'FREE CALL'}</b><small>${s ? `${s} in a row` : 'Pick winner'}</small></button>`;
+  return `<button class="hb gdcb2 ${X.gdCall ? 'on' : ''}" data-gdcall="1" aria-expanded="${!!X.gdCall}"><b>${team ? 'YOUR CALL: ' + esc(tAbbr(team)) : 'FREE CALL'}</b><small>${s ? `${s} in a row` : 'Pick winner'}</small></button>`;
 }
 // the short Game of the day: who the model favours and how often, the three main bets, and your free call; the full card opens from it
 function gdShort(){
@@ -3394,15 +3392,16 @@ function gdShort(){
   const m = (g.st==='ok' || g.st==='wait') && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over');
   const N = g.st==='ok' ? gdNums(m, g.sum) : null; if (g.st==='ok' && !N) return '';
-  const head = `<div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i><span class="gdtm">${esc(tgWhen(m))}</span></b>${N ? '<button class="gdx" data-gdfull="1" aria-label="Full simulation">Simulation ›</button>' : ''}</div>`;
+  const head = `<div class="gdh"><span class="gdhl"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(tgWhen(m))}</small></span>${N ? '<button class="gdx" data-gdfull="1" aria-label="Full simulation">Simulation ›</button>' : ''}</div>`;
   const nm = nick(m.away).length + nick(m.home).length > 16 ? tAbbr : nick;
   const match = `<button class="gdm" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${badge(m.away)}<b class="cond">${esc(nm(m.away))}</b><i>@</i><b class="cond">${esc(nm(m.home))}</b>${badge(m.home)}</button>`;
-  const model = N ? `<p class="gdsl"><span class="gdlab">BetSim model est.</span> <b>${esc(nick(N.T))} win ${N.pct}%</b><span class="muted"> · market ${N.mk}%</span></p>
-      <div class="gdleg">${N.leg.map(([col, t, p])=>`<span><i style="background:${col}"></i>${esc(t)} ${p}%</span>`).join('')}</div>`
+  const sh1 = t => t.replace(nick(N.T), tAbbr(N.T)).replace(nick(N.O), tAbbr(N.O));
+  const model = N ? `<div class="gdsm"><p class="gdsl"><b>${esc(nick(N.T))} win ${N.pct}%</b><small><span class="gdlab">BetSim model est.</span> · market ${N.mk}%</small></p>${gdMini(N.M, N.c)}</div>
+      <div class="gdl3">${N.leg.map(([col, t, p])=>`<span><b class="cond"><i style="background:${col}"></i>${p}%</b><small>${esc(sh1(t))}</small></span>`).join('')}</div>`
     : `<p class="gdsl muted">The BetSim model plays this game once its main lines and player props are posted, usually several hours before ${esc(SPORTS[sportId(m)].start)}.</p>`;
   const bets = sa && sh ? `${homeBtn(sa, `${tAbbr(m.away)} ${signed(Number(sa.point))}`, fullSel(sa))}${homeBtn(sh, `${tAbbr(m.home)} ${signed(Number(sh.point))}`, fullSel(sh))}${ov ? homeBtn(ov, `O ${num(ov.point)}`, fullSel(ov)) : ''}` : '';
-  return `<article class="card gotd gds">${head}<div class="gdsm">${match}${N ? gdMini(N.M, N.c) : ''}</div>${model}
-    ${bets || pid ? `<div class="gdb">${bets}${gdCallBtn(m)}</div>` : ''}${X.gdCall && pid ? callBox(m) : ''}</article>`;
+  return `<article class="card gotd gds">${head}${match}${model}
+    ${bets ? `<div class="gdb">${bets}</div>` : ''}${gdCallBtn(m)}${X.gdCall && pid ? callBox(m) : ''}</article>`;
 }
 // three players whose prop went over today's line in at least 4 of their last 5 games, each with those games as bars
 function tgStreaks(ids){
