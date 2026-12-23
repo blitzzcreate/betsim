@@ -2969,13 +2969,21 @@ async function sgpQuote(L, force){
   S.sgq[k] = { ...(cur || {}), loading: true, error: null };
   const px = Object.fromEntries(L.map(o=>[o.id, Number(o.price)]));
   let r;
-  try { const { data, error } = await sb.functions.invoke('sgp', { body: { player: pid, outcomes: L.map(o=>o.id) } });
-    r = data && !error && !data.error ? data : { error: (error?.context?.json ? (await error.context.json().catch(()=>null))?.error : data?.error) || 'Couldn’t price these picks right now' }; }
-  catch { r = { error: 'Couldn’t price these picks right now' }; }
+  for (let i = 0; i < 3; i++){ // a price that failed without a reason (server busy, no signal) is asked for again
+    if (i) await new Promise(z=>setTimeout(z, 700*i));
+    try { const { data, error } = await sb.functions.invoke('sgp', { body: { player: pid, outcomes: L.map(o=>o.id) } });
+    r = data && !error && !data.error ? data : { error: (error?.context?.json ? (await error.context.json().catch(()=>null))?.error : data?.error) || null }; }
+    catch { r = { error: null }; }
+    if (r.quote || r.error) break;
+  }
+  if (!r.quote && !r.error) r = { error: 'Couldn’t price these picks right now' };
   S.sgq[k] = { ...r, px, at: Date.now(), loading: false };
   if (S.slip.length) syncSlip();
   return S.sgq[k];
 }
+// while picks are being added, the price is asked for once, shortly after the last one
+const sgSoon = {};
+function sgpSoon(L){ const m = L[0].match_id; clearTimeout(sgSoon[m]); sgSoon[m] = setTimeout(()=>{ const G = sgGroups().find(g=>g[0].match_id===m); if (G && S.slipMode==='parlay' && !sgqOk(G)) sgpQuote(G); }, 500); }
 const conflictsOf = o => S.slip.filter(x=>related(x,o));
 // One futures pick on the slip: its chance over the last 30 days (Kalshi's daily price)
 function slipFutChart(o){
@@ -2994,7 +3002,7 @@ function syncSlip(){
   $('#slipTitle').textContent = !n ? '' : !multi ? 'BET SLIP' : parlay ? `${n}-PICK PARLAY  ${fmtOdds(parlayPrice())}` : `${n} SINGLE BETS`;
   const clash = multi && S.slip.some(o=>conflictsOf(o).length);
   const sgs = parlay && !clash ? sgGroups() : [];
-  sgs.forEach(L=>{ if (!sgqOk(L)) sgpQuote(L); });
+  sgs.forEach(L=>{ const q = S.sgq[sgKey(L)]; if (!sgqOk(L) && !q?.loading && !(q?.error && Date.now() - q.at < 30e3)) sgpSoon(L); });
   const sgWait = sgs.some(L=>S.sgq[sgKey(L)]?.loading || !S.sgq[sgKey(L)]?.quote && !S.sgq[sgKey(L)]?.error), sgErr = sgs.map(L=>S.sgq[sgKey(L)]?.error).find(Boolean);
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
@@ -7697,7 +7705,7 @@ function xCloseInsights(){
 const toDec = s => { s = String(s).trim().replace('−','-'); const v = Number(s); if (!s || !Number.isFinite(v)) return null;
   if (/^[+-]/.test(s) || Math.abs(v)>=100) return Math.abs(v)<100 ? null : v>0 ? 1+v/100 : 1+100/-v; return v>1 ? v : null; };
 const toFrac = d => { const x = d-1; let best = [1,1], err = 9; for (let q=1;q<=100;q++){ const p = Math.round(x*q), e = Math.abs(x-p/q); if (p>0 && e<err-1e-9){ best=[p,q]; err=e; if (e<1e-6) break; } } return best.join('/'); };
-const beRate = d => (100/d).toFixed(1)+'%';
+const beRate = (d, n = 1) => d > 1000 ? `1 in ${Math.round(d).toLocaleString()}` : (100/d).toFixed(n)+'%';
 function calcOut(){
   const d = toDec($('#cOdds')?.value ?? ''), st = Number($('#cStake')?.value) || 0, o = $('#cOut'); if (!o) return;
   o.innerHTML = !d ? '<p class="muted small" style="margin:10px 0 0">Type odds like −110, +150 or 2.50.</p>' : `<div class="tiles two" style="margin-top:12px"><div class="tile"><small>To win</small><b style="color:var(--accent-ink)">${money(st*(d-1))}</b></div><div class="tile"><small>Total return</small><b>${money(st*d)}</b></div></div>
@@ -7734,7 +7742,7 @@ function sgBreakdown(){
     return `<div class="sgb"><div class="berow"><span>Same game${m ? ' · '+esc(nick(m.away))+' @ '+esc(nick(m.home)) : ''}</span><b class="xnum">${fmtOdds(q.price)}</b></div>
       <small>Legs multiplied ${fmtOdds(q.product)} → same-game price ${fmtOdds(q.price)}. ${corr}</small>
       ${L.map(o=>{ const c = ch(o.id); return `<div class="sgleg${wk && o.id===wk.id ? ' wk' : ''}"><span>${esc(fullSel(o))}${wk && o.id===wk.id ? ' <em>weakest leg</em>' : ''}</span><b>${c!=null ? Math.round(c*100)+'%' : '—'}</b></div>`; }).join('')}
-      <div class="berow"><span>All of them hit</span><b class="xnum">${(q.chance*100).toFixed(q.chance < .1 ? 1 : 0)}%</b></div>
+      <div class="berow"><span>All of them hit</span><b class="xnum">${beRate(1/q.chance, q.chance < .1 ? 1 : 0)}</b></div>
       <small class="muted">BetSim model estimate from 6,000 simulated games tuned to the real lines; 2% is held back for model error.</small></div>`; }).join('');
 }
 function xSlipBE(){

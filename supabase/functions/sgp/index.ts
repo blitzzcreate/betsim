@@ -37,7 +37,7 @@ async function cash(parlay: number, combos: any[]) {
     const legs = ids.map((id) => (all ?? []).find((l: any) => Number(l.outcome_id) === id && Number(l.match_id) === mid));
     if (legs.length < 2 || legs.some((l) => !l)) continue;
     const { data: m } = await db.from("matches").select("id,home,away,commence_time,sport_key,status,espn_id").eq("id", mid).maybeSingle();
-    const { data: mod } = await db.from("sim_models").select("model").eq("match_id", mid).maybeSingle();
+    const { data: mod } = await db.from("sim_models").select("model,built_at").eq("match_id", mid).maybeSingle();
     const P = m && (SPORTS as any)[m.sport_key], live = !!m && new Date(m.commence_time) <= new Date(), row: any = { parlay_id: parlay, match_id: mid, outcome_ids: ids, ratio: null, tie: null };
     let from: any = null;
     if (P && live) {
@@ -52,7 +52,7 @@ async function cash(parlay: number, combos: any[]) {
       const game = P.fromJSON(mod.model), ix = P.playerIndex(game);
       const L = legs.map((l: any) => ({ price: Number(l.odds), leg: P.legFor({ market_key: l.market_key, label: l.sel_label, player: l.sel_player, point: l.sel_point }, m, ix) }));
       if (L.every((l) => l.leg)) {
-        const res = from ? P.simulate(game, 4000, { seed: 31, from }) : P.simulate(game, 6000, { seed: 31 }), hits = L.map((l) => P.legHits(res, l.leg));
+        const res = from ? P.simulate(game, 4000, { seed: 31, from }) : pregame(P, mid, mod.built_at, game), hits = L.map((l) => P.legHits(res, l.leg));
         if (hits.every(Boolean)) {
           const each = hits.map((h: any) => P.chance(h)); row.tie = tieOf(each, jointEst(hits, each, P.jointChance(hits)).joint);
           const q = P.sgpPrice(res, L); row.ratio = q?.price ? Math.min(1, q.price / q.product) : null;
@@ -63,6 +63,15 @@ async function cash(parlay: number, combos: any[]) {
     done++;
   }
   return done;
+}
+
+// A game played out before it starts, kept while this worker lives: pricing a slip again after every added pick then costs next
+// to nothing (a worker may only compute for about 2 seconds in all).
+const played = new Map<string, any>();
+function pregame(P: any, mid: number, built: string, game: any) {
+  const k = `${mid}:${built}`; let r = played.get(k);
+  if (!r) { r = P.simulate(game, 6000, { seed: 31 }); if (played.size >= 3) played.delete(played.keys().next().value!); played.set(k, r); }
+  return r;
 }
 
 Deno.serve(async (req) => {
@@ -99,7 +108,7 @@ Deno.serve(async (req) => {
     const legs = order.map((o: any) => ({ id: o.id, price: Number(o.price), leg: P.legFor(o, m, ix) }));
     const bad = legs.find(l => !l.leg);
     if (bad) { const o: any = order.find((x: any) => x.id === bad.id); return say(400, { error: `${o.player ? o.player + " " : ""}${o.label} (${o.market_key.replaceAll("_", " ")}) can't be in a same-game parlay yet` }); }
-    const res = P.simulate(game, 6000, { seed: 31 });
+    const res = pregame(P, m.id, mod.built_at, game);
     const q = P.sgpPrice(res, legs);
     if (q?.error) return say(409, { error: q.error });
     if (!q) return say(409, { error: "This game's model doesn't cover one of these players yet" });
