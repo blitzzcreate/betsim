@@ -596,7 +596,7 @@
   @media (prefers-reduced-motion: reduce){.momc,.tk,.rcl,.rcs,.cstamp.slam,.swhit.new,.swhit.new .hstamp{animation:none !important}}
   .fthin{margin:4px 2px 8px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;line-height:1.45;color:var(--muted)}.fthin b{color:var(--warn)}
   /* top games */
-  .tgh{display:flex;align-items:center;gap:10px;margin:18px 2px 0}.tgh>b{font-size:20px;flex:1}.tgh .seg{margin:0;flex:none}.tgh .seg button{padding:6px 12px;min-height:40px;font-size:13px}
+  .tgh{display:flex;align-items:center;gap:10px;margin:18px 2px 0}.tgh>b{font-size:20px;flex:1}.tgh .seg{margin:0;flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.tgh .seg button{padding:6px 12px;white-space:nowrap;min-height:40px;font-size:13px}
   .favb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:600 13px inherit}.favb.on{color:var(--warn);border-color:var(--warn)}
   .favrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px}.favrow small{flex:1 1 100%;font-size:12px;color:var(--muted)}
   .favsp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.favt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.favt span{flex:1;min-width:0}.favt b{display:block;font-size:14px}.favt small{font-size:12px;color:var(--muted)}
@@ -1024,6 +1024,7 @@
   @media (max-width:350px){.rmrx button{font-size:15px;padding:0 5px}.rmsc{padding-left:12px;padding-right:12px}.rmsc b{font-size:36px}.rmsc .s{gap:8px}}
   @media (max-height:480px){.rmrx,.rmsel{display:none}}
   .gdlv{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:10px 0 8px;cursor:pointer}.gdpk{margin:4px 0 0;font-size:14px;color:var(--muted)}.gdpk b{color:var(--text)}.gdpk .sw-ok{color:var(--good)}.gdpk .sw-no{color:var(--danger)}.gotd .gdh .live{font-size:13px;font-weight:600;white-space:nowrap}
+  @media (max-width:359px){.tgh{gap:8px}.tgh>b{font-size:18px;white-space:nowrap}.tgh .seg button{padding:6px 9px}.tgtm .bdg{display:none}}
 </style>
 </head>
 <body>
