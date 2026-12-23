@@ -41,7 +41,7 @@ async function cash(parlay: number, combos: any[]) {
     let from: any = null;
     if (P && live) {
       const ev = mod?.model?.meta?.espn_event ?? m.espn_id; if (!ev) throw new Error("no game state");
-      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${ESPN[m.sport_key][1]}/summary?event=${ev}`); if (!r.ok) throw new Error(`espn ${r.status}`);
+      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${ESPN[m.sport_key][1]}/summary?event=${ev}`, { headers: { "User-Agent": "BetSim/1.0 (play-money simulator)", Accept: "application/json" } }); if (!r.ok) throw new Error(`espn ${r.status}`);
       const sum = await r.json(), st = sum.header?.competitions?.[0]?.status?.type?.state;
       if (st === "post") continue; // over: the picks are being graded
       if (st === "in") { from = stateNow(m.sport_key, sum, mod?.model?.meta?.espn_home); if (!from && (sum.header?.competitions?.[0]?.competitors ?? []).some((c: any) => Number(c.score) > 0)) throw new Error("no game state"); }
@@ -108,6 +108,7 @@ Deno.serve(async (req) => {
     return say(200, { quote: row.id, price: q.price, product: q.product, chance: q.joint, lift: q.lift, legs: legs.map((l, i) => ({ id: l.id, chance: q.each[i] })),
       weakest: legs[q.weakest].id, expires_at: expires, model_built_at: mod.built_at });
   } catch (e) {
+    console.error("sgp:", String((e as Error)?.message ?? e));
     return say(500, { error: String((e as Error)?.message ?? e) });
   }
 });

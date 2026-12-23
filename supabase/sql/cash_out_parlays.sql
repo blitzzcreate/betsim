@@ -6,6 +6,8 @@
 --    cash_combos: before the game `ratio` (the same-game price against the picks multiplied, the same sum as when the bet was
 --    placed); during it `tie` (0 = unrelated, 1 = they win together as often as the least likely one wins, -1 = as rarely as
 --    possible), played on from the game's state now. The chance of all is never above that of the least likely pick.
+--  * When the main line moves off a pick, the same line is usually still listed as an alternate (or the other way round): that
+--    listing's price is used (priv.same_line).
 --  * A pick already decided on the field (Over 24.5 points with 26 scored) counts as won: cash_prices.reason 'won' / 'lost',
 --    written by sync-nfl from ESPN's box score and by live from a Kalshi market that has closed with a result.
 create table if not exists public.cash_combos (
@@ -16,6 +18,14 @@ alter table public.cash_combos enable row level security;
 revoke all on public.cash_combos from public, anon, authenticated;
 grant all on public.cash_combos to service_role;
 
+-- the same pick under its other listing (main line / alternate line) if that one is being offered and this one isn't
+create or replace function priv.same_line(p_id bigint) returns bigint language sql stable security definer set search_path to 'public' as $$
+  select b.id from outcomes a join outcomes b on b.match_id = a.match_id and b.id <> a.id and b.active and b.market_key <> 'live' and b.market_key <> a.market_key
+     and regexp_replace(regexp_replace(b.market_key, '^alternate_', ''), '_alternate$', '') = regexp_replace(regexp_replace(a.market_key, '^alternate_', ''), '_alternate$', '')
+     and b.label = a.label and b.player is not distinct from a.player and b.point = a.point
+   where a.id = p_id and not a.active order by (b.book = 'Kalshi') desc, b.updated_at desc limit 1 $$;
+revoke all on function priv.same_line(bigint) from public, anon, authenticated;
+
 create or replace function priv.cash_calc(p_player uuid, p_kind text, p_id bigint, p_grace integer default 0, p_min_at timestamptz default null, p_confirm boolean default false)
  returns jsonb language plpgsql stable security definer set search_path to 'public'
 as $function$
@@ -24,7 +34,7 @@ declare r record; o public.outcomes; cp public.cash_prices; cb public.cash_combo
   about boolean := true; fresh boolean := true; oldest timestamptz; reason text; detail text; rat timestamptz; miss jsonb;
   need jsonb := '[]'::jsonb; live boolean; featured boolean; isfresh boolean; usable boolean; fut boolean;
   oat timestamptz; oprice numeric; oreason text; odetail text; haslive boolean := false;
-  games jsonb := '[]'::jsonb; x jsonb; left_ jsonb := '[]'::jsonb; pj numeric;
+  games jsonb := '[]'::jsonb; x jsonb; left_ jsonb := '[]'::jsonb; pj numeric; eid bigint; other boolean;
 begin
   fee := coalesce((select value::numeric from app_config where key = 'cashout_fee_pct'), 5) / 100;
   for r in select * from priv.cash_legs(p_player, p_kind, p_id) loop
@@ -56,7 +66,14 @@ begin
     end if;
     live := r.commence_time <= now() and not fut; featured := fut or r.market_key in ('h2h','spreads','totals');
     if live then games := games || to_jsonb(r.match_id); end if;
-    select * into cp from cash_prices where outcome_id = r.outcome_id;
+    eid := r.outcome_id; other := false;
+    select * into cp from cash_prices where outcome_id = eid;
+    if not fut and coalesce(cp.reason not in ('won', 'lost'), true) then
+      eid := coalesce(priv.same_line(r.outcome_id), r.outcome_id); other := eid <> r.outcome_id;
+      -- (unless this pick was itself priced on demand since)
+      if other and cp.price is not null and cp.at > now() - interval '10 minutes' and cp.at > (select updated_at from outcomes where id = eid) then eid := r.outcome_id; other := false; end if;
+      if other then select * into cp from cash_prices where outcome_id = eid; end if;
+    end if;
     -- already decided on the field: a won pick is done, a lost one ends the parlay. A single bet waits for the final result.
     if live and cp.reason in ('won', 'lost') and cp.at > greatest(r.commence_time, now() - interval '40 minutes') then
       if p_kind <> 'parlay' then return jsonb_build_object('ok', false, 'reason', 'grading'); end if;
@@ -69,7 +86,7 @@ begin
     if live and regexp_replace(r.market_key, '_(q[1-4]|h[12]|p[1-3])$', '') in ('player_1st_td', 'first_team_to_score', 'player_first_basket', 'player_first_goal_scorer') then
       return jsonb_build_object('ok', false, 'reason', 'kickoff', 'live', true, 'games', games);
     end if;
-    select * into o from outcomes where id = r.outcome_id;
+    select * into o from outcomes where id = eid;
     -- what the regular sync last saw
     if o.active then oat := o.updated_at; oprice := o.price; oreason := null; odetail := null;
     else oat := coalesce(case when featured then r.odds_at else r.props_at end, o.updated_at); oprice := null; oreason := 'no_line'; odetail := null; end if;
@@ -85,7 +102,7 @@ begin
     usable := oat > case when live then greatest(r.commence_time, now() - interval '40 minutes') when fut then now() - interval '26 hours' else now() - interval '12 hours' end;
     if not isfresh then
       fresh := false;
-      need := need || jsonb_build_object('outcome_id', r.outcome_id, 'match_id', r.match_id, 'ext', r.ext, 'market_key', r.market_key, 'live', live, 'sport_key', r.sport_key);
+      need := need || jsonb_build_object('outcome_id', eid, 'match_id', r.match_id, 'ext', r.ext, 'market_key', o.market_key, 'live', live, 'sport_key', r.sport_key);
     end if;
     if not usable then about := false;
     elsif oprice is null or oprice <= 1 then
@@ -129,6 +146,21 @@ begin
   if amount < 0.01 then return jsonb_build_object('ok', false, 'reason', 'low', 'fresh', fresh, 'need', need) || x; end if;
   return jsonb_build_object('ok', fresh, 'amount', amount, 'full', round(stake * full_odds, 2), 'stake', stake, 'at', oldest, 'fresh', fresh, 'fee', fee * 100, 'need', need) || x;
 end $function$;
+
+-- prices fetched on demand cover the other listing of a pick too
+create or replace function public.cash_wanted(p_markets text[], p_match bigint default null, p_sport text default null)
+ returns table(outcome_id bigint, ext text, market_key text, label text, player text, point numeric)
+ language sql stable security definer set search_path to 'public'
+as $function$
+  with t as (select b.outcome_id id from bets b where b.status = 'pending' and b.outcome_id is not null
+             union select l.outcome_id from parlay_legs l join parlays p on p.id = l.parlay_id where p.status = 'pending' and l.status = 'pending')
+  select distinct o.id, m.external_id, o.market_key, o.label, o.player, o.point
+    from (select id from t union select priv.same_line(t.id) from t join outcomes a on a.id = t.id and not a.active) t
+    join outcomes o on o.id = t.id
+    join matches m on m.id = o.match_id
+   where o.market_key = any(p_markets) and m.source in ('odds_api', 'futures') and m.status = 'open' and (p_match is null or m.id = p_match)
+     and (p_sport is null or m.sport_key = p_sport)
+$function$;
 
 -- every open parlay has a value, and cash_out() no longer refuses same-game ones. A cashed same-game parlay's "had you held
 -- it" is its own price, not the picks multiplied.
