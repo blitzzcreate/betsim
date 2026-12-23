@@ -450,7 +450,7 @@ const MIN_PLAYERS = 4, MIN_TD_PLAYERS = 8;
 const PERIOD: Record<string, string> = { "1H": "_h1", "2H": "_h2", "1P": "_p1", "2P": "_p2", "3P": "_p3", "1Q": "_q1", "2Q": "_q2", "3Q": "_q3", "4Q": "_q4" };
 const okAsk = (a: number | null) => a != null && a >= MIN_ASK && a <= MAX_ASK;
 
-export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>, team: (a: string) => string | null, gate: { line: number; prop: number }, ts: string) {
+export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>, team: (a: string) => string | null, gate: { line: number; prop: number }, ts: string, was: Set<string> = new Set()) {
   const other = (t: string) => (t === m.home ? m.away : m.home);
   const rows: any[] = [];
   const add = (key: string, label: string, player: string | null, point: number | null, ask: number, mk: any, side: "yes" | "no") =>
@@ -462,8 +462,14 @@ export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>,
     const rest = ser.s.slice(sp.pre.length), per = PERIOD[rest.slice(0, 2)] ?? "", fb = id === "nfl" || id === "ncaaf";
     const each = mks.map((mk: any) => ({ mk, px: sides(mk), p: picks(ser, mk, m.kalshi, team, other) }));
     const sum = (x: any) => (x.px.yes.ask ?? 9) + (x.px.no.ask ?? 9);
-    const even = (list: any[], lim: number) => list.filter((x) => okAsk(x.px.yes.ask) && okAsk(x.px.no.ask) && sum(x) <= lim)
-      .sort((a, b) => Math.abs(a.px.yes.ask - 0.5) - Math.abs(b.px.yes.ask - 0.5))[0];
+    // the main line is the one closest to even money. Kalshi's lines can be 3 points apart, two of them about as close as each
+    // other, so the line already on the board (key) stays until another is closer by 4c: otherwise it flips back and forth
+    const off = (x: any) => Math.abs(x.px.yes.ask - 0.5);
+    const even = (list: any[], lim: number, key = "") => {
+      const ok = list.filter((x) => okAsk(x.px.yes.ask) && okAsk(x.px.no.ask) && sum(x) <= lim).sort((a, b) => off(a) - off(b));
+      const now = key && ok.find((x) => x.p.some((p: any) => was.has(`${key}|${p.label}|${p.player ?? ""}|${p.point ?? ""}`)));
+      return now && off(now) - off(ok[0]) < 0.04 ? now : ok[0];
+    };
     const both = (key: string, x: any) => { for (const p of x.p) if (okAsk(x.px[p.side].ask)) add(key, p.label, p.player, p.point, x.px[p.side].ask, x.mk, p.side); };
     if (ser.kind === "team") {
       const tie = each.find((x) => x.p[0]?.label === "Tie");
@@ -480,7 +486,7 @@ export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>,
       }
     } else if (ser.kind === "spread" || ser.kind === "total") {
       if (id === "mlb" && per) continue;
-      const base = ser.kind === "spread" ? "spreads" : "totals", main = even(each, gate.line);
+      const base = ser.kind === "spread" ? "spreads" : "totals", main = even(each, gate.line, base + per);
       if (!main) continue; // no strike priced well enough: the books' lines are used
       both(base + per, main);
       for (const x of each) both("alternate_" + base + per, x);
@@ -488,7 +494,7 @@ export function preRows(id: string, sp: Sp, m: any, byEvent: Map<string, any[]>,
       const byTeam = new Map<string, any[]>();
       for (const x of each) { const t = x.p[0]?.player; if (t) (byTeam.get(t) ?? byTeam.set(t, []).get(t)!).push(x); }
       if (byTeam.size !== 2) continue;
-      const mains = [...byTeam.values()].map((l) => even(l, gate.line));
+      const mains = [...byTeam.values()].map((l) => even(l, gate.line, "team_totals"));
       if (mains.some((x) => !x)) continue;
       for (const x of mains) both("team_totals", x);
       for (const x of each) both("alternate_team_totals", x);
@@ -564,6 +570,8 @@ async function pregame(body: any) {
       if ((data ?? []).length < 1000) break;
     }
   }
+  const onBoard = new Map<number, Set<string>>(); // the picks showing now, by game
+  for (const [k, r] of old) if (r.active) (onBoard.get(r.match_id) ?? onBoard.set(r.match_id, new Set()).get(r.match_id)!).add(k.slice(k.indexOf("|") + 1));
   const write: any[] = [], keep = new Set<string>(), cover = new Map<number, string[]>(), h2hOf = new Map<number, any[]>(), rowsOf = new Map<number, any[]>();
   for (const m of on) {
     const abbr = new Map<string, string>();
@@ -571,7 +579,7 @@ async function pregame(body: any) {
       const a = mk.ticker.split("-").pop(), t = nameFits(mk.yes_sub_title, m.home) ? m.home : nameFits(mk.yes_sub_title, m.away) ? m.away : null;
       if (a && t) abbr.set(a, t);
     }
-    const rows = preRows(id, sp, m, byEvent, (a) => abbr.get(a) ?? null, gate, ts);
+    const rows = preRows(id, sp, m, byEvent, (a) => abbr.get(a) ?? null, gate, ts, onBoard.get(m.id));
     cover.set(m.id, [...new Set(rows.map((r) => r.market_key))].sort());
     h2hOf.set(m.id, rows.filter((r) => r.market_key === "h2h"));
     rowsOf.set(m.id, rows);

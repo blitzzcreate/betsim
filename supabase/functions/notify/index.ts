@@ -220,9 +220,24 @@ async function futures(tally: Record<string, number>) {
   tally.futures_alerts = due.length;
 }
 
+// The title belt (best all-time return): told to everyone with a username when it changes hands. The database keeps the holders.
+async function belt(tally: Record<string, number>) {
+  const { data: b, error } = await db.rpc("belt_due");
+  if (error) throw error;
+  if (!b) return;
+  await setup();
+  const ret = `${b.ret > 0 ? "+" : b.ret < 0 ? "\u2212" : ""}${Math.abs(Number(b.ret)).toFixed(1)}%`;
+  for (const s of b.subs ?? []) {
+    const [title, body] = s.player_id === b.player_id ? ["You took the belt", `${ret} is the best return on BetSim. Hold on to it.`]
+      : s.player_id === b.prev_id ? [`${b.name} took the belt from you`, `${ret} is the new number to beat.`] : [`New champion: ${b.name}`, `${ret}${b.prev ? ` beats ${b.prev}` : " is the best return on BetSim"}.`];
+    await push(s, title, body, tally);
+  }
+  tally.belt = 1;
+}
+
 Deno.serve(async () => {
   const tally: Record<string, number> = { sent: 0, gone: 0, failed: 0 }, errors: string[] = [];
-  for (const job of [scheduled, live, injuries, achievements, chances, futures]) {
+  for (const job of [scheduled, live, injuries, achievements, chances, futures, belt]) {
     try { await job(tally); } catch (e) { errors.push(String((e as Error)?.message ?? e)); }
   }
   return Response.json({ ok: !errors.length, ...tally, ...(errors.length ? { errors } : {}) }, { status: errors.length ? 500 : 200 });
