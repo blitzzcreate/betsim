@@ -85,5 +85,6 @@ select cron.schedule('game-of-day', '7 * * * *', $$select priv.pick_game_of_day(
 alter table public.game_of_day add column if not exists model_side text check (model_side in ('home', 'away')),
   add column if not exists model_wins int, add column if not exists model_n int, add column if not exists model_built_at timestamptz, add column if not exists model_at timestamptz;
 -- get_game_of_day() also returns record { w, l, month } (this US Eastern month) and last { day, home, away, side, pct, won, hs, as }:
+-- and side, pct: the model's saved call on today's game (null until it is made), for the card once the game has started.
 -- see the live definition (select pg_get_functiondef('public.get_game_of_day()'::regprocedure)).
 -- cron: game-sim-gotd-20m at 11,31,51 past each hour posts {"action":"gotd"} to game-sim (auth copied from an existing job, never stored here)

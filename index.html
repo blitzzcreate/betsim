@@ -1023,6 +1023,7 @@
   #room :focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
   @media (max-width:350px){.rmrx button{font-size:15px;padding:0 5px}.rmsc{padding-left:12px;padding-right:12px}.rmsc b{font-size:36px}.rmsc .s{gap:8px}}
   @media (max-height:480px){.rmrx,.rmsel{display:none}}
+  .gdlv{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:10px 0 8px;cursor:pointer}.gdpk{margin:4px 0 0;font-size:14px;color:var(--muted)}.gdpk b{color:var(--text)}.gdpk .sw-ok{color:var(--good)}.gdpk .sw-no{color:var(--danger)}.gotd .gdh .live{font-size:13px;font-weight:600;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -3465,7 +3466,7 @@ function gdCallBtn(m){
 function gdShort(){
   const g = GD[gdKey()];
   if (!g || g.st==='load' || X.gdFull) return gameOfDay();
-  const m = (g.st==='ok' || g.st==='wait') && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
+  const m = g.mid && S.matches.find(x=>x.id===g.mid); if (!m) return ''; if (started(m)) return gdLive(m, g);
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over');
   const N = g.st==='ok' ? gdNums(m, g.sum) : null; if (g.st==='ok' && !N) return '';
   const head = `<div class="gdh"><span class="gdhl"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(tgWhen(m))}</small></span>${N ? '<button class="gdx" data-gdfull="1" aria-label="Full simulation">Simulation ›</button>' : ''}</div>`;
@@ -3610,22 +3611,42 @@ async function gdSim(mid, d){
   return sum;
 }
 async function gdLoad(){
-  const key = gdKey(); if (GD[key]) return; const g = GD[key] = { st:'load', edges:{} };
+  const key = gdKey(); if (GD[key]) return; GD[key] = { st:'load', edges:{} }; await gdTry(key, 0);
+}
+// loads the day's game; if anything fails it tries again by itself (after 10 seconds, then up to every 5 minutes)
+async function gdTry(key, n){
+  const g = { st:'none', edges:{} }; let again = false;
   try {
     // the server picks one game a day for everyone (get_game_of_day): the biggest game on the slate
-    const { data: pick } = await sb.rpc('get_game_of_day');
-    g.rec = pick?.record || null; g.last = pick?.last || null;
+    const { data: pick, error } = await sb.rpc('get_game_of_day'); if (error) throw error;
+    g.rec = pick?.record || null; g.last = pick?.last || null; g.side = pick?.side || null; g.pct = pick?.pct ?? null; g.why = pick?.reason || '';
     const m = pick?.match_id && S.matches.find(x=>x.id===pick.match_id);
-    const d = m && !started(m) ? await simModel(m.id) : null;
-    if (m && !started(m) && !d){ g.st = 'wait'; g.mid = m.id; g.why = pick.reason || ''; setTimeout(()=>{ if (GD[key]===g) delete GD[key]; }, 5*60e3); }
-    if (d){
-      g.sum = await gdSim(m.id, d); g.mid = m.id; g.why = pick.reason || ''; g.edges[m.id] = gdEdge(m, g.sum);
-      const { data } = await sb.from('line_history').select('label,point,price,at').eq('match_id', g.mid).eq('market_key', 'spreads').order('at').order('id');
-      g.hist = data || []; g.st = 'ok';
+    if (!m) again = true;
+    else if (started(m)){ g.mid = m.id; g.st = 'live'; }
+    else {
+      const d = await simModel(m.id);
+      if (!d){ g.st = 'wait'; g.mid = m.id; again = true; n = Math.max(n, 5); }
+      else {
+        g.sum = await gdSim(m.id, d); g.mid = m.id; g.edges[m.id] = gdEdge(m, g.sum);
+        const { data } = await sb.from('line_history').select('label,point,price,at').eq('match_id', g.mid).eq('market_key', 'spreads').order('at').order('id');
+        g.hist = data || []; g.st = 'ok';
+      }
     }
-  } catch {}
-  if (g.st!=='ok' && g.st!=='wait') g.st = 'none';
-  if (S.tab==='games' && !S.game && S.top) softRender();
+  } catch { again = true; if (!g.mid) g.st = 'none'; }
+  GD[key] = g; if (S.tab==='games' && !S.game && S.top) softRender();
+  if (again) setTimeout(()=>{ if (GD[key]===g && gdKey()===key) gdTry(key, n + 1); }, Math.min(300e3, 10e3*2**n));
+}
+// once the game has started the card stays up until the next pick: the live score, then the final and whether the model's saved call was right
+function gdLive(m, g){
+  if (!['open','settled'].includes(m.status)) return ''; // called off: the server picks another
+  const x = gameState(m), has = Number.isFinite(Number(x.hs ?? NaN)) && Number.isFinite(Number(x.as ?? NaN)), done = x.state==='post', diff = has ? Number(x.hs) - Number(x.as) : 0, win = done && diff ? (diff > 0 ? 'home' : 'away') : null;
+  const side = g.side || (g.sum ? (g.sum.hw >= g.sum.aw ? 'home' : 'away') : null), pct = g.pct ?? (g.sum ? Math.round(Math.max(g.sum.hw, g.sum.aw)/g.sum.n*100) : null), mine = EN.calls?.today, nm = s => nick(s==='home' ? m.home : m.away);
+  if (pid && (!EN.calls || Date.now() - EN.callsAt > 600e3) && !EN.callsBusy) setTimeout(callsLoad, 0);
+  const call = (who, s, note) => `<p class="gdpk">${win ? `<b class="${win===s ? 'sw-ok' : 'sw-no'}" aria-label="${win===s ? 'Right' : 'Wrong'}">${win===s ? '✓' : '✗'}</b> ` : ''}${who} picked <b>${esc(nm(s))}</b>${note}</p>`;
+  const row = (t, v, lead) => `<span class="lgr ${lead ? 'w' : ''}">${badge(t)}<span class="tn cond${lw(t)}">${esc(nick(t))}</span><b class="cond">${has ? v : ''}</b></span>`;
+  return `<article class="card gotd"><div class="gdh"><span class="gdhl"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b></span>${done ? '<small>Final</small>' : `<span class="live">● ${esc(x.detail || 'Live')}</span>`}</div>
+    <button class="gdlv" data-game="${m.id}" aria-label="Open ${esc(m.away)} at ${esc(m.home)}">${row(m.away, x.as, diff <= 0)}${row(m.home, x.hs, diff >= 0)}</button>
+    ${side ? call('BetSim model', side, pct ? ` (${pct}%)` : '') : ''}${mine ? call('You', mine, '') : ''}</article>`;
 }
 function gdCurve(M, c, avg, W, unit){
   // M: [[margin for the featured team, games]], c: margin needed to cover the market spread, avg: the model's average margin
@@ -3664,7 +3685,7 @@ function gameOfDay(){
   const g = GD[gdKey()];
   if (!g){ setTimeout(gdLoad, 0); return ''; }
   if (g.st==='load') return `<div class="card gotd"><div class="gdh"><b>GAME OF THE DAY</b></div><div class="loading small" role="status">Playing today’s biggest game 10,000 times…</div></div>`;
-  const m = (g.st==='ok' || g.st==='wait') && S.matches.find(x=>x.id===g.mid); if (!m || started(m)) return '';
+  const m = g.mid && S.matches.find(x=>x.id===g.mid); if (!m) return ''; if (started(m)) return gdLive(m, g);
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
   if (g.st==='wait'){ const sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over'), ha = f('h2h', m.away), hh = f('h2h', m.home);
     return `<article class="card gotd"><div class="gdh"><b>GAME OF THE DAY <i class="gdest">${esc(SPORTS[sportId(m)].label)}</i></b><small>${esc(dayKey(m.commence_time))} · ${esc(timeStr(m.commence_time))}</small>${X.gdFull ? '<button class="gdx" data-gdfull="0">Show less</button>' : ''}</div>
