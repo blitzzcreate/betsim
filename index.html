@@ -1025,6 +1025,14 @@
   @media (max-height:480px){.rmrx,.rmsel{display:none}}
   .gdlv{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:10px 0 8px;cursor:pointer}.gdpk{margin:4px 0 0;font-size:14px;color:var(--muted)}.gdpk b{color:var(--text)}.gdpk .sw-ok{color:var(--good)}.gdpk .sw-no{color:var(--danger)}.gotd .gdh .live{font-size:13px;font-weight:600;white-space:nowrap}
   @media (max-width:359px){.tgh{gap:8px}.tgh>b{font-size:18px;white-space:nowrap}.tgh .seg button{padding:6px 9px}.tgtm .bdg{display:none}}
+  /* motion: toggle squash, tap pill guide, skeleton handoff (see "motion" in the script) */
+  .sw:active:not(:disabled) i{transform:translateX(2px) scaleX(1.2)}.sw.on:active:not(:disabled) i{transform:translateX(18px) scaleX(1.2)}
+  .gping:not(nav){position:relative}.gping>*{position:relative;z-index:1}.gping>.gp{position:absolute;z-index:0;pointer-events:none;box-sizing:border-box}
+  .gping>*,.gping .ti{transition:none!important}
+  .gpon,.gping>button.on.gpon{background:transparent!important;border-color:transparent!important;box-shadow:none!important;transition:none!important}
+  .bones{padding-top:4px}.bones>small{display:block;text-align:center;color:var(--muted);font-size:13px;padding:4px 0 10px}.bones .sk{animation-delay:var(--d,0ms)}
+  .card .bones .sk,.box .bones .sk{background:var(--line)}
+  .skroot{position:relative}.skghost{position:absolute;pointer-events:none;z-index:2;overflow:hidden;margin:0!important}
 </style>
 </head>
 <body>
@@ -2389,7 +2397,7 @@ function renderLiveGame(m){
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero lhead"><div class="split" style="height:150px">${soc(m) ? side(m.home, g.hs, true, false) + side(m.away, g.as, false, true) : side(m.away, g.as) + side(m.home, g.hs, true)}<span class="lclock"><span class="live">●</span> ${esc(g.detail || 'Live')}</span></div>
     ${last ? `<div class="gbody"><p class="lplay">${esc(last)}</p></div>` : ''}</article>` + roomRow(m);
-  if (!L.length) return head + (S.gameLoading ? '<div class="loading small">Getting live prices…</div>'
+  if (!L.length) return head + (S.gameLoading ? bones('lines', 'Getting live prices…')
     : `<div class="empty"><b>No live prices for this game</b>Live bets use Kalshi’s prices, and Kalshi isn’t trading this game right now. Bets you placed before the start settle after the game.</div>`);
   const cats = ['Game','Periods','Players'].filter(c=>L.some(o=>o.grp.startsWith(c+'|'))); if (!cats.includes(S.cat)) S.cat = cats[0];
   const newest = L.reduce((a,o)=>o.updated_at > a ? o.updated_at : a, ''), bk = [...new Set(L.filter(o=>!kal(o)).map(o=>o.book))], hasK = L.some(kal);
@@ -3186,7 +3194,7 @@ function whyBit(r, at=''){
 }
 function renderMovers(){
   const rows = moverRows();
-  if (!S.movers) return '<div class="loading">Loading line moves…</div>';
+  if (!S.movers) return bones('rows');
   if (!rows.length) return '<div class="empty"><b>No line moves yet</b>Moves from the last 24 hours show up here as sportsbooks change their lines.<br><button class="btn ghost" data-tab="games">All games ›</button></div>';
   return `<div class="card"><div class="lmh"><span>Biggest line moves</span><span class="muted small">last 24 hours</span></div>${rows.map(mvRow).join('')}</div>
     <p class="disclaimer">The number 24 hours ago, and the number now. Biggest change first. Tap a row to open the game.</p>`;
@@ -3691,7 +3699,7 @@ function gdRecord(g){
 function gameOfDay(){
   const g = GD[gdKey()];
   if (!g){ setTimeout(gdLoad, 0); return ''; }
-  if (g.st==='load') return `<div class="card gotd"><div class="gdh"><b>GAME OF THE DAY</b></div><div class="loading small" role="status">Playing today’s biggest game 10,000 times…</div></div>`;
+  if (g.st==='load') return `<div class="card gotd"><div class="gdh"><b>GAME OF THE DAY</b></div>${bones('price', 'Playing today’s biggest game 10,000 times…')}</div>`;
   const m = g.mid && S.matches.find(x=>x.id===g.mid); if (!m) return ''; if (started(m)) return gdLive(m, g);
   const L = S.lines[m.id] || [], f = (k, l) => L.find(o=>o.market_key===k && o.label===l), s = g.sum;
   if (g.st==='wait'){ const sa = f('spreads', m.away), sh = f('spreads', m.home), ov = f('totals', 'Over'), ha = f('h2h', m.away), hh = f('h2h', m.home);
@@ -3889,7 +3897,7 @@ function ciFriends(){
     ${all != null ? row('Everyone on BetSim', all, `${c.all_n} cash outs`) : ''}${ppl.length < 2 ? '<p class="cis">Add friends from the Friends tab to compare.</p>' : ''}</div>`;
 }
 function renderCashTab(){
-  if (!X.ci){ ciLoad(); return '<div class="loading" role="status">Loading your cash outs…</div>'; }
+  if (!X.ci){ ciLoad(); return bones('chart'); }
   const rows = X.ci; ccLoad();
   if (!rows.length) return `<div class="empty"><b>No cash outs yet</b><p>Cash out a bet and this tab shows whether it was the right call: what you took against what holding would have paid.</p></div>${ciFriends()}`;
   wantFutHist(rows.filter(r=>r.fut && r.i.ext).map(r=>r.i.ext));
@@ -4220,6 +4228,70 @@ function morph(update, from){
   from?.classList.add('vt-hero');
   // the browser aborts a transition when the viewport resizes (the address bar showing or hiding): the update still runs, so its rejections are expected
   try { const vt = document.startViewTransition(update); vt.updateCallbackDone.catch(e=>setTimeout(()=>{ throw e; })); for (const p of [vt.ready, vt.finished]) p.catch(()=>{}); } catch { update(); }
+}
+// Screens are rebuilt from scratch on each change, so CSS transitions between two states never get to play. This layer notes
+// what was tapped, finds the same control in the new screen and moves it from its old state to its new one:
+//  - toggle squash: a switch's knob stretches as it slides and lands with a small squash
+//  - tap pill guide: in a row of choices the highlight glides to the one tapped (tabs, filters, segments, the bottom bar)
+//  - skeleton handoff: see handoff()
+// Nothing here changes state, and with "reduce motion" on none of it runs.
+const PILLS = '.seg,.chips,.fgrp,.ranges,nav.tabs', dsig = e => e.tagName + JSON.stringify(e.dataset), pface = b => b.closest('nav.tabs') ? b.querySelector('.ti') : b;
+function until(ms, find, go){ const t0 = performance.now(); const step = () => { const x = find(); if (x) return go(x); if (performance.now() - t0 < ms) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+// plays make(el) on the control find() returns, and carries on where it was if the screen is rebuilt meanwhile
+function carry(find, make, ms){ const t0 = performance.now(); let el = null, end = null;
+  const step = () => { const t = performance.now() - t0, now = t < ms ? find() : null;
+    if (now !== el){ end?.(); el = now; end = el ? make(el, t) : null; }
+    if (t < ms && now) requestAnimationFrame(step); else { end?.(); end = null; } };
+  step(); }
+const boxIn = (b, g) => { const r = b.getBoundingClientRect(), q = g.getBoundingClientRect(); return { l:r.left - q.left - g.clientLeft + g.scrollLeft, t:r.top - q.top - g.clientTop + g.scrollTop, w:r.width, h:r.height }; };
+function pillTap(g, b){
+  const old = [...g.children].find(x=>x.classList.contains('on')); if (!old || old===b || b.disabled || !g.contains(b)) return;
+  const line = g.matches('.chips:not(.cats)'), from = boxIn(pface(old), g), key = dsig(b), many = g.children.length > 3, ms = 340;
+  const find = () => [...document.querySelectorAll(PILLS)].flatMap(x=>[...x.children]).find(x=>x.classList.contains('on') && dsig(x)===key && x.offsetWidth) || null;
+  until(700, find, ()=>carry(find, (on, at)=>{
+    const g = on.parentElement, f = pface(on); f.style.transition = 'none'; const c = getComputedStyle(f), to = boxIn(f, g), p = document.createElement('i'), right = to.l > from.l;
+    if (Math.abs(to.t - from.t) > 4){ f.style.transition = ''; return null; } // wrapped onto another line: no glide
+    p.className = 'gp'; p.style.cssText = line ? `background:${c.borderBottomColor};border-radius:2px` : `background:${c.backgroundColor};border-radius:${c.borderRadius};box-shadow:${c.boxShadow}`;
+    const far = Math.min(1, 90/Math.max(1, Math.abs(to.l - from.l))), lead = .86, trail = Math.max(.3, lead - .5*far), at1 = (k, a, z) => a + (z - a)*k;
+    const box = (l, r, sq) => line ? { left:l+'px', width:r - l+'px', top:to.t + to.h - 3+'px', height:'3px' } : { left:l+'px', width:r - l+'px', top:to.t + to.h*(1 - sq)/2+'px', height:to.h*sq+'px' };
+    const a0 = from.l, a1 = from.l + from.w, z0 = to.l, z1 = to.l + to.w, q = many ? .9 : .8;
+    const frames = [box(a0, a1, 1), { ...box(at1(right ? trail : lead, a0, z0), at1(right ? lead : trail, a1, z1), q), offset:.42 }, { ...box(z0 + (right ? 2 : 0), z1 - (right ? 0 : 2), 1.03), offset:.78 }, box(z0, z1, 1)];
+    const ink = c.color; g.classList.add('gping'); f.classList.add('gpon'); g.append(p);
+    const an = p.animate(frames, { duration:ms, easing:'cubic-bezier(.3,.7,.3,1)', fill:'both' }), tx = line ? null : f.animate([{ color:getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || ink }, { color:ink }], { duration:ms*.7 });
+    an.currentTime = at; if (tx) tx.currentTime = at;
+    return ()=>{ p.remove(); g.classList.remove('gping'); f.classList.remove('gpon'); void f.offsetWidth; f.style.transition = ''; };
+  }, ms));
+}
+function switchTap(b){
+  if (b.disabled) return; const id = x => x.getAttribute('aria-label') + Object.keys(x.dataset), was = b.classList.contains('on'), key = id(b), bg = getComputedStyle(b).backgroundColor, dot = getComputedStyle(b.firstElementChild).backgroundColor, ms = 380;
+  const find = () => [...document.querySelectorAll('.sw')].find(x=>id(x)===key && x.classList.contains('on')!==was) || null;
+  until(2500, find, ()=>carry(find, (sw, at)=>{
+    const i = sw.firstElementChild, a = was ? 20 : 0, z = 20 - a, d = z > a ? 1 : -1, T = (x, sx, sy) => `translateX(${x}px) scale(${sx},${sy})`, c = getComputedStyle(sw), ci = getComputedStyle(i);
+    const an = [i.animate([{ transform:T(a, 1, 1), backgroundColor:dot }, { transform:T(10, 1.42, .74), offset:.38 }, { transform:T(z - d, .84, 1.12), offset:.66 }, { transform:T(z, 1.06, .96), offset:.84 }, { transform:T(z, 1, 1), backgroundColor:ci.backgroundColor }], { duration:ms, easing:'ease-out' }),
+      sw.animate([{ backgroundColor:bg }, { backgroundColor:c.backgroundColor }], { duration:ms*.6 })];
+    an.forEach(x=>{ x.currentTime = at; }); return ()=>an.forEach(x=>x.cancel());
+  }, ms));
+}
+// Skeleton handoff: when a placeholder is replaced by what it stood for, it fades out on top while the real content rises in under it.
+function handoff(root, ghost, at){
+  const lay = document.createElement('div'); lay.className = 'skghost'; lay.setAttribute('aria-hidden', 'true'); lay.style.cssText = `left:${at.l}px;top:${at.t}px;width:${at.w}px;height:${at.h}px`;
+  ghost.removeAttribute('data-sk'); ghost.removeAttribute('role'); lay.append(ghost);
+  if (!root.classList.contains('fade')){ const top = at.t, rq = root.getBoundingClientRect(); let k = 0;
+    const walk = (el, deep) => { for (const c of el.children){ const q = c.getBoundingClientRect(), t = q.top - rq.top - root.clientTop + root.scrollTop; if (!q.height || t + q.height <= top + 2) continue;
+      if (t < top - 2 && deep < 3 && c.children.length) walk(c, deep + 1);
+      else if (q.top < innerHeight) c.animate([{ opacity:0, transform:'translateY(6px)' }, { opacity:1, transform:'none' }], { duration:300, delay:Math.min(k++, 5)*25, easing:'cubic-bezier(.2,.8,.2,1)', fill:'backwards' }); } };
+    walk(root, 0); }
+  root.classList.add('skroot'); root.append(lay); const an = lay.animate([{ opacity:1 }, { opacity:0 }], { duration:260, easing:'ease-out', fill:'forwards' }); an.finished.catch(()=>{}).then(()=>{ lay.remove(); if (!root.querySelector('.skghost')) root.classList.remove('skroot'); });
+}
+if (!reduced){
+  document.addEventListener('click', e=>{ const sw = e.target.closest?.('.sw'); if (sw) return switchTap(sw); const g = e.target.closest?.(PILLS), b = g && e.target.closest('button'); if (b && b.parentElement===g) pillTap(g, b); }, true);
+  const seen = new WeakMap(), rootOf = n => n.closest?.('#view,.box'), sks = n => n.nodeType!==1 ? [] : n.matches('[data-sk]') ? [n] : [...n.querySelectorAll('[data-sk]')];
+  new MutationObserver(L=>{
+    const gone = []; for (const m of L){ for (const n of m.removedNodes) for (const k of sks(n)) if (seen.has(k) && !k.isConnected) gone.push(k); }
+    for (const m of L) for (const n of m.addedNodes) for (const k of sks(n)){ const root = k.isConnected && rootOf(k); if (!root) continue;
+      k.style.setProperty('--d', `-${Math.round(performance.now()%1200)}ms`); seen.set(k, { root, at:boxIn(k, root), key:viewKey(), t:performance.now() }); }
+    for (const k of gone){ const s = seen.get(k); seen.delete(k); if (!s.at.w || s.root.querySelector('[data-sk]') || s.root.querySelector('.skghost') || (s.root.id==='view' && s.key!==viewKey())) continue; handoff(s.root, k, s.at); }
+  }).observe(document.body, { childList:true, subtree:true });
 }
 function playPlaced(){
   if (reduced) return;
@@ -4583,7 +4655,15 @@ const fav = (n, me) => `<span class="fav ${me?'me':''}" aria-hidden="true">${esc
 const pm = (v, txt) => `<b class="xnum ${v>0?'pos':v<0?'neg':''}">${txt ?? sp(v)}</b>`;
 const xseg = (items, on, attr) => `<div class="seg">${items.map(([k,n])=>`<button data-${attr}="${k}" class="${on===k?'on':''}">${n}</button>`).join('')}</div>`;
 const ord = n => n + (['th','st','nd','rd'][(n%100>10&&n%100<14) ? 0 : n%10] || 'th');
-const wait = '<div class="loading small">Loading…</div>';
+// placeholders in the shape of what is loading; the motion layer melts them into the real thing when it arrives
+const bones = (kind = 'rows', label = '') => { const b = (w, h = 14, x = '') => `<span class="sk" style="width:${w};height:${h}px;${x}"></span>`, W = [[46, 62], [58, 40], [38, 55], [52, 48], [42, 60]];
+  const body = kind==='chart' ? `<div class="skmk">${b('38%')}${b('58%', 26, 'margin-top:10px')}${b('100%', 130, 'margin-top:14px;border-radius:12px')}<div class="g" style="grid-template-columns:repeat(3,1fr)">${b('100%', 48).repeat(3)}</div></div>`
+    : kind==='cards' ? W.slice(0, 3).map(w=>`<div class="skmk">${b(w[0]+'%')}${b(w[1]+20+'%', 12, 'margin-top:12px')}${b(w[0]+30+'%', 12, 'margin-top:8px')}</div>`).join('')
+    : kind==='lines' ? W.slice(0, 3).map(w=>`<div class="skmk">${b(w[0]+'%')}<div class="g">${b('100%', 44, 'border-radius:12px').repeat(4)}</div></div>`).join('')
+    : kind==='chat' ? W.concat(W.slice(0, 1)).map((w, i)=>b(w[1]+'%', i%3===1 ? 52 : 36, `border-radius:18px;margin:0 0 10px ${i%2 ? 'auto' : '0'}`)).join('')
+    : kind==='price' ? `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 0 4px">${b('46%', 46, 'border-radius:12px')}${b('58%')}</div>${b('100%', 48, 'margin-top:16px;border-radius:12px')}`
+    : W.map(w=>`<div class="skrow">${b('34px', 34, 'border-radius:50%;flex:none')}<span class="skt">${b(w[0]+'%')}${b(w[1]+'%', 11)}</span>${b('54px', 16)}</div>`).join('');
+  return `<div class="bones" data-sk="${kind}" role="status" aria-label="${esc(label || 'Loading')}">${label ? `<small>${esc(label)}</small>` : ''}<div aria-hidden="true">${body}</div></div>`; };
 const needLogin = () => S.login ? '' : '<div class="empty"><b>Sign in first</b>Friends, leagues and duels use your username.</div>';
 
 // ----- 1. leaderboard -----
@@ -4618,7 +4698,7 @@ const lbTitle = m => m==='profit' ? { all:'All-time leader', month:'This month�
 function renderLeadersAll(){
   const segs = '<button class="btn ghost" data-lball="0" style="margin-bottom:4px">‹ Leaders</button>' + xseg(LB_PER, X.lbPeriod, 'lbp') + xseg([['profit','Bankroll %'],['roi','Per $ bet'],['win','Win rate']], X.lbMetric, 'lbm')
     + xseg([['all','Everyone'],['friends','Friends']], X.lbScope, 'lbs');
-  if (!X.lb) return segs + wait;
+  if (!X.lb) return segs + bones();
   const m = X.lbMetric, scoped = X.lbScope!=='all', ranked = lbRank(X.lb, m, scoped), me = X.lb.find(r=>r.me), at = ranked.findIndex(r=>r.me);
   const head = { profit:['Return on starting bankroll', X.lbPeriod==='week'?'resets Tuesday':X.lbPeriod==='month'?'resets on the 1st':''], roi:['Return per dollar bet', LB_MIN+'+ settled bets to rank'], win:['Win rate', LB_MIN+'+ settled bets to rank'] }[m];
   let youCard;
@@ -4639,7 +4719,7 @@ const lbRow = r => `<div class="lrow ${r.me?'me':''}"><span class="rk">${r.pos}<
 function renderLeaders(){
   if (X.lbAll) return renderLeadersAll();
   const per = xseg(LB_PER, X.lbPeriod, 'lbp');
-  if (!X.lb) return per + wait;
+  if (!X.lb) return per + bones();
   const ranked = lbRanked(), top = ranked.filter(r=>r.pos<=LB_TOP), me = ranked.find(r=>r.me), rest = top.slice(3);
   // outside the top 100, or not ranked yet: a button that stays above the tabs
   const pill = me && me.pos<=LB_TOP ? '' : `<div class="rankpill"><button data-lbme="1" aria-haspopup="dialog">Your ranking${me ? `<b class="cond">${ord(me.pos)}</b>` : ''}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>`;
@@ -4663,7 +4743,7 @@ async function xLoadPop(){ const [p, f] = await Promise.all([rpc('get_popular'),
 const popShare = r => r.of_bets ? Math.round(r.bets/r.of_bets*100) : null;
 function renderPopular(){
   const v = X.popView || 'all', segs = xseg([['all','Everyone'],['friends','Friends']], v, 'popv');
-  if (!X.pop) return segs + wait;
+  if (!X.pop) return segs + bones('cards');
   const team = r => isFut(r) ? r.player || r.label : [r.home, r.away].includes(r.label) ? r.label : r.home;
   if (v==='friends'){
     if (!S.login) return segs + needLogin();
@@ -4688,7 +4768,7 @@ function popRow(r){
 
 // ----- Discover › Top: the headline, then a few rows from each section -----
 function renderTop(){
-  if (!S.movers || !X.lb || !X.pop) return wait;
+  if (!S.movers || !X.lb || !X.pop) return bones('cards');
   const sec = (t, k, n) => `<div class="lmh" style="margin:14px 4px 6px"><span class="gcap" style="margin:0">${t}</span><button class="dmore" style="margin:-10px 0;padding:0 0 0 16px;min-height:44px" data-dview="${k}">${n} ›</button></div>`;
   const rows = moverRows(); let html = '';
   if (rows.length){
@@ -4736,7 +4816,7 @@ function duelLine(d){
 function renderFriends(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + needLogin();
-  if (!X.fr) return back + wait;
+  if (!X.fr) return back + bones();
   const f = X.fr, duels = X.duels || [];
   return back + `<div class="xadd"><input class="xin" id="frName" maxlength="20" placeholder="Find a username" autocapitalize="none" autocomplete="off" aria-label="Friend’s username"><button class="mini on" id="frAdd">Add</button></div>
     ${f.incoming.length ? `<div class="card"><div class="lmh"><span>Requests</span><span class="muted small">${f.incoming.length}</span></div>${f.incoming.map(n=>
@@ -4809,7 +4889,7 @@ function duelProjCard(d){
 }
 function renderDuel(){
   const back = '<button class="back" data-ppage="friends">‹ Friends</button>', d = X.duel;
-  if (!d) return back + wait;
+  if (!d) return back + bones('cards');
   const pk = d.kind==='pickem', sc = x => pk ? String(x.score) : duelPct(x.score, d);
   const state = d.status==='pending' ? 'Not accepted yet' : d.status==='done' ? (d.won==='me' ? 'You won' : d.won==='tie' ? 'Ended in a tie' : `${d.them.name} won`) : `${d.games_left} game${d.games_left===1?'':'s'} left`;
   let html = back + `<div class="card duel"><div class="lmh"><span class="muted small">${esc(KIND[d.kind]+' · '+duelSport(d)).toUpperCase()}</span><span class="small ${d.status==='active'?'livec':'muted'}">${esc(state)}</span></div>
@@ -4862,7 +4942,7 @@ async function xLoadLeague(id){ X.league = null; X.lgTab = 'standings'; X.chat =
 function renderLeagues(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + needLogin();
-  if (!X.leagues) return back + wait;
+  if (!X.leagues) return back + bones('cards');
   return back + (X.leagues.length ? `<div class="list">${X.leagues.map(l=>`<button class="srow" data-league="${l.id}"><span>${esc(l.name)}</span><small>${l.members} member${l.members===1?'':'s'}</small><i aria-hidden="true">›</i></button>`).join('')}</div>` : '')
     + `<div class="card">${xseg([['join','Join'],['create','Create']], X.lgMode, 'lgmode')}
       ${X.lgMode==='join' ? `<div class="muted small" style="margin-top:12px">League code from a friend</div><input class="xin code" id="lgCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" autocomplete="off" aria-label="League code"><button class="btn" id="lgJoin">Join league</button>`
@@ -4884,7 +4964,7 @@ function leagueProjCard(){
 }
 function renderLeague(){
   const back = '<button class="back" data-ppage="leagues">‹ Leagues</button>', l = X.league;
-  if (!l) return back + wait;
+  if (!l) return back + bones();
   const wk = t => new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   return back + `<div class="card"><div class="lrow" style="border:0"><span class="t"><b class="cond" style="font-size:24px;text-transform:uppercase">${esc(l.name)}</b><small>${l.members} member${l.members===1?'':'s'} · code ${esc(l.code)}</small></span><button class="mini on" id="lgInvite">Invite</button></div></div>
     ${xseg([['standings','Standings'],['chat','Chat']], X.lgTab, 'lgtab')}
@@ -4897,7 +4977,7 @@ function renderLeague(){
 async function xLoadFeed(){ if (!S.login) return; if (!X.fr) await xLoadFriends(); X.feed = await rpc('get_friend_feed', { p_player: pid }) ?? []; await xLoadBox(); }
 function renderFeed(){
   if (!S.login) return needLogin();
-  if (!X.feed) return wait;
+  if (!X.feed) return bones('cards');
   if (!X.fr?.friends.length) return '<div class="empty"><b>No friends yet</b>Add friends to see what they’re betting and copy their picks.<br><button class="btn ghost" data-xgo="friends">Add friends ›</button></div>';
   if (!X.feed.length) return '<div class="empty"><b>Quiet week</b>Your friends haven’t placed a bet in the last 7 days.</div>';
   const lsum = X.feed.map(x=>x.status==='pending' ? liveSum(x.legs || [], x.kind==='parlay') : null), nLive = new Set(X.feed.filter((x,i)=>lsum[i]).map(x=>x.name)).size;
@@ -5226,9 +5306,9 @@ function plDraw(){
   // the games
   let body;
   const log = who && X.logs?.[logKey(who.id)];
-  if (!who) body = loadingInfo ? wait : found==='noteams' ? '<div class="empty"><b>Couldn’t reach ESPN</b>The team rosters didn’t load. Close this and try again in a minute.</div>'
+  if (!who) body = loadingInfo ? bones('chart') : found==='noteams' ? '<div class="empty"><b>Couldn’t reach ESPN</b>The team rosters didn’t load. Close this and try again in a minute.</div>'
     : '<div class="empty"><b>No recent games</b>ESPN doesn’t list this player on either roster.</div>';
-  else if (log===undefined || log==='loading' || log.lite){ xLoadLog(who.id); body = wait; }
+  else if (log===undefined || log==='loading' || log.lite){ xLoadLog(who.id); body = bones('chart'); }
   else if (!log) body = '<div class="empty"><b>Couldn’t load recent games</b>ESPN didn’t answer. Close this and try again.</div>';
   else if (P.line==null) body = '<div class="empty"><b>No line right now</b>The books aren’t offering this prop at the moment.</div>';
   else {
@@ -5310,7 +5390,7 @@ function xStreaks(m){
   const F = X.form[m.id], K = X.stk, closed = started(m), sp = sportId(m), hot = K.side==='hot';
   const foot = '<p class="disclaimer">Counts each player’s last 5 games this season against today’s line. Game results from ESPN. A streak is a record of past games, not a prediction, and the books have already moved the line and price for it.</p>';
   const seg = `<div class="seg stkseg"><button data-stkside="hot" class="${hot?'on':''}">Hot</button><button data-stkside="cold" class="${!hot?'on':''}">Cold</button></div>`;
-  if (!F) return seg + '<div class="loading small">Checking recent games…</div>' + foot;
+  if (!F) return seg + bones('rows', 'Checking recent games…') + foot;
   const rows = F.rows.filter(hot ? isHot : isCold).map(r=>({ ...r, s:stkOf(r, r.line, !hot), cat:stkCat(r, sp) })).sort(stkRank);
   const cats = ['All', ...CATS.filter(c=>rows.some(x=>x.cat===c))]; if (!cats.includes(K.cat)) K.cat = 'All';
   const chips = cats.length>2 ? `<div class="plchips stkchips">${cats.map(c=>`<button class="${c===K.cat?'on':''}" data-stkcat="${esc(c)}">${esc(c==='TD Scorers' ? 'Touchdowns' : c)}</button>`).join('')}</div>` : '';
@@ -5431,7 +5511,7 @@ function xInfoStrip(m){
 }
 function xGameInfo(m){
   const d = infoOf(m);
-  if (!d) return X.info[m.id]===null ? '<div class="empty"><b>No info yet</b>ESPN posts records and injuries closer to game week.</div>' : wait;
+  if (!d) return X.info[m.id]===null ? '<div class="empty"><b>No info yet</b>ESPN posts records and injuries closer to game week.</div>' : bones('cards');
   const tone = s => injRank(s)<=1 || injRank(s)===4 ? 'no' : injRank(s)===2 ? 'warn' : '';
   const keys = keyPlayers(m);
   const inj = (t, list) => {
@@ -5691,7 +5771,7 @@ async function ckLoad(m){
   } catch { T[m.id] = { ...(was || {}), at:Date.now(), err:true }; }
 }
 function ckCardTable(m){
-  const d = S.ckd?.[m.id]; if (!d?.inn) return started(m) && m.info?.esp ? (d?.err ? '' : '<div class="loading small">Loading the scorecard…</div>') : '';
+  const d = S.ckd?.[m.id]; if (!d?.inn) return started(m) && m.info?.esp ? (d?.err ? '' : bones('cards', 'Loading the scorecard…')) : '';
   const list = d.inn.map((x, i)=>x && x.bat.length ? [i, x] : null).filter(Boolean); if (!list.length) return '';
   const cur = list.at(-1)[0];
   return list.reverse().map(([i, x])=>`<details class="mk" data-mk="ck${i}" ${(S.mkOpen?.[`${m.id}:ck${i}`] ?? i===cur) ? 'open' : ''}><summary>${esc(x.team)}<span class="n">${esc(ckShort(d.tot[i] || ''))}</span></summary><div class="mkb">
@@ -5725,12 +5805,12 @@ function ckPage(m){
     const w3 = by.get('h2h_3_way') || by.get('h2h') || [], at = l => w3.find(o=>o.label===l), src = [...new Set(S.outs.map(o=>o.book))];
     bets = S.outs.length ? `<div class="src">Prices from ${esc(src.join(' and '))}</div><details class="mk" data-mk="ckw" open><summary>${esc(marketTitle(w3[0]?.market_key || 'h2h', 'cricket'))}</summary><div class="mkb"><div class="${at('Draw') ? 'grid' : 'grid2'}">${[m.home, 'Draw', m.away].map(l=>at(l)).filter(Boolean).map(o=>oddBtn(o, o.label==='Draw' ? 'Draw' : nick(o.label))).join('')}</div></div></details>`
       + keys.filter(k=>!/^h2h/.test(k)).map(k=>renderMarket(k, by.get(k), true)).join('') + lineMoves(m)
-      : S.gameLoading ? '<div class="loading small">Getting the prices…</div>' : '<div class="empty"><b>No prices right now</b>They come back as soon as both sides are for sale again.</div>';
+      : S.gameLoading ? bones('lines', 'Getting the prices…') : '<div class="empty"><b>No prices right now</b>They come back as soon as both sides are for sale again.</div>';
   } else if (g.state==='in'){
     const LV = S.outs.filter(isLive), gs = new Map(); for (const o of LV) (gs.get(o.grp) ?? gs.set(o.grp, []).get(o.grp)).push(o);
     bets = LV.length ? liveChart(m) + `<div class="src">Live prices from Kalshi, a US prediction market · updated ${ago(LV.reduce((a, o)=>o.updated_at > a ? o.updated_at : a, ''))}</div>` + [...gs.keys()].sort((a, b)=>gs.get(a)[0].ord - gs.get(b)[0].ord).map(k=>liveMarket(k, gs.get(k), true, m)).join('')
       + '<p class="disclaimer">Live bets are placed 5 seconds after you tap, at the price then. If the price gets worse, you choose whether to take it. They settle on Kalshi’s result.</p>'
-      : S.gameLoading ? '<div class="loading small">Getting live prices…</div>' : '<div class="notice">No live prices for this match right now. Bets you placed before the start settle when it ends.</div>';
+      : S.gameLoading ? bones('lines', 'Getting live prices…') : '<div class="notice">No live prices for this match right now. Bets you placed before the start settle when it ends.</div>';
   }
   const rule = m.info?.fmt==='Test' ? 'A Test can end in a draw, so the winner has three sides: back the Draw to win if neither team does. A match abandoned before it starts is refunded.' : 'A super over counts for the winner. A tie, a washout or any match without an official result is refunded.';
   return head + (g.state==='pre' ? bets + ckModel(m, g) : ckModel(m, g) + bets) + ckCardTable(m) + `<p class="disclaimer">${rule} ${by.has('totals') || g.state!=='pre' ? 'Total runs bets are refunded when rain shortens the match. ' : ''}Scores from ESPN. Real odds, play money only.</p>`;
@@ -5811,7 +5891,7 @@ async function setLimit(k, v){
   if (r){ X.limits = r; toast(r.pending && k in r.pending ? 'Looser limit starts tomorrow' : 'Limit saved'); }
 }
 function renderLimits(){
-  const back = '<button class="back" data-ppage="">‹ Profile</button>', L = X.limits; if (!L) return back + wait;
+  const back = '<button class="back" data-ppage="">‹ Profile</button>', L = X.limits; if (!L) return back + bones('cards');
   const pick = (k, opts, fmt) => { const cur = L[k], pend = L.pending && k in L.pending ? L.pending[k] : undefined, vals = opts.includes(Number(cur)) || cur==null ? opts : [...opts, Number(cur)].sort((a,b)=>a-b);
     return `<div class="tagrow wrap"><button class="tagc ${cur==null?'on':''}" data-lim="${k}|off">Off</button>${vals.map(v=>`<button class="tagc ${Number(cur)===v?'on':''}" data-lim="${k}|${v}">${fmt(v)}</button>`).join('')}<button class="tagc" data-lim="${k}|custom">Custom</button></div>
       ${pend !== undefined ? `<p class="muted small" style="margin:6px 0 0">Changes to ${pend==null ? 'off' : fmt(Number(pend))} tomorrow.</p>` : ''}`; };
@@ -6059,7 +6139,7 @@ const stWord = s => s==='won' ? 'Won' : s==='lost' ? 'Lost' : s==='void' ? 'Refu
 function renderPrivacy(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>';
   if (!S.login) return back + '<div class="empty"><b>Sign in first</b>A public profile uses your username. Set one up under Profile › Account.</div>';
-  if (!Y.prefs) return back + wait;
+  if (!Y.prefs) return back + bones();
   const P = Y.prefs, me = myStats(), dis = !P.is_public, nf = X.fr?.friends.length;
   const sw = (k, t, s, off) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${P[k]?'on':''}" role="switch" aria-checked="${!!P[k]}" aria-label="${t}" data-pp="${k}" ${off?'disabled':''}><i></i></button></div>`;
   return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${me.w}–${me.l} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
@@ -6071,7 +6151,7 @@ function renderPrivacy(){
 }
 function renderPub(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>', P = Y.pub;
-  if (P === undefined) return back + wait;
+  if (P === undefined) return back + bones('chart');
   if (!P) return back + `<div class="empty"><b>No player called @${esc(Y.pubName)}</b>Check the spelling of the username.</div>`;
   if (P.private){ const sent = X.fr?.outgoing.includes(P.name), inc = X.fr?.incoming.includes(P.name);
     return back + `<div class="card lockc">${visIc('private', 34)}<b>This profile is private</b><p>Only friends of @${esc(P.name)} can see their record, graph and picks.</p>
@@ -6455,7 +6535,7 @@ function cashDraw(){
   const line = `<p class="coline">${esc(x.legs ? `${x.legs.length}-pick parlay` : betTitle(x).sel)} · ${money(x.stake)} at ${fmtOdds(x.odds)}</p>`;
   const keep = t => `<button class="btn ghost" id="dlgClose" style="margin-top:8px">${t}</button>`;
   let h;
-  if (c.st==='load') h = `<h2 class="cond">CASH OUT</h2>${line}<div class="loading small" role="status">Getting a live price…</div>${keep('Cancel')}`;
+  if (c.st==='load') h = `<h2 class="cond">CASH OUT</h2>${line}${bones('price', 'Getting a live price…')}${keep('Cancel')}`;
   else if (c.st==='offer' || c.st==='changed') h = `<h2 class="cond">${c.st==='changed' ? 'OFFER CHANGED' : 'CASH OUT'}</h2>${line}`
     + (c.st==='changed' ? `<div class="cowarn">The price moved while you were deciding${c.old != null ? ` · was ${money(c.old)}` : ''}</div>` : '')
     + `<div class="cobig"><b id="coAmt"></b><small id="coSub"></small></div>${ciNudge(x, c.q?.amount)}
@@ -6992,7 +7072,7 @@ async function tapeLoad(m){
 const prevOk = m => !!m && !started(m) && m.source!=='futures' && !!SPORTS[sportId(m)]?.espn && sportId(m)!=='mlb';
 function previewTab(m){
   const T = EN.tape[m.id]; if (!T) tapeLoad(m);
-  if (!T || T.st==='load') return '<div class="loading small" role="status">Loading both teams’ seasons…</div>';
+  if (!T || T.st==='load') return bones('chart', 'Loading both teams’ seasons…');
   if (T.st!=='ok') return '<div class="empty"><b>No preview for this game</b>ESPN hasn’t posted either team’s results yet this season.</div>';
   const a = T.a, h = T.h, f1 = v => v==null ? '—' : v.toFixed(1), pct = (w, l) => w + l ? w/(w + l) : 0, unit = sportId(m)==='nhl' ? 'GOALS' : 'POINTS';
   const rows = [
@@ -7296,7 +7376,7 @@ const MA_PAIR = { 'same player':'Two lines, same player', 'two players':'Two pla
 function renderModelAcc(){
   const back = `<button class="back" data-ppage="">‹ Profile</button>`, d = X.ma;
   const intro = `<p class="muted small" style="margin:4px 2px 12px">After every game, BetSim compares what its model expected with what happened: every main line it covers, and every pair of those lines (the same-game parlay part). Last ${d?.days || 60} days.</p>`;
-  if (!d) return back + intro + '<div class="loading small">Loading…</div>';
+  if (!d) return back + intro + bones('chart');
   if (!d.sports.length) return back + intro + '<div class="empty"><b>No games checked yet</b>Games are checked a few hours after they end.</div>';
   const pc = v => v == null ? '—' : Math.round(Number(v)*100) + '%';
   const card = x => {
@@ -7769,7 +7849,7 @@ const xMyRx = x => { const r = X.myRx?.[x.id]; return r?.length ? `<div class="b
 async function xLoadChat(){ const id = X.league?.id; if (!id) return false; const r = await sb.rpc('get_league_chat', { p_player: pid, p_league: id }); if (r.error || X.league?.id!==id) return false;
   const j = JSON.stringify(r.data); if (j===X.chatJ) return false; X.chatJ = j; X.chat = r.data || []; return true; }
 function renderChat(){
-  const c = X.chat; if (!c) return wait;
+  const c = X.chat; if (!c) return bones('chat');
   const day = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}), tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
   let last = '';
   setTimeout(()=>{ const b = $('#chatList'); if (b) b.scrollTop = b.scrollHeight; }, 0);
@@ -8047,7 +8127,7 @@ async function mLoadDm(){ const n = X.dmWith; if (!n) return false; const r = aw
 function renderMessages(){
   if (!S.login) return '<div class="empty"><b>Sign in first</b>Messages use your username. Set one in Profile, then add friends.<br><button class="btn ghost" data-tab="profile">Go to Profile ›</button></div>';
   if (X.dmWith) return renderDm();
-  const I = X.inbox; if (!I) return wait;
+  const I = X.inbox; if (!I) return bones();
   const row = c => `<button class="mrow ${c.unread?'un':''}" data-dm="${esc(c.name)}">${fav(c.name)}<span class="t"><span><b>${esc(c.name)}</b><span class="wn">${c.at ? mShort(c.at) : ''}</span></span>
     <span><span class="pv">${c.at ? esc((c.me ? 'You: ' : '') + (c.last || (c.bet ? 'Shared a bet' : ''))) : 'Say something'}</span>${c.unread ? `<span class="ubadge" aria-label="${c.unread} unread">${c.unread}</span>` : c.muted ? '<span class="wn">Muted</span>' : ''}</span></span></button>`;
   return (I.chats.length ? `<div class="card" style="padding:2px 14px">${I.chats.map(row).join('')}</div>`
@@ -8064,7 +8144,7 @@ function renderDm(){
   const D = X.dm, n = X.dmWith, fr = X.fr?.friends?.find(f=>f.name===n);
   const head = `<div class="dmhead"><button class="ib" data-dmback="1" aria-label="Back to messages">‹</button>${fav(n)}<span class="t"><b>${esc(n)}</b>${fr ? `<small>${fr.w}–${fr.l} this week · <span class="${fr.ret>0?'pos':fr.ret<0?'neg':''}">${pct1(Number(fr.ret ?? 0))}</span>${D?.muted ? ' · Muted' : ''}</small>` : D?.muted ? '<small>Muted</small>' : ''}</span>
     <button class="ib" data-dmmenu="1" aria-label="More options">${M_IC.dots}</button></div>`;
-  if (!D) return head + wait;
+  if (!D) return head + bones('chat');
   const day = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}), tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
   let last = ''; const c = D.msgs, lastMine = c.length && c.at(-1).me ? c.at(-1) : null;
   setTimeout(()=>{ const b = $('#dmList'); if (b) b.scrollTop = b.scrollHeight; }, 0);
