@@ -5863,7 +5863,7 @@ function maybeWeekly(){
 
 // ===== bot roster, crowd vs fade, bet sizing, weekly recap, public profiles =====
 const Y = { story:null, shareOpt:{ dollars:false, best:true, bot:true }, prefs:null, pub:undefined, pubName:null, coachOk:null };
-S.botKey = store.get('betsim_bot') || 'coin';
+S.botKey = store.get('betsim_bot2') || 'off'; // no bot on the graph until you pick one (a new key, so earlier picks start fresh too)
 const botShort = n => String(n||'').replace(/ Bot$/,'');
 const botInit = k => ({ coin:'CF', fav:'FV', dog:'UD', over:'OV', home:'HM', fade:'FP' })[k] || 'BT';
 const bav = (k, s=32) => `<span class="bav" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.4)}px" aria-hidden="true">${botInit(k)}</span>`;
@@ -6096,7 +6096,7 @@ function renderPub(){
 async function yClick(t){
   const d = t.dataset;
   if (insClick(d)){ render(); return true; }
-  if (d.bot){ S.botKey = d.bot; store.set('betsim_bot', d.bot); S.scrub = null; if (d.bot==='off') S.bot = null; else { const r = await sb.rpc('get_bot', { p_key: d.bot }); if (!r.error) S.bot = r.data || null; } render(); }
+  if (d.bot){ S.botKey = d.bot; store.set('betsim_bot2', d.bot); S.scrub = null; if (d.bot==='off') S.bot = null; else { const r = await sb.rpc('get_bot', { p_key: d.bot }); if (!r.error) S.bot = r.data || null; } render(); }
   else if (d.cstake){ S.stakeSet = true; $('#stake').value = d.cstake; updateRet(); xSlipBE(); ySlipCoach(); }
   else if (d.ckeep != null){ Y.coachOk = Number(d.ckeep); ySlipCoach(); }
   else if (d.recap==='open'){ openStory(0); render(); }
