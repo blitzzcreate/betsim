@@ -6389,11 +6389,11 @@ function insHeadline(){
 // The amount always comes from a real sportsbook price for the exact pick. The card shows what saved prices imply ("about");
 // tapping asks the server for a live price, which is fetched at most once a minute per market and shared by everyone.
 const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is no longer open for betting.', grading:'Waiting for the final result.',
-  lost:'A pick in this parlay has lost.', budget:'Live prices are used up for today. Try again tomorrow.', busy:'Couldn’t get a live price. Try again in a minute.',
+  lost:'A pick in this parlay has lost.', combo:'BetSim can’t work out how the picks left in this game go together right now.', budget:'Live prices are used up for today. Try again tomorrow.', busy:'Couldn’t get a live price. Try again in a minute.',
   low:'This bet has no cash out value right now.', score:'The score changed while your cash out was being checked, so it was cancelled. Get a new offer.', expired:'That offer has expired. Get a new offer.', kickoff:'Picks decided by the first score (first TD scorer, first team to score, first basket) can’t be cashed out after the game starts.', unsupported:'Cash out isn’t offered on this bet.', settled:'This bet has already settled.', gone:'This bet has already settled.' };
 function cashWhy(v, x){
   if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
-  if (x.legs) return 'No sportsbook is offering one of these picks right now.';
+  if (x.legs){ const w = v.miss ? `${v.miss.player ? v.miss.player + ' ' : ''}${v.miss.label}${v.miss.point == null ? '' : ' ' + (/spreads/.test(v.miss.market_key) ? signed(Number(v.miss.point)) : num(v.miss.point))}` : ''; return w ? `Nobody is offering a price on ${w} right now, and a cash out needs one for every pick left.` : 'No sportsbook is offering one of these picks right now.'; }
   if (isLive(x)) return kal(S.liveO?.get(x.outcome_id)) ? 'Nobody on Kalshi is buying this pick right now.' : 'No sportsbook is pricing this pick right now.';
   const pt = x.sel_point == null ? null : Number(x.sel_point), f = n => x.market_key==='spreads' ? signed(n) : String(n);
   return pt == null || x.sel_player ? 'No sportsbook is offering this pick right now.'
@@ -7737,7 +7737,7 @@ function sgBreakdown(){
       <small>Legs multiplied ${fmtOdds(q.product)} → same-game price ${fmtOdds(q.price)}. ${corr}</small>
       ${L.map(o=>{ const c = ch(o.id); return `<div class="sgleg${wk && o.id===wk.id ? ' wk' : ''}"><span>${esc(fullSel(o))}${wk && o.id===wk.id ? ' <em>weakest leg</em>' : ''}</span><b>${c!=null ? Math.round(c*100)+'%' : '—'}</b></div>`; }).join('')}
       <div class="berow"><span>All of them hit</span><b class="xnum">${(q.chance*100).toFixed(q.chance < .1 ? 1 : 0)}%</b></div>
-      <small class="muted">BetSim model estimate from 6,000 simulated games tuned to the real lines; 2% is held back for model error. Same-game parlays can’t be cashed out.</small></div>`; }).join('');
+      <small class="muted">BetSim model estimate from 6,000 simulated games tuned to the real lines; 2% is held back for model error.</small></div>`; }).join('');
 }
 function xSlipBE(){
   const el = $('#slipBE'); if (!el) return; const n = S.slip.length, singles = n>1 && S.slipMode==='singles';

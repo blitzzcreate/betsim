@@ -614,22 +614,32 @@ async function pregame(body: any) {
 }
 
 // Read Kalshi pregame picks again (before a cash out): their price, or not offered when nobody sells that side
+// What a pick is worth in a cash out when it can't be bought in a normal market during its game: nearly decided (outside 3c-97c)
+// or thinly traded (over 10c between buying and selling), it is worth what somebody is bidding for it right now. A market that
+// has closed with a result is decided. Null: the ordinary price stands.
+export function cashSide(mk: any, side: string, px: { ask: number | null; bid: number }) {
+  if (mk.result === "yes" || mk.result === "no") return { price: null, reason: mk.result === side ? "won" : "lost" };
+  if (mk.status !== "active" || (okAsk(px.ask) && px.ask! - px.bid <= 0.1)) return null;
+  return px.bid > 0 && px.bid < 1 ? { price: r4(1 / px.bid), reason: null } : { price: null, reason: "no_line" };
+}
 async function pregameRefresh(body: any) {
   const ids = (Array.isArray(body.outcome_ids) ? body.outcome_ids : []).map(Number).filter(Number.isFinite).slice(0, 100);
   if (!ids.length) return { ok: true, n: 0 };
-  const { data: outs } = await db.from("outcomes").select("id,ext,side").in("id", ids).eq("book", "Kalshi").neq("market_key", "live");
+  const { data: outs } = await db.from("outcomes").select("id,ext,side,matches!inner(commence_time)").in("id", ids).eq("book", "Kalshi").neq("market_key", "live");
   const tickers = [...new Set((outs ?? []).map((o: any) => o.ext).filter(Boolean))] as string[];
   const got = new Map<string, any>();
   for (const c of chunks(tickers, 50)) {
     const d = await kget(`/markets?tickers=${c.map(encodeURIComponent).join(",")}`);
     for (const mk of d?.markets ?? []) got.set(mk.ticker, mk);
   }
-  const ts = new Date().toISOString();
+  const ts = new Date().toISOString(), cash: any[] = [];
   for (const o of outs ?? []) {
-    const mk = got.get(o.ext), ask = mk ? sides(mk)[o.side as "yes" | "no"].ask : null;
+    const mk = got.get(o.ext), px = mk ? sides(mk)[o.side as "yes" | "no"] : null, ask = px?.ask ?? null;
+    if (mk && Date.parse((o as any).matches.commence_time) <= Date.now()) { const c = cashSide(mk, o.side, px!); if (c) cash.push({ outcome_id: o.id, book: "Kalshi", detail: null, ...c }); }
     const ok = mk?.status === "active" && okAsk(ask);
     await db.from("outcomes").update(ok ? { price: r4(1 / ask!), active: true, updated_at: ts } : { active: false, updated_at: ts }).eq("id", o.id);
   }
+  if (cash.length) { const { error } = await db.rpc("cash_store", { p_rows: cash }); if (error) throw new Error(`cash_store: ${error.message}`); }
   return { ok: true, n: (outs ?? []).length };
 }
 

@@ -205,9 +205,10 @@ async function espnContext(m: any, sp: Sport): Promise<Partial<Ctx>> {
   return contextFrom(s);
 }
 
-export function contextFrom(s: any): Partial<Ctx> {
+// partial: also while the game is on (cash out: picks already decided on the field)
+export function contextFrom(s: any, partial = false): Partial<Ctx> {
   const comp = s.header?.competitions?.[0];
-  if (!comp?.status?.type?.completed) return {};
+  if (!comp?.status?.type?.completed && !partial) return {};
   const periods: any = { home: [], away: [] };
   for (const c of comp.competitors ?? []) periods[c.homeAway] = (c.linescores ?? []).map((l: any) => Number(l.displayValue ?? l.value ?? 0));
   const stats = boxStats(s);
@@ -475,6 +476,51 @@ export function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
   }
   if (point == null) return yesNo(v >= 1);
   return ou(o.label, v, point);
+}
+
+// A pick that can't change any more while its game is still on: a count that only goes up has passed the line, a finished
+// period, or the first score has been made. Yards can go back down, so yardage picks are never decided early. Null: still open.
+export function decidedNow(o: any, ctx: Ctx, periodOn: number): "won" | "lost" | null {
+  const { base, period } = parseKey(o.market_key), r = grade(o, { ...ctx, expired: false });
+  if (r !== "won" && r !== "lost") return null;
+  const up = /^(over|yes)$/i.test(o.label) || (isPlayerKey(base) && o.point == null && !/^(under|no)$/i.test(o.label)), down = /^(under|no)$/i.test(o.label);
+  if (/^(first_team_to_score|player_1st_td|player_first_basket)$/.test(base) && !period) {
+    const made = base === "player_first_basket" ? !!ctx.firstBasket && ctx.firstBasket !== "ft" : base === "player_1st_td" ? !!ctx.scoring?.some((p) => p.td && p.scorer) : !!ctx.scoring?.length;
+    return made ? r : null;
+  }
+  if (period && !isPlayerKey(base)) {
+    const idx = periodIdx(period, Math.min(ctx.periods?.home.length ?? 0, ctx.periods?.away.length ?? 0), ctx.sport.id);
+    if (!idx?.length || /^h2$/.test(period) || !(periodOn > idx[idx.length - 1] + 1)) return null;
+    return ["h2h", "h2h_3_way", "spreads", "totals", "team_totals", "btts"].includes(base) ? r : null;
+  }
+  const counts = isPlayerKey(base) ? !/yds|yards|longest|last_|win|era/.test(base) : ["totals", "team_totals", "btts", "total_tds"].includes(base);
+  return counts && ((up && r === "won") || (down && r === "lost")) ? r : null;
+}
+// marks a parlay's picks that are already decided in games in progress (cash_prices reason won / lost)
+async function markDecided(parlay: number, games: number[]) {
+  for (const mid of games) {
+    const { data: m } = await db.from("matches").select("id, home, away, commence_time, sport_key, espn_id").eq("id", mid).maybeSingle();
+    const sp = Object.values(SPORTS).find((x) => x.key === m?.sport_key); if (!m || !sp) continue;
+    const ev = await espnEventId(m, sp); if (!ev) continue;
+    const r = await espn(`${espnBase(sp)}/summary?event=${ev}`); if (!r.ok) throw new Error(`espn ${r.status}`);
+    const s = await r.json(), comp = s.header?.competitions?.[0]; if (comp?.status?.type?.state !== "in") continue;
+    const { data: legs } = await db.from("parlay_legs").select("outcome_id").eq("parlay_id", parlay).eq("match_id", mid).eq("status", "pending");
+    const ids = (legs ?? []).map((l: any) => l.outcome_id); if (!ids.length) continue;
+    const { data: outs } = await db.from("outcomes").select("*").in("id", ids);
+    const { data: was } = await db.from("cash_prices").select("outcome_id, reason").in("outcome_id", ids).in("reason", ["won", "lost"]);
+    const x = contextFrom(s, true), side = (h: string) => (comp.competitors ?? []).find((c: any) => c.homeAway === h);
+    let score = { home: Number(side("home")?.score ?? 0), away: Number(side("away")?.score ?? 0) }, periods = x.periods ?? null;
+    // neutral sites: ESPN can have the teams the other way round
+    if (sameTeam(side("home")?.team, m.away) && !sameTeam(side("home")?.team, m.home)) { score = { home: score.away, away: score.home }; periods = periods && { home: periods.away, away: periods.home }; }
+    const ctx: Ctx = { sport: sp, home: m.home, away: m.away, final: score, periods, stats: x.stats ?? null, tds: x.tds ?? null, scoring: x.scoring ?? null, expired: false, firstBasket: x.firstBasket };
+    const rows: any[] = [];
+    for (const o of outs ?? []) {
+      const d = decidedNow(o, ctx, Number(comp.status?.period ?? 0));
+      if (d) rows.push({ outcome_id: o.id, price: null, book: "ESPN", reason: d, detail: null });
+      else if ((was ?? []).some((w: any) => w.outcome_id === o.id)) rows.push({ outcome_id: o.id, price: null, book: null, reason: "no_line", detail: null }); // a score taken back
+    }
+    if (rows.length) { const { error } = await db.rpc("cash_store", { p_rows: rows }); if (error) throw new Error(`cash_store: ${error.message}`); }
+  }
 }
 
 async function gradeMatch(m: any) {
@@ -806,14 +852,56 @@ async function storePrices(markets: string[], matchId: number | null, events: an
   if (rows.length) { const { error: e2 } = await db.rpc("cash_store", { p_rows: rows }); if (e2) throw new Error(`cash_store: ${e2.message}`); }
 }
 
+// Books list the same pick in two places: the main line and the alternate lines. When the line has moved off a pick, its exact
+// line is often still offered as an alternate (or the other way round), at a real price.
+export function otherKey(k: string): string | null {
+  const per = k.match(PERIOD_RE)?.[0] ?? "", b = per ? k.slice(0, -per.length) : k;
+  if (/^alternate_(spreads|totals|team_totals)$/.test(b)) return b.slice(10) + per;
+  if (/^(spreads|totals|team_totals)$/.test(b)) return `alternate_${b}${per}`;
+  if (per || !isPlayerKey(b)) return null;
+  if (b.endsWith("_alternate")) return b.slice(0, -10);
+  return /^player_(points|rebounds|assists|threes|blocks|steals|points_rebounds_assists|points_rebounds|points_assists|rebounds_assists|pass_yds|pass_tds|rush_yds|reception_yds|receptions|goals|shots_on_goal)$/.test(b) ? `${b}_alternate` : null;
+}
+async function otherListing(asked: any[], claim: (k: string, secs?: number) => Promise<boolean>, release: (k: string[]) => Promise<void>) {
+  const ids = asked.filter((n) => otherKey(n.market_key)).map((n) => n.outcome_id); if (!ids.length) return;
+  const { data: none } = await db.from("cash_prices").select("outcome_id").in("outcome_id", ids).is("price", null).in("reason", ["no_line", "paused"]).gt("at", new Date(Date.now() - 60e3).toISOString());
+  if (!none?.length) return;
+  const { data: outs } = await db.from("outcomes").select("id, match_id, market_key, label, player, point, matches!inner(external_id, sport_key)").in("id", none.map((r: any) => r.outcome_id));
+  for (const mid of new Set((outs ?? []).map((o: any) => o.match_id))) {
+    const mine = (outs ?? []).filter((o: any) => o.match_id === mid), mt: any = (mine[0] as any).matches;
+    if (!Object.values(SPORTS).some((x) => x.key === mt.sport_key) || !mt.external_id) continue;
+    const got: string[] = []; for (const k of new Set(mine.map((o: any) => otherKey(o.market_key)!))) if (await claim(`e:${mid}:${k}`, 30)) got.push(k);
+    if (!got.length) continue;
+    try {
+      const ev = (await oddsGet(`/sports/${mt.sport_key}/events/${mt.external_id}/odds`, { bookmakers: BOOKS.join(","), markets: got.join(","), oddsFormat: "decimal", dateFormat: "iso" }, "cash")).data;
+      const rows = mine.map((o: any) => priceFor(ev, { outcome_id: o.id, ext: mt.external_id, market_key: otherKey(o.market_key)!, label: o.label, player: o.player, point: o.point })).filter((r: any) => r.price);
+      if (rows.length) { const { error } = await db.rpc("cash_store", { p_rows: rows }); if (error) throw new Error(`cash_store: ${error.message}`); }
+    } catch (e) { if (!/ (404|422): /.test(String((e as Error).message))) { await release(got.map((k) => `e:${mid}:${k}`)); throw e; } } // not listed: no price
+  }
+}
+// how the remaining picks from one game move together (function sgp, action "cash")
+async function combos(c: any, id: number, calc: () => Promise<any>) {
+  const list = (c?.need ?? []).filter((n: any) => n.market_key === "combo");
+  if (!list.length) return c;
+  const { error } = await db.functions.invoke("sgp", { body: { action: "cash", parlay: id, combos: list.map((n: any) => ({ match_id: n.match_id, outcome_ids: n.outcome_ids })) } });
+  if (error) return { ok: false, reason: "busy" };
+  c = await calc();
+  return (c?.need ?? []).length && !["grading", "lost", "combo"].includes(c?.reason) ? { ok: false, reason: "busy" } : c;
+}
+
 // opts.confirm: called while confirming a cash out, so every price must be fresh (cash_need p_confirm) and, for a game in
 // progress, read after the live delay (opts.minAt). Those fetches aren't shared for a minute like ordinary quotes.
 async function cashQuote(player: string, kind: string, id: number, opts: { minAt?: string | null; confirm?: boolean } = {}) {
   const calc = async () => { const { data, error } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id, p_min_at: opts.minAt ?? null, p_confirm: !!opts.confirm }); if (error) throw new Error(`cash_need: ${error.message}`); return data as any; };
   const out = (c: any) => { const { need: _n, games: _g, live: _l, ...rest } = c ?? { ok: false, reason: "gone" }; return rest; };
   let c = await calc();
-  const need: any[] = c?.need ?? [];
-  if (!need.length) return out(c);
+  // picks already decided on the field need no price
+  if (kind === "parlay" && (c?.games ?? []).length && ((c.need ?? []).length || c.reason)) {
+    try { await markDecided(id, c.games); } catch (_) { return { ok: false, reason: "busy" }; }
+    c = await calc();
+  }
+  const need: any[] = (c?.need ?? []).filter((n: any) => n.market_key !== "combo");
+  if (!need.length) return out(await combos(c, id, calc));
 
   // Kalshi picks (in-game) are read again by the live function; futures by sync-futures (the app asks it first)
   if (need.some((n) => n.market_key === "live")) {
@@ -821,6 +909,7 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
     if (error) return { ok: false, reason: "busy" };
   }
   let books = need.filter((n) => n.market_key !== "live" && n.market_key !== "outrights");
+  const asked = need;
   // picks priced by Kalshi before the start are read again from Kalshi (free), by the live function
   if (books.length) {
     const { data: kr } = await db.from("outcomes").select("id").in("id", books.map((n) => n.outcome_id)).eq("book", "Kalshi");
@@ -856,7 +945,7 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
   if (st?.requests_remaining && Number(st.requests_remaining) - estimate < (conf.quota_reserve ?? 1500)) return { ok: false, reason: "budget" };
 
   // Claim each market so that many players asking at once share one paid request
-  const claim = async (key: string) => (await db.rpc("cash_claim", { p_key: key, p_secs: opts.minAt ? 3 : 60 })).data === true;
+  const claim = async (key: string, secs = 60) => (await db.rpc("cash_claim", { p_key: key, p_secs: opts.minAt ? 3 : secs })).data === true;
   const release = async (keys: string[]) => { if (keys.length) await db.from("cash_refresh").delete().in("key", keys); };
   let waiting = false;
   for (const [sportKey, keys] of featBy) {
@@ -884,9 +973,12 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
       await storePrices(got, matchId, ev ? [ev] : []);
     } catch (e) { await release(got.map((k) => `e:${matchId}:${k}`)); throw e; }
   }
+  await otherListing(asked, claim, release);
   c = await calc();
   // someone else's request is in flight: give it a moment to land
-  for (let i = 0; waiting && i < 3 && (c?.need ?? []).length; i++) { await new Promise((r) => setTimeout(r, 1200)); c = await calc(); }
+  const prices = () => (c?.need ?? []).some((n: any) => n.market_key !== "combo");
+  for (let i = 0; waiting && i < 3 && prices(); i++) { await new Promise((r) => setTimeout(r, 1200)); c = await calc(); }
+  if (!prices()) c = await combos(c, id, calc);
   if ((c?.need ?? []).length || c?.reason === "tap") return { ok: false, reason: "busy" };
   return out(c);
 }
