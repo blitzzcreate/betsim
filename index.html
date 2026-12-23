@@ -2906,8 +2906,6 @@ function togglePick(o){
   else {
     const j = S.slip.findIndex(x=>legKey(x)===legKey(o));
     if (j>=0){ S.slip[j]=o; toast('Swapped pick in this market'); }
-    else if (S.slip.length>=12) return toast('A parlay can have up to 12 picks');
-    else if (S.slipMode==='parlay' && S.slip.filter(x=>x.match_id===o.match_id).length>=6) return toast('Up to 6 picks from one game');
     else { const c = conflictsOf(o);
       if (c.length && S.slipMode==='parlay') return openSwap(o, c);
       S.slip.push(o);

@@ -10,6 +10,7 @@
   assist, shot, card and corner goes to a player or a side (line-ups, substitutions). All numbers are the 90 minutes plus stoppage time, as bets settle.
 - `mlb.js` plays a baseball game out batter by batter: the batting order against the starting pitcher, then the bullpen; steals, wild pitches,
   double plays, sacrifice flies and extra bases at real rates; extra innings with a runner on second.
+- Long same-game parlays (over 6 picks, or a combination that came in under 30 times) don't get their chance by counting: `jointEst` in `nba.js` builds it up pick by pick. Against 180,000 to 240,000 games it is centred on the true discount; 9 in 10 prices were within about 15% for ten likely picks and within about 25% to 45% for ten mixed ones.
 - `sports.js` puts every sport behind one interface (keyed by the odds feed's sport).
 - `watch.js` lists a game's plays with the state after each one, for the watch room (browser only).
 

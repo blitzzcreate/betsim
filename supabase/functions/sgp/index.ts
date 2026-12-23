@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SPORTS } from "./sports.js";
 import { timeline, nowState } from "./watch.js";
+import { jointEst } from "./nba.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -31,7 +32,7 @@ export function stateNow(key: string, sum: any, espnHome?: string) {
 async function cash(parlay: number, combos: any[]) {
   const { data: all } = await db.from("parlay_legs").select("outcome_id,match_id,market_key,sel_label,sel_player,sel_point,odds").eq("parlay_id", parlay).eq("status", "pending");
   let done = 0;
-  for (const cb of combos.slice(0, 6)) {
+  for (const cb of combos) {
     const ids = [...new Set((cb.outcome_ids ?? []).map(Number))].sort((a: any, b: any) => a - b) as number[], mid = Number(cb.match_id);
     const legs = ids.map((id) => (all ?? []).find((l: any) => Number(l.outcome_id) === id && Number(l.match_id) === mid));
     if (legs.length < 2 || legs.some((l) => !l)) continue;
@@ -53,7 +54,7 @@ async function cash(parlay: number, combos: any[]) {
       if (L.every((l) => l.leg)) {
         const res = from ? P.simulate(game, 4000, { seed: 31, from }) : P.simulate(game, 6000, { seed: 31 }), hits = L.map((l) => P.legHits(res, l.leg));
         if (hits.every(Boolean)) {
-          row.tie = tieOf(hits.map((h: any) => P.chance(h)), P.jointChance(hits));
+          const each = hits.map((h: any) => P.chance(h)); row.tie = tieOf(each, jointEst(hits, each, P.jointChance(hits)).joint);
           const q = P.sgpPrice(res, L); row.ratio = q?.price ? Math.min(1, q.price / q.product) : null;
         }
       }
@@ -73,7 +74,7 @@ Deno.serve(async (req) => {
       return say(200, { done: await cash(Number(body.parlay), body.combos ?? []) });
     }
     const ids = [...new Set((outcomes ?? []).map(Number))].filter(Number.isFinite) as number[];
-    if (!player || ids.length < 2 || ids.length > 6) return say(400, { error: "A same-game parlay needs 2 to 6 picks" });
+    if (!player || ids.length < 2) return say(400, { error: "A same-game parlay needs at least 2 picks" });
     const { data: pl } = await db.from("players").select("id").eq("id", player).maybeSingle();
     if (!pl) return say(400, { error: "Player not found" });
     const { data: outs } = await db.from("outcomes").select("id,match_id,market_key,label,point,player,price,active,result").in("id", ids);
@@ -100,6 +101,7 @@ Deno.serve(async (req) => {
     if (bad) { const o: any = order.find((x: any) => x.id === bad.id); return say(400, { error: `${o.player ? o.player + " " : ""}${o.label} (${o.market_key.replaceAll("_", " ")}) can't be in a same-game parlay yet` }); }
     const res = P.simulate(game, 6000, { seed: 31 });
     const q = P.sgpPrice(res, legs);
+    if (q?.error) return say(409, { error: q.error });
     if (!q) return say(409, { error: "This game's model doesn't cover one of these players yet" });
     const expires = new Date(Date.now() + 120e3).toISOString();
     const { data: row, error } = await db.from("sgp_quotes").insert({ player_id: player, match_id: m.id, outcome_ids: ids, prices: legs.map(l => l.price), price: q.price,

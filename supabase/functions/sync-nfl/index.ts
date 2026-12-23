@@ -884,9 +884,10 @@ async function combos(c: any, id: number, calc: () => Promise<any>) {
   const list = (c?.need ?? []).filter((n: any) => n.market_key === "combo");
   if (!list.length) return c;
   // sgp only takes this from the server, so the key is sent as it is
-  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sgp`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
-    body: JSON.stringify({ action: "cash", parlay: id, combos: list.map((n: any) => ({ match_id: n.match_id, outcome_ids: n.outcome_ids })) }) });
-  if (!r.ok) return { ok: false, reason: "busy" };
+  // one game a call: playing a game out thousands of times takes most of what one call may compute
+  const ask = (n: any) => fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sgp`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+    body: JSON.stringify({ action: "cash", parlay: id, combos: [{ match_id: n.match_id, outcome_ids: n.outcome_ids }] }) });
+  for (const n of list) if (!(await ask(n)).ok && !(await ask(n)).ok) return { ok: false, reason: "busy" };
   c = await calc();
   return (c?.need ?? []).length && !["grading", "lost", "combo"].includes(c?.reason) ? { ok: false, reason: "busy" } : c;
 }

@@ -80,7 +80,8 @@ function hist(a) { const c = []; for (const v of a) c[v] = (c[v] || 0) + 1; retu
 export function sgpPrice(res, legs) {
   const hits = legs.map(l => M.legHits(res, l.leg));
   if (hits.some(h => !h)) return null;
-  const each = hits.map(M.chance), joint = M.jointChance(hits);
+  const each = hits.map(M.chance), e = M.jointEst(hits, each, M.jointChance(hits)); if (e.never) return { error: M.NEVER };
+  const joint = hits.length <= 6 && e.n >= 30 ? e.joint : M.safeJoint(e);
   const indep = each.reduce((a, b) => a * b, 1), lift = indep > 0 ? joint / indep : 1;
   const product = legs.reduce((a, l) => a * Number(l.price), 1);
   const price = Math.max(1.01, Math.min(product, (product / Math.max(lift, 1)) * 0.98));

@@ -2,7 +2,7 @@
 // moving up the way they do in real games, extra innings with a runner on second, no bottom of the ninth when the home side leads.
 // Like the other models it never sets a price: calibrate() makes the chances of the winner, the total and the main player lines the
 // market's own, so what the model adds is how picks move together and how chances change during a game. Constants: sim/README.md.
-import { rng, chance as M_chance, jointChance as M_joint } from './nba.js';
+import { rng, chance as M_chance, jointChance as M_joint, jointEst, safeJoint, NEVER } from './nba.js';
 import { pnorm } from './nbaprep.js';
 export { pnorm };
 export const chance = M_chance, jointChance = M_joint, LEAGUE = 'mlb';
@@ -188,8 +188,8 @@ export function dists(res) {
 // The same-game price: the real prices multiplied, brought down by how much more often the picks land together, 2% held back, never above the prices multiplied
 export function sgpPrice(res, legs) {
   const hits = legs.map(l => legHits(res, l.leg)); if (hits.some(h => !h)) return null;
-  const each = hits.map(chance), joint = jointChance(hits); if (joint * res.n < 4) return { error: 'These picks can hardly ever win together, so there’s no price for them' };
-  const safe = joint + Math.sqrt(joint * (1 - joint) / res.n), indep = each.reduce((a, b) => a * b, 1), lift = indep > 0 ? safe / indep : 1, product = legs.reduce((a, l) => a * Number(l.price), 1);
+  const each = hits.map(chance), exact = jointChance(hits), e = jointEst(hits, each, exact); if (e.never || (hits.length === 2 && e.n < 4)) return { error: NEVER };
+  const joint = e.joint, safe = hits.length <= 6 && e.n >= 30 ? joint + Math.sqrt(joint * (1 - joint) / res.n) : safeJoint(e), indep = each.reduce((a, b) => a * b, 1), lift = indep > 0 ? safe / indep : 1, product = legs.reduce((a, l) => a * Number(l.price), 1);
   const price = Math.max(1.01, Math.min(product, (product / Math.max(lift, 1)) * 0.98)), weakest = each.map((c, i) => ({ i, c })).sort((a, b) => a.c - b.c)[0]?.i ?? 0;
   return { price: Math.round(price * 1000) / 1000, product: Math.round(product * 1000) / 1000, joint, lift, each, weakest };
 }

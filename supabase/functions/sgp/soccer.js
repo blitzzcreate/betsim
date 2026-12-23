@@ -3,7 +3,7 @@
 // chances of each result and of the main total the market's own, and players' shares follow the books' lines where there are any,
 // so what the model adds is how picks move together and how chances change during a match. Constants: sim/README.md.
 // All match numbers are the 90 minutes plus stoppage time, as bets settle; extra time and shootouts aren't played.
-import { rng, chance as M_chance } from './nba.js';
+import { rng, chance as M_chance, jointEst, safeJoint, NEVER } from './nba.js';
 import { pnorm } from './nbaprep.js';
 export { pnorm };
 export const chance = M_chance, LEAGUE = 'soccer';
@@ -272,9 +272,9 @@ export function dists(res) {
 // never above the prices multiplied. Picks that never land together get no price.
 export function sgpPrice(res, legs) {
   const hits = legs.map(l => legHits(res, l.leg)); if (hits.some(h => !h)) return null;
-  const each = hits.map(chance), joint = jointChance(hits); if (joint * res.n < 4) return { error: 'These picks can hardly ever win together, so there’s no price for them' };
+  const each = hits.map(chance), exact = jointChance(hits), e = jointEst(hits, each, exact); if (e.never || (hits.length === 2 && e.n < 4)) return { error: NEVER };
   // a rare combination is counted from few matches: its chance is taken one standard error higher
-  const safe = joint + Math.sqrt(joint * (1 - joint) / res.n), indep = each.reduce((a, b) => a * b, 1), lift = indep > 0 ? safe / indep : 1, product = legs.reduce((a, l) => a * Number(l.price), 1);
+  const joint = e.joint, safe = hits.length <= 6 && e.n >= 30 ? joint + Math.sqrt(joint * (1 - joint) / res.n) : safeJoint(e), indep = each.reduce((a, b) => a * b, 1), lift = indep > 0 ? safe / indep : 1, product = legs.reduce((a, l) => a * Number(l.price), 1);
   const price = Math.max(1.01, Math.min(product, (product / Math.max(lift, 1)) * 0.98)), weakest = each.map((c, i) => ({ i, c })).sort((a, b) => a.c - b.c)[0]?.i ?? 0;
   return { price: Math.round(price * 1000) / 1000, product: Math.round(product * 1000) / 1000, joint, lift, each, weakest };
 }

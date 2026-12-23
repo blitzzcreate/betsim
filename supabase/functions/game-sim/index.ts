@@ -589,7 +589,7 @@ async function simBot() {
     if (!star) continue;
     const legs = [fav, star].map((o: any) => ({ id: o.id, price: Number(o.price), leg: A.legFor(o, m, ix) }));
     if (legs.some(l => !l.leg)) continue;
-    const q = A.sgpPrice(A.simulate(game, 6000, { seed: 31 }), legs); if (!q) continue;
+    const q = A.sgpPrice(A.simulate(game, 6000, { seed: 31 }), legs); if (!q?.price) continue;
     const { data: row, error } = await db.from("sgp_quotes").insert({ player_id: bot, match_id: m.id, outcome_ids: legs.map(l => l.id), prices: legs.map(l => l.price), price: q.price,
       p_joint: q.joint, lift: q.lift, legs: legs.map((l, i) => ({ id: l.id, chance: q.each[i] })), expires_at: new Date(Date.now() + 120e3).toISOString() }).select("id").single();
     if (error) throw error;

@@ -177,6 +177,29 @@ export function jointChance(hitsList) {
   return all / Math.max(all + dead, 1);
 }
 
+// The chance many picks all win. A long same-game parlay may not come in once in a few thousand games, so counting says little:
+// past 6 picks, or when it came in under 30 times, the chance is built up pick by pick instead, from the most likely down. Each
+// pick's chance given the ones before it is counted in the games they won, leaning on how it goes with each of them on its own
+// when few such games are left. Returns { joint, n: times it came in, never: they rule each other out }.
+export function jointEst(hits, each, exact) {
+  const N = hits[0].length, k = hits.length, seen = exact * N, ind = each.reduce((a, b) => a * b, 1);
+  if (seen < 4 && ind * N >= 40) return { joint: exact, n: seen, never: true };
+  if (k <= 6 && seen >= 30) return { joint: exact, n: seen };
+  const ord = each.map((c, i) => i).sort((a, b) => each[b] - each[a]), alive = new Uint8Array(N).fill(1), M = 30;
+  const lg = p => Math.log((p + 1e-6) / (1 - p + 1e-6)); let joint = 1;
+  ord.forEach((i, q) => {
+    const h = hits[i]; let na = 0, w = 0, x = 0;
+    for (let g = 0; g < N; g++) if (alive[g] && h[g] !== 2) { na++; if (h[g] === 1) w++; }
+    for (let z = 0; z < q; z++) { const o = hits[ord[z]]; let a = 0, b = 0; for (let g = 0; g < N; g++) if (o[g] === 1 && h[g] !== 2) { b++; if (h[g] === 1) a++; } x += lg(Math.min(1, (a + each[i]) / (b + 1))) - lg(each[i]); }
+    const lean = 1 / (1 + Math.exp(-(lg(each[i]) + 0.6 * x))); joint *= (w + M * lean) / (na + M);
+    for (let g = 0; g < N; g++) if (h[g] === 0) alive[g] = 0;
+  });
+  return { joint: Math.min(joint, ...each), n: seen };
+}
+// the same, taken a little higher for a price when it rests on few games
+export const safeJoint = e => e.joint * (1 + Math.max(0, 1 / Math.sqrt(e.n + 10) - 0.1));
+export const NEVER = 'These picks can hardly ever win together, so there’s no price for them';
+
 // inverse normal CDF (Acklam's approximation, good to ~1e-9)
 export function qnorm(p) {
   const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
