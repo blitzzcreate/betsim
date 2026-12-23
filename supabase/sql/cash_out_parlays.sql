@@ -90,8 +90,9 @@ begin
     -- what the regular sync last saw
     if o.active then oat := o.updated_at; oprice := o.price; oreason := null; odetail := null;
     else oat := coalesce(case when featured then r.odds_at else r.props_at end, o.updated_at); oprice := null; oreason := 'no_line'; odetail := null; end if;
-    -- a newer on-demand check wins
-    if cp.outcome_id is not null and cp.at >= oat then
+    -- a newer on-demand check wins, but a pick on the board at Kalshi's price keeps to Kalshi: a sportsbook's bigger margin would
+    -- make every pick look a little likelier than what was paid for it, which adds up over a long parlay
+    if cp.outcome_id is not null and cp.at >= oat and not (o.active and o.book = 'Kalshi' and cp.book is distinct from 'Kalshi') then
       oat := cp.at; oprice := cp.price; odetail := cp.detail; oreason := case when cp.price is null then coalesce(nullif(nullif(cp.reason, 'won'), 'lost'), 'no_line') end;
     end if;
     -- NFL season futures are refreshed by their own free sync every 10 minutes, so there is nothing to ask for on demand
@@ -160,6 +161,19 @@ as $function$
     join matches m on m.id = o.match_id
    where o.market_key = any(p_markets) and m.source in ('odds_api', 'futures') and m.status = 'open' and (p_match is null or m.id = p_match)
      and (p_sport is null or m.sport_key = p_sport)
+$function$;
+
+-- a sportsbook refresh doesn't replace what Kalshi's buyers just bid, or a pick just seen decided on the field
+create or replace function public.cash_store(p_rows jsonb) returns integer language sql security definer set search_path to 'public'
+as $function$
+  with x as (select * from jsonb_to_recordset(p_rows) as t(outcome_id bigint, price numeric, book text, reason text, detail text)),
+  u as (insert into cash_prices as c (outcome_id, price, book, reason, detail, at)
+          select outcome_id, price, book, reason, detail, now() from x
+        on conflict (outcome_id) do update set price = excluded.price, book = excluded.book, reason = excluded.reason, detail = excluded.detail, at = excluded.at
+          where coalesce(excluded.book, '') in ('Kalshi', 'ESPN')
+             or not coalesce((c.reason in ('won', 'lost') and c.at > now() - interval '10 minutes') or (c.book = 'Kalshi' and c.at > now() - interval '1 minute'), false)
+        returning 1)
+  select count(*)::int from u;
 $function$;
 
 -- every open parlay has a value, and cash_out() no longer refuses same-game ones. A cashed same-game parlay's "had you held

@@ -517,7 +517,7 @@ async function markDecided(parlay: number, games: number[]) {
     for (const o of outs ?? []) {
       const d = decidedNow(o, ctx, Number(comp.status?.period ?? 0));
       if (d) rows.push({ outcome_id: o.id, price: null, book: "ESPN", reason: d, detail: null });
-      else if ((was ?? []).some((w: any) => w.outcome_id === o.id)) rows.push({ outcome_id: o.id, price: null, book: null, reason: "no_line", detail: null }); // a score taken back
+      else if ((was ?? []).some((w: any) => w.outcome_id === o.id)) rows.push({ outcome_id: o.id, price: null, book: "ESPN", reason: "no_line", detail: null }); // a score taken back
     }
     if (rows.length) { const { error } = await db.rpc("cash_store", { p_rows: rows }); if (error) throw new Error(`cash_store: ${error.message}`); }
   }
