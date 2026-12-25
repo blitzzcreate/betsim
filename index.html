@@ -1056,6 +1056,7 @@
   .bltd{text-align:center}.bltd>small{font-size:13px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--warn)}.bltd>div:nth-child(2){display:grid;place-items:center;margin:14px 0}.bltd h2{margin:0;font-size:34px;line-height:1.02;text-transform:uppercase}.bltd p{font-size:14px;color:var(--muted)}.bltv{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0 4px}.bltv span:not(.dzav){display:flex;flex-direction:column;align-items:center;gap:4px}.bltv small{font-size:13px;color:var(--muted)}.bltv i{font-style:normal;font-size:28px;color:var(--muted)}.bltd.go>div:nth-child(2) svg{animation:beltin .7s var(--spring) both}@keyframes beltin{from{opacity:0;transform:scale(1.7) rotate(-6deg)}}
   @media (max-width:359px){.dzr>svg{display:none}.dzm h3{font-size:26px}}
   .odd.na.outp{visibility:visible;display:flex;align-items:center;justify-content:center;font:700 14px var(--num);letter-spacing:.5px;color:var(--danger);opacity:1}
+  .rstn{display:flex;align-items:center;gap:7px;margin:12px 0 0;font-size:13px;font-weight:600;color:var(--warn)}.rstn svg{flex:none}
 </style>
 </head>
 <body>
@@ -2833,7 +2834,7 @@ function renderProfile(){
       <p class="muted small" style="margin:10px 0 0">American: +150 wins $150 on a $100 bet; −150 means bet $150 to win $100. Decimal: your stake × the number is the total returned.</p></div>`;
   if (pg==='reset') return back + `<div class="card"><div class="muted small">Balance</div>
       <div class="cond" style="font-size:36px;margin:2px 0 12px">${money(S.player?.balance ?? 0)}</div>
-      <p class="muted small" style="margin:0 0 12px">Started with ${money(S.player?.starting_balance ?? 100)}. Starting over deletes every bet and resets your stats.</p>
+      <p class="muted small" style="margin:0 0 12px">Started with ${money(S.player?.starting_balance ?? 100)}. Starting over deletes every bet and resets your stats. Your profile will show that you reset.</p>
       <button class="btn ghost" id="resetAll" style="color:var(--danger)">Start over</button></div>`;
   const row = (k, label, val, cls='') => `<button class="srow ${cls}" data-ppage="${k}"><span>${label}</span><small>${esc(val)}</small><i aria-hidden="true">›</i></button>`;
   const n = ['kickoff','settled','lines','social'].filter(k=>S.push[k]).length, name = S.player?.name || 'Player';
@@ -3118,7 +3119,7 @@ function openStart(mode){
   $('#startTitle').textContent = welcome ? 'WELCOME TO BETSIM' : 'START OVER';
   $('#startText').innerHTML = welcome
     ? 'Bet on real odds in 8 sports with play money. How much do you want to start with?'
-    : '<span class="warn">This deletes all your bets, including open ones, and resets your stats.</span> Choose your new starting bankroll.';
+    : '<span class="warn">This deletes all your bets, including open ones, and resets your stats. Your profile will show that you reset.</span> Choose your new starting bankroll.';
   $('#startGo').textContent = welcome ? 'Start betting' : 'Reset bets & stats';
   $('#startCancel').style.display = welcome ? 'none' : 'block';
   $('#startAmt').value = Math.round(S.player?.starting_balance ?? 100);
@@ -6302,6 +6303,9 @@ function renderPrivacy(){
     <div class="cchips"><button class="on" data-prof="${esc(S.login)}">Preview my page</button><button id="profCopy" ${dis?'disabled':''}>Copy link</button></div>
     <p class="disclaimer">Picks stay hidden until kickoff so nobody can copy them. Switching the profile off hides the page from everyone except your friends straight away. Your balance is never shown.</p>`;
 }
+// a reset wipes every bet, so the profile says it happened
+const RESET_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 13"/></svg>';
+const resetNote = r => r?.n ? `<p class="rstn">${RESET_IC}<span>${r.n===1 ? 'Bets reset once' : r.n===2 ? 'Bets reset twice' : `Bets reset ${r.n} times`} · ${r.n===1 ? '' : 'last '}${r.approx ? 'by ' : ''}${etShort(r.at)}</span></p>` : '';
 function renderPub(){
   const back = '<button class="back" data-ppage="">‹ Profile</button>', P = Y.pub;
   if (P === undefined) return back + bones('chart');
@@ -6318,7 +6322,7 @@ function renderPub(){
   const acts = P.own || !S.login ? '' : `<div class="cchips" style="margin-top:10px">${isFr ? `<button class="on" data-chal="${esc(P.name)}">Challenge to a duel</button>` : sent ? '<button disabled>Request sent</button>' : `<button class="on" data-pfadd="${esc(P.name)}">Add friend</button>`}</div>`;
   const gv = P.graph?.length ? [100, ...P.graph.map(Number)] : null, end = gv ? gv.at(-1) - 100 : 0;
   const graph = gv && gv.length > 1 ? `${yLines([{ v:gv, col:'var(--accent-ink)', w:3 }], 100, `${P.name}’s bankroll over time`, 110)}<div class="pjr" style="border:0;padding:0;font-size:12px"><span>Start</span><span>Now · ${end>=0?'up':'down'} ${Math.abs(end).toFixed(1).replace('.0','')}% from the start</span></div>` : '';
-  const head = `<div class="card"><div class="lrow" style="border:0;padding:0"><span class="fav big" aria-hidden="true">${esc(P.name.slice(0,2).toUpperCase())}</span><span class="t"><b class="cond" style="font-size:24px;line-height:1">${esc(P.name.toUpperCase())}</b><small>Playing since ${new Date(P.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${P.n} settled bet${P.n===1?'':'s'}</small></span></div>${acts}${graph}</div>`;
+  const head = `<div class="card"><div class="lrow" style="border:0;padding:0"><span class="fav big" aria-hidden="true">${esc(P.name.slice(0,2).toUpperCase())}</span><span class="t"><b class="cond" style="font-size:24px;line-height:1">${esc(P.name.toUpperCase())}</b><small>Playing since ${new Date(P.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${P.n} settled bet${P.n===1?'':'s'}</small></span></div>${resetNote(P.resets)}${acts}${graph}</div>`;
   const n = (P.w ?? 0) + (P.l ?? 0), wr = n ? winPct(P)+'%' : '—';
   const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${recT(P)}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>${P.wagered != null ? wagCard(P) : ''}` : '';
   const badges = P.badges?.length ? `<div class="card"><div class="gcap">BADGES</div><div class="badges">${P.badges.filter(b=>BADGES[b]).map(b=>`<div><i>${BADGES[b][0]}</i><small>${BADGES[b][1]}</small></div>`).join('')}</div></div>` : '';
@@ -6330,7 +6334,7 @@ function renderPub(){
       return `<div class="lrow"><span class="t"><b>${esc(t.sel)} <span class="muted">${fmtOdds(p.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(p))}${p.stake != null ? ' · '+f$(Number(p.stake))+' stake' : ''}</small></span><b class="${stCls(p.status)}">${p.stake != null && (p.status==='won'||p.status==='lost') ? signedMoney(Number(p.payout)-Number(p.stake)) : stWord(p.status)}</b></div>`; }).join('')
       : '<p class="muted small" style="margin:6px 0 0">No picks to show yet. Picks appear after kickoff.</p>'}</div>` : '';
   const frs = P.friends?.length ? `<div class="card"><div class="gcap">FRIENDS</div><div class="cchips" style="margin-top:8px">${P.friends.map(f=>`<button data-prof="${esc(f)}">@${esc(f)}</button>`).join('')}</div></div>` : '';
-  return back + top + head + frNote + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A profile shows a username, record and picks after kickoff. It also shows the total wagered, never a balance, and the stake on each bet only if the player switched them on.</p>`;
+  return back + top + head + frNote + tiles + badges + cmp + both + picks + frs + `<p class="disclaimer">A profile shows a username, record, any resets, and picks after kickoff. It also shows the total wagered, never a balance, and the stake on each bet only if the player switched them on.</p>`;
 }
 
 async function yClick(t){
