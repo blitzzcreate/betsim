@@ -867,7 +867,7 @@
   .clsum{display:flex;align-items:center;gap:10px;font-size:13px;margin:0 2px 12px}.clsum .tris{display:flex;gap:2px;flex:none}
   .wkline .et span b{font-weight:700}.wkhead{padding:4px 2px 10px}.wkhead h2{margin:0;font-size:30px}
   .wkn{display:flex;align-items:center;gap:14px}.wkn>b{flex:none;width:118px;font-size:36px;line-height:1}.wkn>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wkn>span>small{font-size:12px;color:var(--muted);margin-bottom:6px}
-  .wls{display:flex;gap:3px;flex-wrap:wrap}.wl{width:18px;height:18px;border-radius:5px;box-sizing:border-box;display:grid;place-items:center;font:800 10px var(--num);font-style:normal}.wl.w{background:var(--good);color:var(--bg)}.wl.l{border:1px solid var(--danger);color:var(--danger)}
+  .wls{display:flex;gap:3px;flex-wrap:wrap}.wl{width:18px;height:18px;border-radius:5px;box-sizing:border-box;display:grid;place-items:center;font:800 10px var(--num);font-style:normal}.wl.t{background:var(--card2);color:var(--muted)}.wl.w{background:var(--good);color:var(--bg)}.wl.l{border:1px solid var(--danger);color:var(--danger)}
   .season .srank{display:flex;align-items:center;gap:14px;margin:10px 0 12px}.season .srank>div{display:flex;flex-direction:column}.season .srank b.cond{line-height:.95}.season .srank small{font-size:13px}
   .shield{flex:none}.shield path{fill:var(--bg);stroke:var(--tc,var(--line));stroke-width:4;stroke-linejoin:round}.shield text{fill:var(--tc,var(--muted));font:800 28px var(--num)}
   .sladder{display:flex;gap:4px;margin-top:14px}.sladder>div{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px}.sladder i{height:8px;border-radius:4px;background:var(--card2)}
@@ -1976,7 +1976,7 @@ async function loadBets1(){
   if (b.error) return toast(b.error.message);
   if (!sw.error) X.sw = Object.fromEntries((sw.data || []).map(v=>[(v.kind==='p' ? 'p' : '')+v.id, v]));
   S.cash = new Map((cv.data || []).map(v=>[String(v.id), v]));
-  // a cashed-out bet counts as a win if it returned at least the stake, otherwise a loss; x.cashed marks it
+  // a cashed-out bet is a tie in every record (isW, isL, tally). Its status here only says whether it made or lost money; x.cashed marks it
   const norm = x => x.status==='cashed' ? { ...x, cashed:true, status: Number(x.payout) >= Number(x.stake) ? 'won' : 'lost' } : x;
   const parlays = (p.data || []).map(x=>norm({ ...x, id: 'p'+x.id, legs: x.legs || [] }));
   S.bets = [...b.data.map(norm), ...parlays].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
@@ -2500,12 +2500,12 @@ async function loadBetChart(x){
 }
 function renderBets(){
   const b = S.bets;
-  const settled = b.filter(x=>x.status==='won'||x.status==='lost'), wins = settled.filter(x=>x.status==='won').length;
+  const settled = b.filter(isDone);
   const pl = settled.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0);
   const pending = b.filter(x=>x.status==='pending').reduce((a,x)=>a+Number(x.stake),0);
   const stats = `<div class="stats">
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
-    <div class="stat"><b>${settled.length?Math.round(wins/settled.length*100):0}%</b><small>Win rate</small></div>
+    <div class="stat"><b>${winPct(wlt(settled))}%</b><small>Win rate</small></div>
     <div class="stat"><b class="${pl>0?'pos':pl<0?'neg':''}">${sp(pl)}</b><small>Settled P/L</small></div></div>`;
   const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 100)}</div>`;
   const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
@@ -2606,8 +2606,8 @@ function renderGraphs(){
   const line = G.pts.map((p,j)=>`${G.x(j).toFixed(1)},${G.y(p.v).toFixed(1)}`).join(' ');
   const y0 = G.y(G.pts[0].v), area0 = `M${G.x(0)},${y0.toFixed(1)} L${line.replaceAll(' ',' L')} L${G.x(n-1)},${y0.toFixed(1)} Z`;
   G.dotCol = j => G.pts[j].v < G.pts[0].v ? 'var(--danger)' : 'var(--accent-ink)';
-  const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.status==='won'?'var(--accent-ink)':p.bet.status==='lost'?'var(--danger)':'var(--muted)';
-    return p.bet.status==='won' ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
+  const dots = n <= 41 ? G.pts.slice(1).map((p,j)=>{ const c=p.bet.cashed?'var(--muted)':p.bet.status==='won'?'var(--accent-ink)':p.bet.status==='lost'?'var(--danger)':'var(--muted)';
+    return isW(p.bet) ? `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>` : `<circle cx="${G.x(j+1)}" cy="${G.y(p.v)}" r="3.5" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`; }).join('') : '';
   const chart = `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Percent growth of your bankroll after each settled bet. Drag to explore.">
     <line x1="0" x2="${W}" y1="${G.y(G.pts[0].v)}" y2="${G.y(G.pts[0].v)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/>
     <defs><clipPath id="gUp"><rect x="0" y="0" width="${W}" height="${y0.toFixed(1)}"/></clipPath><clipPath id="gDn"><rect x="0" y="${y0.toFixed(1)}" width="${W}" height="${(H-y0).toFixed(1)}"/></clipPath></defs>
@@ -2619,15 +2619,15 @@ function renderGraphs(){
     <circle id="scrubDot" cx="${G.x(i)}" cy="${G.y(G.pts[i].v)}" r="6" fill="${G.dotCol(i)}" stroke="var(--bg)" stroke-width="3"/>
   </svg></div>`;
   const inRange = G.pts.slice(1).map(p=>p.bet);
-  const won = inRange.filter(b=>b.status==='won').length, lost = inRange.filter(b=>b.status==='lost').length;
+  const RT = wlt(inRange);
   const best = Math.max(0, ...inRange.map(b=>Number(b.payout)-Number(b.stake)));
-  const tiles = `<div class="tiles"><div class="tile"><b>${won}–${lost}</b><small>Record</small></div>
-    <div class="tile"><b>${won+lost?Math.round(won/(won+lost)*100):0}%</b><small>Win rate</small></div>
+  const tiles = `<div class="tiles"><div class="tile"><b>${recT(RT)}</b><small>Record</small></div>
+    <div class="tile"><b>${winPct(RT)}%</b><small>Win rate</small></div>
     <div class="tile"><b style="color:var(--accent-ink)">${best?sp(best):'—'}</b><small>Biggest win</small></div></div>`;
   const rows = G.pts.map((p,j)=>j).slice(1).reverse().map(j=>{
     const b = G.pts[j].bet, pl = Number(b.payout)-Number(b.stake);
     const t = b.legs ? { sel: `${b.legs.length}-pick parlay`, market: b.legs.map(l=>l.sel_player||l.sel_label).map(nick).join(', ') } : betTitle(b);
-    return `<button class="rrow ${j===S.scrub?'on':''}" data-pt="${j}"><span class="mk ${esc(b.status)}"></span>
+    return `<button class="rrow ${j===S.scrub?'on':''}" data-pt="${j}"><span class="mk ${b.cashed ? 'void' : esc(b.status)}"></span>
       <span class="t"><div>${esc(t.sel)} <span class="muted">${fmtOdds(b.odds)}</span></div><small>${esc(t.market)}${b.legs?'':' · '+esc(vs(b))} · ${new Date(G.pts[j].t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></span>
       <span class="a ${esc(b.status)}">${b.status==='void'?'Refunded':signedMoney(pl)}</span></button>`; });
   const shown = S.expanded.has('report') ? rows : rows.slice(0, 25);
@@ -2647,6 +2647,7 @@ function gRuns(G){ // peak, low, best win and winning / losing runs inside the r
   for (let j=1;j<n;j++){
     const b = pts[j].bet, pl = Number(b.payout)-Number(b.stake), k = b.status==='won' ? 'w' : b.status==='lost' ? 'l' : null;
     if (pl > 0 && (!best || pl > Number(pts[best].bet.payout)-Number(pts[best].bet.stake))) best = j;
+    if (b.cashed) continue; // a tie neither adds to a run nor ends it
     if (!k){ cur = null; continue; }
     cur = cur && cur.k===k ? { ...cur, n:cur.n+1, p:cur.p+pl, b:j } : { k, n:1, p:pl, a:j-1, b:j };
     if (cur.n > run[k].n) run[k] = cur;
@@ -2736,14 +2737,14 @@ function gCloseTrend(){ // 3A: share of the last 10 tracked bets that beat the c
 }
 function gTypes(G){ // 4B: one small graph per bet type, all on the same scale
   const bets = G.pts.slice(1).map(p=>p.bet), M = new Map();
-  bets.forEach((b, j)=>{ if (b.status==='void') return; const k = betType(b); if (!k) return; const a = M.get(k) ?? M.set(k, { k, w:0, l:0, pl:Array(bets.length).fill(0) }).get(k); b.status==='won' ? a.w++ : a.l++; a.pl[j] = Number(b.payout)-Number(b.stake); });
-  let ts = [...M.values()].sort((a,b)=>(b.w+b.l)-(a.w+a.l)); if (ts.length < 2 || bets.length < 6) return '';
-  if (ts.length > 5){ const rest = ts.slice(4); ts = [...ts.slice(0,4), { k:'Other', w:rest.reduce((a,t)=>a+t.w,0), l:rest.reduce((a,t)=>a+t.l,0), pl:bets.map((_,j)=>rest.reduce((a,t)=>a+t.pl[j],0)) }]; }
-  const cum = pl => { let v = 0; return [0, ...pl.map(p=>v+=p)]; }, all = { k:'All bets', w:ts.reduce((a,t)=>a+t.w,0), l:ts.reduce((a,t)=>a+t.l,0), c:cum(bets.map((_,j)=>ts.reduce((a,t)=>a+t.pl[j],0))) };
+  bets.forEach((b, j)=>{ if (b.status==='void') return; const k = betType(b); if (!k) return; const a = M.get(k) ?? M.set(k, { k, w:0, l:0, t:0, pl:Array(bets.length).fill(0) }).get(k); tally(a, b); a.pl[j] = Number(b.payout)-Number(b.stake); });
+  let ts = [...M.values()].sort((a,b)=>(b.w+b.l+b.t)-(a.w+a.l+a.t)); if (ts.length < 2 || bets.length < 6) return '';
+  if (ts.length > 5){ const rest = ts.slice(4); ts = [...ts.slice(0,4), { k:'Other', w:rest.reduce((a,t)=>a+t.w,0), l:rest.reduce((a,t)=>a+t.l,0), t:rest.reduce((a,t)=>a+t.t,0), pl:bets.map((_,j)=>rest.reduce((a,t)=>a+t.pl[j],0)) }]; }
+  const cum = pl => { let v = 0; return [0, ...pl.map(p=>v+=p)]; }, all = { k:'All bets', w:ts.reduce((a,t)=>a+t.w,0), l:ts.reduce((a,t)=>a+t.l,0), t:ts.reduce((a,t)=>a+t.t,0), c:cum(bets.map((_,j)=>ts.reduce((a,t)=>a+t.pl[j],0))) };
   const S_ = [all, ...ts.map(t=>({ ...t, c:cum(t.pl) }))], lo = Math.min(0, ...S_.flatMap(t=>t.c)), hi = Math.max(0, ...S_.flatMap(t=>t.c)), span = (hi-lo) || 1, W = 150, H = 60;
   const X = j => 2 + j*(W-4)/bets.length, Y = v => 5 + (hi-v)/span*(H-10);
   const mini = t => { const end = t.c[t.c.length-1], pts = t.c.map((v,j)=>`${X(j).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), id = 'yc' + (++yClipN), y0 = Y(0).toFixed(1), area = `M${X(0)},${y0} L${pts.replaceAll(' ',' L')} L${X(bets.length).toFixed(1)},${y0} Z`;
-    return `<div class="gmini"><div><span>${esc(t.k)}</span><b class="cond sw-${end>=0?'ok':'no'}">${pct1(end/G.base*100)}</b></div><small>${t.w}–${t.l} record</small>
+    return `<div class="gmini"><div><span>${esc(t.k)}</span><b class="cond sw-${end>=0?'ok':'no'}">${pct1(end/G.base*100)}</b></div><small>${recT(t)} record</small>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.k)}: running return, now ${pct1(end/G.base*100)}"><line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5"/>
       <clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath>
       ${['a','b'].map(k=>`<path d="${area}" fill="var(--${k==='a'?'accent-ink':'danger'})" fill-opacity=".12" clip-path="url(#${id}${k})"/><polyline points="${pts}" fill="none" stroke="var(--${k==='a'?'accent-ink':'danger'})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#${id}${k})"/>`).join('')}</svg></div>`; };
@@ -4021,7 +4022,7 @@ function insightData(){
   const done = S.bets.filter(x=>x.status==='won'||x.status==='lost');
   const agg = (list, keyFn) => { const m = new Map();
     for (const x of list){ const k = keyFn(x); if (!k) continue; const a = m.get(k) ?? m.set(k,{k,w:0,l:0,p:0,n:0}).get(k);
-      a.n++; x.status==='won' ? a.w++ : a.l++; a.p += Number(x.payout)-Number(x.stake); }
+      a.n++; tally(a, x); a.p += Number(x.payout)-Number(x.stake); }
     return [...m.values()]; };
   const types = agg(done, betType).sort((a,b)=>b.p-a.p);
   const teamOf = x => x.legs ? null : isFut(x) ? (futPerson(futOf(x.match_id)?.m) ? null : x.sel_player || x.sel_label) : [x.home, x.away].includes(x.sel_label) ? x.sel_label : [x.home, x.away].includes(x.sel_player) ? x.sel_player : null;
@@ -4030,10 +4031,10 @@ function insightData(){
   const singles = agg(done.filter(x=>!x.legs), ()=>'s')[0], parlays = agg(done.filter(x=>x.legs), ()=>'p')[0];
   const avg = done.length ? done.reduce((a,x)=>a+Number(x.stake),0)/done.length : 0;
   const big = agg(done.filter(x=>Number(x.stake) >= avg*1.5 && avg>0), ()=>'b')[0];
-  const bestOdds = Math.max(0, ...done.filter(x=>x.status==='won').map(x=>Number(x.odds)));
+  const bestOdds = Math.max(0, ...done.filter(isW).map(x=>Number(x.odds)));
   return { done, types, teams, fav: sides.find(s=>s.k==='fav'), dog: sides.find(s=>s.k==='dog'), singles, parlays, avg, big, bestOdds };
 }
-const rec = a => `${a.w}–${a.l}`, pct = a => Math.round(a.w/a.n*100)+'%', sm = n => signedMoney(Math.round(n));
+const rec = a => recT(a), pct = a => winPct(a)+'%', sm = n => signedMoney(Math.round(n));
 function renderInsights(){
   const D = insightData();
   if (!D.done.length) return '<div class="empty"><b>Nothing to analyze yet</b>Insights appear once your first bets are graded.<br><button class="btn ghost" data-tab="games">Today’s games ›</button></div>';
@@ -4046,7 +4047,7 @@ function renderInsights(){
   const teams = D.teams.length ? `<div class="card ins"><div class="lmh"><span>By team you bet on</span><span class="muted small">record · profit</span></div>${D.teams.map(t=>
     `<div class="trow">${badge(t.k)}<span class="cond">${esc(nick(t.k))}</span><small>${rec(t)}</small><b class="${t.p>0?'sw-ok':t.p<0?'sw-no':''}">${sp(t.p)}</b></div>`).join('')}</div>` : '';
   return insTable(D.done) + `<div class="tiles two">${tiles}</div>${teams}
-    <p class="disclaimer">Built from your settled bets. Refunded bets aren’t counted.</p>`;
+    <p class="disclaimer">Built from your settled bets. A cash out is a tie. Refunded bets aren’t counted.</p>`;
 }
 
 // ---------- reminders (web push) ----------
@@ -4701,18 +4702,19 @@ const LB_MIN = 5;
 async function xLoadLb(){ X.lb = await rpc('get_leaderboard', { p_player: pid, p_period: X.lbPeriod, p_league: null, p_friends: X.lbScope==='friends' }) ?? []; }
 function lbRank(rows, metric, scoped, prev){
   // profit is ranked as a percentage of each player's starting bankroll, since players start with different amounts
-  const g = r => prev ? { n:r.prev_n, staked:Number(r.prev_staked), profit:Number(r.prev_profit), w:0 } : { n:r.n, staked:Number(r.staked), profit:Number(r.profit), w:r.w }, st = r => Number(r.start) || 100;
-  const val = r => { const x=g(r); return metric==='profit' ? x.profit/st(r)*100 : metric==='roi' ? (x.staked ? x.profit/x.staked*100 : 0) : (x.n ? x.w/x.n*100 : 0); };
+  const g = r => prev ? { n:r.prev_n, staked:Number(r.prev_staked), profit:Number(r.prev_profit), w:0, l:0 } : { n:r.n, staked:Number(r.staked), profit:Number(r.profit), w:r.w, l:r.l }, st = r => Number(r.start) || 100;
+  const val = r => { const x=g(r); return metric==='profit' ? x.profit/st(r)*100 : metric==='roi' ? (x.staked ? x.profit/x.staked*100 : 0) : (x.w + x.l ? x.w/(x.w + x.l)*100 : 0); };
   const ok = r => metric==='profit' ? (scoped || g(r).n>=1) : g(r).n>=LB_MIN;
   return rows.filter(ok).map(r=>({ ...r, v:Math.round(val(r)*10)/10 })).sort((a,b)=>b.v-a.v || a.name.localeCompare(b.name));
 }
+const lbT = r => ({ w:r.w, l:r.l, t:r.n - r.w - r.l }); // the leaderboard's n counts every settled bet, cash outs too
 const pct1 = v => (v>0.05?'+':v<-0.05?'−':'')+Math.abs(v).toFixed(1)+'%';
 const lbVal = (v, metric) => metric==='win' ? Math.round(v)+'%' : pct1(v);
 const ptsGap = d => Math.abs(d).toFixed(1)+' pts';
 function lbList(rows, metric, scoped, from=0){
   const ranked = lbRank(rows, metric, scoped), was = metric==='win' ? [] : lbRank(rows, metric, scoped, true).map(r=>r.name);
   return ranked.slice(from, LB_TOP).map((r,i)=>{ const k=i+from, p=was.indexOf(r.name), d = p<0 || !r.prev_n ? 0 : p-k;
-    return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}${r.me?' · you':''}</button><small>${r.w}–${r.l} · ${r.n} bet${r.n===1?'':'s'}</small></span>
+    return `<div class="lrow ${r.me?'me':''}"><span class="rk">${k+1}</span>${fav(r.name, r.me)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}${r.me?' · you':''}</button><small>${recT(lbT(r))} · ${r.n} bet${r.n===1?'':'s'}</small></span>
       ${d ? `<i class="mvd ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</i>` : ''}${pm(metric==='win' ? 0 : r.v, lbVal(r.v, metric))}</div>`; }).join('');
 }
 // periods: seasons differ between sports, so the board runs over all time, the calendar month or the week
@@ -4823,7 +4825,7 @@ function dzSpark(r){
 const dzMove = r => r.up == null ? ['New this week', ''] : r.up > 0 ? [`Up ${r.up} place${r.up===1 ? '' : 's'}`, 'sw-ok'] : r.up < 0 ? [`Down ${-r.up} place${r.up===-1 ? '' : 's'}`, 'sw-no'] : ['Holding', ''];
 function dzBoard(){
   const all = X.lbPeriod==='all', L = all ? X.dz.rows.filter(r=>r.pos<=10 || r.me) : X.lb ? lbRanked().filter(r=>r.pos<=10 || r.me) : null, belt = X.dz.belt;
-  const row = r => { const d = all ? r : { ...r, ret:r.v }, mv = all ? dzMove(r) : [`${r.w}–${r.l} record`, ''];
+  const row = r => { const d = all ? r : { ...r, ret:r.v }, mv = all ? dzMove(r) : [`${recT(lbT(r))} record`, ''];
     return `<button class="dzr ${r.me ? 'me' : ''}" ${dzRow(r.name) ? `data-pcard="${esc(r.name)}"` : `data-prof="${esc(r.name)}"`}><i class="cond">${r.pos}</i>${dzAv(r.name)}<span class="a"><b>${dzWho(r)}</b><small class="${mv[1]}">${mv[0]}</small></span>${all ? dzSpark(r) : ''}
       <span class="m">${all ? `<span><small>${dzMoney(r.start)} →</small> <b class="cond">${dzMoney(r.now)}</b></span>` : `<b class="cond">${signedMoney(Number(r.profit))}</b>`}<em class="${dzCls(d.ret)}">${pct1(d.ret)}</em></span></button>`; };
   return dzHead('Leaders', 'leaders', 'Top 100', all ? 'Starting money → now' : `Won or lost ${X.lbPeriod==='week' ? 'this week' : 'this month'}`) + xseg(LB_PER, X.lbPeriod, 'lbp')
@@ -4860,8 +4862,8 @@ const AWI = { win:'<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3
 const dzSel = a => a.n > 1 ? (a.n===2 ? a.sel.teams.map(x=>nick(x)).join(' + ') + ' parlay' : `${a.n}-pick parlay`) : dzPick(a.sel);
 const dzPick = x => { const td = /anytime_td/.test(x.market_key), t = fullSel({ market_key:x.market_key, label:x.sel_label, player:x.sel_player, point:x.sel_point }); return td && x.sel_player ? `${x.sel_player} touchdown` : t; };
 function dzAwards(){
-  const A = X.dz.awards; if (A.length < 2) return ''; const w = X.dz.week, f = { win:['Biggest win', a=>signedMoney(Number(a.amount))], long:['Longest shot', a=>fmtOdds(a.odds)], record:['Best record', a=>`${a.w}–${a.l}`], bold:['Boldest try', a=>fmtOdds(a.odds)], climb:['Biggest climb', a=>`${a.from - a.to} place${a.from - a.to===1 ? '' : 's'}`] };
-  const sub = a => a.k==='record' ? `${a.w + a.l} bets, ${a.w} winners` : a.k==='climb' ? `${ord(a.from)} to ${ord(a.to)}` : dzSel(a) + (a.k==='bold' ? '. Lost.' : ''), big = A.length % 2;
+  const A = X.dz.awards; if (A.length < 2) return ''; const w = X.dz.week, f = { win:['Biggest win', a=>signedMoney(Number(a.amount))], long:['Longest shot', a=>fmtOdds(a.odds)], record:['Best record', recT], bold:['Boldest try', a=>fmtOdds(a.odds)], climb:['Biggest climb', a=>`${a.from - a.to} place${a.from - a.to===1 ? '' : 's'}`] };
+  const sub = a => a.k==='record' ? `${a.w + a.l + (a.t || 0)} bets, ${a.w} winners` : a.k==='climb' ? `${ord(a.from)} to ${ord(a.to)}` : dzSel(a) + (a.k==='bold' ? '. Lost.' : ''), big = A.length % 2;
   return dzHead('Weekly awards', '', '', `${etShort(w.from)} to ${etShort(w.to)}`) + `<div class="dza">${A.map((a, i)=>`<button class="${big && !i ? 'big' : ''}" ${dzRow(a.name) ? `data-pcard="${esc(a.name)}"` : `data-prof="${esc(a.name)}"`}><span><svg viewBox="0 0 24 24" aria-hidden="true">${AWI[a.k]}</svg>${f[a.k][0]}</span><b class="cond">${f[a.k][1](a)}</b><em>${dzAv(a.name, 26)}${dzWho(a)}</em><small>${esc(sub(a))}</small></button>`).join('')}</div>`;
 }
 // ---- big moments: the best win, the biggest miss and one more, then a friend's pick that is still open ----
@@ -4895,7 +4897,7 @@ function playerCard(name){
   const r = dzRow(name); if (!r) return openProfile(name); const me = X.dz.rows.find(x=>x.me), n = r.w + r.l, box = (k, v, c = '') => `<div><small>${k}</small><b class="${c}">${v}</b></div>`;
   const g = r.days?.length ? yLines([{ v:[100, ...r.days.map(d=>100 + Number(d[1]))], col:dzInk(name), w:3 }], 100, `${name}’s money over time, from the start to now`, 110) : '<p class="muted small">This player keeps their graph private.</p>';
   const fr = r.fr, line = !me || r.me ? '' : r.now/r.start > me.now/me.start ? `You trail by ${dzGap(r, me, me)}` : `You lead by ${dzGap(r, me, me)}`;
-  openDlg(`<div class="pcard"><div class="dzhd">${dzAv(name, 56)}<span><h2 class="cond">${r.me ? 'YOU' : esc(name)}</h2><small>${ord(r.pos)} all time · ${r.w}–${r.l}</small></span><b class="cond ${dzCls(r.ret)}">${pct1(r.ret)}</b></div>
+  openDlg(`<div class="pcard"><div class="dzhd">${dzAv(name, 56)}<span><h2 class="cond">${r.me ? 'YOU' : esc(name)}</h2><small>${ord(r.pos)} all time · ${recT(r)}</small></span><b class="cond ${dzCls(r.ret)}">${pct1(r.ret)}</b></div>
     <p class="pcm">${dzMoney(r.start)} → <b>${dzMoney(r.now)}</b></p>${g}<div class="pcs">${box('Best win', r.best > 0 ? '+' + money(r.best).replace('.00', '') : '—', r.best > 0 ? 'sw-ok' : '')}${r.avg != null ? box('Average bet', money(r.avg)) : box('Win rate', n ? Math.round(r.w/n*100) + '%' : '—')}${box('Longest hit', r.long ? fmtOdds(r.long) : '—')}</div>
     ${line ? `<p class="pcl">${line}</p>` : ''}${r.me || !S.login ? '' : fr ? `<button class="btn" data-chal="${esc(name)}">Challenge</button>` : `<button class="btn" data-pfadd="${esc(name)}">Add friend</button>`}<button class="btn ghost" data-prof="${esc(name)}" style="margin-top:8px">Full profile</button><button class="btn ghost" id="dlgClose" style="margin-top:8px">Close</button></div>`);
 }
@@ -4969,7 +4971,7 @@ function renderFriends(){
       `<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>wants to be friends</small></span><button class="mini on" data-fracc="${esc(n)}">Accept</button><button class="mini" data-frdel="${esc(n)}" aria-label="Decline">✕</button></div>`).join('')}</div>` : ''}
     ${duels.length ? `<div class="card"><div class="lmh"><span>Duels</span><span class="muted small">${duels.filter(d=>d.status==='active').length} live</span></div>${duels.map(duelLine).join('')}</div>` : ''}
     <div class="card"><div class="lmh"><span>Friends</span><span class="muted small">${f.friends.length}</span></div>${f.friends.length ? f.friends.map(r=>
-      `<div class="lrow">${fav(r.name)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}</button><small>${r.open} open bet${r.open===1?'':'s'} · ${r.w}–${r.l} this week · <span class="${r.ret>0?'pos':r.ret<0?'neg':''}">${pct1(Number(r.ret ?? 0))}</span></small></span>
+      `<div class="lrow">${fav(r.name)}<span class="t"><button class="plink" data-prof="${esc(r.name)}">${esc(r.name)}</button><small>${r.open} open bet${r.open===1?'':'s'} · ${recT(r)} this week · <span class="${r.ret>0?'pos':r.ret<0?'neg':''}">${pct1(Number(r.ret ?? 0))}</span></small></span>
         <button class="mini on" data-chal="${esc(r.name)}">Challenge</button><button class="mini" data-frrm="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">✕</button></div>`).join('')
       : '<p class="muted small" style="margin:6px 0 0">No friends yet. Add someone by their username.</p>'}
       ${f.outgoing.map(n=>`<div class="lrow">${fav(n)}<span class="t"><b>${esc(n)}</b><small>Request sent</small></span></div>`).join('')}</div>
@@ -5198,13 +5200,13 @@ function openNote(id){
 }
 function xTagInsights(){
   const done = S.bets.filter(x=>(x.status==='won'||x.status==='lost')), m = new Map();
-  for (const x of done) for (const t of x.tags || []){ const a = m.get(t) ?? m.set(t,{k:t,w:0,l:0,n:0,p:0}).get(t); a.n++; x.status==='won' ? a.w++ : a.l++; a.p += Number(x.payout)-Number(x.stake); }
+  for (const x of done) for (const t of x.tags || []){ const a = m.get(t) ?? m.set(t,{k:t,w:0,l:0,n:0,p:0}).get(t); a.n++; tally(a, x); a.p += Number(x.payout)-Number(x.stake); }
   const notes = done.filter(x=>x.note).slice(0,3);
   if (!m.size && !notes.length) return '';
   const tags = [...m.values()].sort((a,b)=>b.p-a.p), mx = Math.max(1, ...tags.map(t=>Math.abs(t.p))), best = tags[0], worst = tags.at(-1);
   const say = best && best.p>0 && best.n>=3 ? `<div class="say"><b>Your “${esc(best.k)}” bets are carrying you</b><small>${best.w} wins from ${best.n}, up ${spa(best.p)}.${worst!==best && worst.p<0 ? ` “${esc(worst.k)}” bets are ${worst.w} from ${worst.n}, down ${spa(worst.p)}.` : ''}</small></div>` : '';
   return insTags(done)
-    + (notes.length ? `<div class="card ins"><div class="lmh"><span>Recent notes</span></div>${notes.map(x=>`<div class="lrow"><span class="t"><b>“${esc(x.note)}”</b><small>${esc(x.legs ? x.legs.length+'-pick parlay' : betTitle(x).sel)} · ${x.status==='won'?'Won':'Lost'}</small></span>${pm(Number(x.payout)-Number(x.stake))}</div>`).join('')}</div>` : '');
+    + (notes.length ? `<div class="card ins"><div class="lmh"><span>Recent notes</span></div>${notes.map(x=>`<div class="lrow"><span class="t"><b>“${esc(x.note)}”</b><small>${esc(x.legs ? x.legs.length+'-pick parlay' : betTitle(x).sel)} · ${x.cashed ? 'Cashed out' : x.status==='won'?'Won':'Lost'}</small></span>${pm(Number(x.payout)-Number(x.stake))}</div>`).join('')}</div>` : '');
 }
 
 // ----- 13. game info from ESPN -----
@@ -6066,7 +6068,7 @@ function weekStats(from, to){
 }
 function chaseFinding(){
   const b = S.bets.slice().sort((a,c)=>new Date(a.created_at)-new Date(c.created_at)); if (b.length<6) return null;
-  const avg = b.reduce((a,x)=>a+Number(x.stake),0)/b.length, after = b.filter((x,i)=>i>0 && b[i-1].status==='lost'); if (after.length<3) return null;
+  const avg = b.reduce((a,x)=>a+Number(x.stake),0)/b.length, after = b.filter((x,i)=>i>0 && isL(b[i-1])); if (after.length<3) return null;
   const aft = after.reduce((a,x)=>a+Number(x.stake),0)/after.length, f = v => money(v).replace('.00','');
   return aft > avg*1.25 ? ['You stake more after a loss', `Your average bet is ${f(avg)}. Right after a loss it’s ${f(aft)}. Chasing losses is the most common way a bankroll runs out.`]
     : ['Your stakes stay steady after a loss', `Your average bet is ${f(avg)}; right after a loss it’s ${f(aft)}. That’s the disciplined way to play.`];
@@ -6164,10 +6166,10 @@ function xSizing(){
   const done = S.bets.filter(x=>x.status==='won'||x.status==='lost').sort((a,b)=>gTime(a)-gTime(b)); if (done.length < 10) return '';
   const avg = done.reduce((a,x)=>a+Number(x.stake),0)/done.length, F = Math.round(avg*100)/100, pl = x => Number(x.payout)-Number(x.stake);
   let y = 0, fl = 0; const Yv = [0], Fv = [0];
-  for (const x of done){ y += pl(x); fl += x.status==='won' ? F*(Number(x.odds)-1) : -F; Yv.push(y); Fv.push(fl); }
+  for (const x of done){ y += pl(x); fl += x.cashed ? F*pl(x)/Number(x.stake) : x.status==='won' ? F*(Number(x.odds)-1) : -F; Yv.push(y); Fv.push(fl); }
   const d = y - fl, lo = avg*0.75, hi = avg*1.5;
   const B = [['Under '+f$(lo), x=>Number(x.stake) < lo], [`${f$(lo)} to ${f$(hi)}`, x=>Number(x.stake) >= lo && Number(x.stake) <= hi], ['Over '+f$(hi), x=>Number(x.stake) > hi]]
-    .map(([k, fn])=>{ const b = done.filter(fn), w = b.filter(x=>x.status==='won').length; return { k, n:b.length, w, wr: b.length ? Math.round(w/b.length*100) : 0, p: b.reduce((a,x)=>a+pl(x),0) }; });
+    .map(([k, fn])=>{ const b = done.filter(fn), q = wlt(b); return { k, n:b.length, w:q.w, wr: winPct(q), p: b.reduce((a,x)=>a+pl(x),0) }; });
   const rows = B.filter(b=>b.n).map(b=>`<div class="szr"><span><b>${b.k}</b><small>${b.n} bet${b.n===1?'':'s'}</small></span><span><span class="popbar"><i style="width:${b.wr}%;background:var(--up)"></i></span><small>${b.wr}% won</small></span><b class="${b.p>=0?'sw-ok':'sw-no'}">${sp(b.p)}</b></div>`).join('');
   const sm_ = B[0], bg = B[2];
   const say = sm_.n>=3 && bg.n>=3 ? (bg.wr > sm_.wr ? ['Your big bets are your best bets', `You won ${bg.wr}% of bets over ${f$(hi)} and ${sm_.wr}% of bets under ${f$(lo)}. Sizing up when you are confident has paid off so far, but ${bg.n} bets is a small sample.`]
@@ -6202,26 +6204,26 @@ function recapData(){
   const R = weekRange(), from = new Date(R.from + 'T12:00:00Z'), inW = t => etDate(t) >= R.from && etDate(t) <= R.to; // the same week as the leaderboard and the digest
   const pl = x => Number(x.payout)-Number(x.stake);
   const b = weekBets(R).sort((a,c)=>gTime(a)-gTime(c)); if (!b.length) return null;
-  const w = b.filter(x=>x.status==='won').length, profit = b.reduce((a,x)=>a+pl(x),0), staked = b.reduce((a,x)=>a+Number(x.stake),0);
+  const q = wlt(b), profit = b.reduce((a,x)=>a+pl(x),0), staked = b.reduce((a,x)=>a+Number(x.stake),0);
   const before = S.bets.filter(x=>['won','lost','void'].includes(x.status) && etDate(gTime(x)) < R.from).reduce((a,x)=>a+pl(x), Number(S.player?.starting_balance ?? 100));
   const days = Array(7).fill(0); for (const x of b) days[Math.max(0, Math.min(6, Math.round((new Date(etDate(gTime(x)) + 'T12:00:00Z') - from)/864e5)))] += pl(x);
   const best = b.reduce((a,x)=>pl(x) > pl(a) ? x : a), cl = b.map(clv).filter(Boolean);
   const bb = (S.bot?.bets || []).filter(x=>(x.status==='won'||x.status==='lost') && x.settled_at && inW(new Date(x.settled_at).getTime()));
   const bot = bb.length ? { name:S.bot.name, w:bb.filter(x=>x.status==='won').length, l:bb.filter(x=>x.status==='lost').length, ret: bb.reduce((a,x)=>a+pl(x),0)/Number(S.bot.start || 100)*100 } : null;
   const dd = d => d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  return { key: R.to, label: `${dd(from)} to ${dd(new Date(R.to + 'T12:00:00Z'))}`, from, n:b.length, w, l:b.length-w, profit, staked, ret: before > 0 ? profit/before*100 : 0, days, best, bestPl: pl(best), cl: cl.length, beat: cl.filter(c=>c.r>0).length, bot };
+  return { key: R.to, label: `${dd(from)} to ${dd(new Date(R.to + 'T12:00:00Z'))}`, from, n:b.length, ...q, profit, staked, ret: before > 0 ? profit/before*100 : 0, days, best, bestPl: pl(best), cl: cl.length, beat: cl.filter(c=>c.r>0).length, bot };
 }
 const recapTitle = x => x.legs ? `${x.legs.length}-pick parlay` : betTitle(x).sel;
 function yRecapBanner(){
   const R = recapData(); if (!R || store.get('betsim_recap_seen')===R.key) return '';
-  return `<div class="recapb"><button class="go" data-recap="open"><b>Your week in review is ready</b><small>${esc(R.label)} · ${R.w}–${R.l}, ${sm(R.profit)}</small></button><button class="x2" data-recap="x" aria-label="Dismiss recap">✕</button></div>`;
+  return `<div class="recapb"><button class="go" data-recap="open"><b>Your week in review is ready</b><small>${esc(R.label)} · ${recT(R)}, ${sm(R.profit)}</small></button><button class="x2" data-recap="x" aria-label="Dismiss recap">✕</button></div>`;
 }
 function storyCards(R){
   const pos = v => v>=0 ? 'sw-ok' : 'sw-no', mx = Math.max(1, ...R.days.map(Math.abs)), dn = i => new Date(R.from.getTime()+i*864e5).toLocaleDateString(undefined,{weekday:'short'});
   const bars = `<svg viewBox="0 0 300 90" role="img" aria-label="Profit for each day of the week" style="display:block;width:100%;height:auto;margin-top:10px"><line x1="0" x2="300" y1="38" y2="38" stroke="var(--line)"/>${R.days.map((v,i)=>{ const h = Math.abs(v)/mx*30, x = 8+i*42;
     return (v ? `<rect x="${x}" y="${v>0 ? 38-h : 40}" width="30" height="${Math.max(2, h-2).toFixed(1)}" rx="4" fill="var(${v>0?'--accent-ink':'--danger'})"/>` : '') + `<text x="${x+15}" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">${dn(i)}</text>`; }).join('')}</svg>`;
   const c = clv(R.best), out = [];
-  out.push(`<div class="k">YOUR RECORD</div><div class="big">${R.w}–${R.l}</div><p>${R.n} bet${R.n===1?'':'s'} settled this week and you won ${Math.round(R.w/R.n*100)}% of them.</p>`);
+  out.push(`<div class="k">YOUR RECORD</div><div class="big">${recT(R)}</div><p>${R.n} bet${R.n===1?'':'s'} settled this week${R.w + R.l ? ` and you won ${winPct(R)}% of ${R.t ? 'the ones you didn’t cash out' : 'them'}` : ''}.</p>`);
   out.push(`<div class="k">${R.profit>=0 ? 'YOU FINISHED UP' : 'YOU FINISHED DOWN'}</div><div class="big ${pos(R.profit)}">${signedMoney(Math.round(R.profit*100)/100)}</div><p>${pctTxt(R.ret)} on your bankroll, from ${f$(R.staked)} staked.</p>${bars}`);
   if (R.bestPl > 0) out.push(`<div class="k">YOUR BEST CALL</div><div class="t">${esc(recapTitle(R.best))}</div><div class="big sw-ok">${signedMoney(Math.round(R.bestPl*100)/100)}</div><p>${c ? `You took <b>${esc(c.you)}</b>. It closed at <b>${esc(c.close)}</b>${c.r>0 ? ', so you beat the closing line too' : ''}.` : `At ${fmtOdds(R.best.odds)}${R.best.legs ? '' : ' · '+esc(vs(R.best))}.`}</p>`);
   if (R.bot){ const ah = R.ret >= R.bot.ret; out.push(`<div class="k">YOU VS ${esc(R.bot.name.toUpperCase())}</div><div class="t">${ah ? 'You won the week' : 'The bot won the week'}</div><div class="big ${ah?'sw-ok':'sw-no'}">${pctTxt(R.ret)}</div><p>The bot went ${R.bot.w}–${R.bot.l} for <b>${pctTxt(R.bot.ret)}</b> on its bankroll.${R.cl ? ` You beat the closing line on ${R.beat} of ${R.cl} tracked bets.` : ''}</p>`); }
@@ -6238,7 +6240,7 @@ function drawRecap(R){
   g.textAlign = 'left'; g.fillStyle = TX; g.font = '600 '+T(46); g.fillText(S.login ? '@'+S.login : (S.player?.name || 'Player'), 84, 240);
   const v = o.dollars ? R.profit : R.ret; g.fillStyle = v >= 0 ? GR : RD; g.font = F(800, 250); g.fillText(o.dollars ? signedMoney(Math.round(R.profit*100)/100) : pctTxt(R.ret), 76, 500);
   g.fillStyle = MU; g.font = T(40); g.fillText(o.dollars ? 'profit this week' : 'return this week', 84, 570);
-  const tiles = [['Record', `${R.w}–${R.l}`], R.cl ? ['Beat the close', `${R.beat} of ${R.cl}`] : ['Win rate', Math.round(R.w/R.n*100)+'%'],
+  const tiles = [['Record', recT(R)], R.cl ? ['Beat the close', `${R.beat} of ${R.cl}`] : ['Win rate', winPct(R)+'%'],
     o.bot && R.bot ? ['vs '+botShort(R.bot.name), R.ret >= R.bot.ret ? 'Ahead' : 'Behind'] : ['Bets', String(R.n)]];
   tiles.forEach(([k, val], i)=>{ const x = 84 + i*312, w = 288; rr(x, 640, w, 190, 28); g.fillStyle = '#1A1C21'; g.fill(); g.textAlign = 'center'; g.fillStyle = TX; g.font = F(700, 84); g.fillText(val, x+w/2, 740); g.fillStyle = MU; g.font = T(30); g.fillText(k, x+w/2, 795); });
   g.textAlign = 'left';
@@ -6253,7 +6255,7 @@ function openStory(i){
   if (body==='share'){
     const c = drawRecap(R), o = Y.shareOpt; S.shareBlob = null; c.toBlob(b=>{ S.shareBlob = b; }, 'image/png');
     const sw = (k, t, s) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${o[k]?'on':''}" role="switch" aria-checked="${o[k]}" aria-label="${t}" data-ropt="${k}"><i></i></button></div>`;
-    body = `<img class="recimg" src="${c.toDataURL('image/png')}" alt="Recap image: ${R.w} wins, ${R.l} losses, ${o.dollars ? signedMoney(Math.round(R.profit*100)/100) : pctTxt(R.ret)+' return'} for ${esc(R.label)}.">
+    body = `<img class="recimg" src="${c.toDataURL('image/png')}" alt="Recap image: ${R.w} wins, ${R.l} losses, ${R.t ? `${R.t} cashed out, ` : ''}${o.dollars ? signedMoney(Math.round(R.profit*100)/100) : pctTxt(R.ret)+' return'} for ${esc(R.label)}.">
       ${sw('dollars','Dollar amounts','Off shows percentages only')}${sw('best','Best call','Your top bet of the week')}${R.bot ? sw('bot','Result against the bot', esc(R.bot.name)) : ''}
       <div class="cchips" style="margin-top:10px"><button class="on" id="recShare">Share</button><button id="recSave">Save image</button><button id="recCopy">Copy link</button></div>`;
   }
@@ -6272,9 +6274,9 @@ async function openProfile(name){
   if (S.ppage==='pub') render();
 }
 function myStats(){
-  const done = S.bets.filter(x=>x.status==='won'||x.status==='lost'), w = done.filter(x=>x.status==='won').length, st = Number(S.player?.starting_balance ?? 100);
+  const done = S.bets.filter(isDone), st = Number(S.player?.starting_balance ?? 100);
   const m = new Map(); for (const x of done) m.set(betType(x), (m.get(betType(x)) || 0) + 1);
-  return { w, l: done.length-w, n: done.length, ret: st > 0 ? done.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0)/st*100 : 0, fav: [...m].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—' };
+  return { ...wlt(done), n: done.length, ret: st > 0 ? done.reduce((a,x)=>a+Number(x.payout)-Number(x.stake),0)/st*100 : 0, fav: [...m].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—' };
 }
 // every stake ever placed (open bets too, refunds not), and the return on the settled ones; get_profile counts it the same way
 function myWagered(){
@@ -6290,7 +6292,7 @@ function renderPrivacy(){
   if (!Y.prefs) return back + bones();
   const P = Y.prefs, me = myStats(), dis = !P.is_public, nf = X.fr?.friends.length;
   const sw = (k, t, s, off) => `<div class="swrow"><div><b>${t}</b><small>${s}</small></div><button class="sw ${P[k]?'on':''}" role="switch" aria-checked="${!!P[k]}" aria-label="${t}" data-pp="${k}" ${off?'disabled':''}><i></i></button></div>`;
-  return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${me.w}–${me.l} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
+  return back + `<div class="card"><div class="lrow" style="border:0;padding:0">${fav(S.login, true)}<span class="t"><b>@${esc(S.login)}</b><small>${recT(me)} · ${pctTxt(me.ret)} return</small></span><span class="xpill ${P.is_public?'sw-ok':''}">${P.is_public?'Public':'Private'}</span></div></div>
     <div class="card">${sw('is_public','Public profile','Anyone with your link can see the items you switch on').replace('swrow"','swrow" style="border-top:0"')}</div>
     ${dis ? `<div class="card frnote">${visIc('people', 20)}<span><small>${nf ? `Your ${nf} friend${nf===1?'':'s'} can` : 'Friends you accept can'} see your profile even while it is private.</small></span></div>` : ''}
     <div class="card"><div class="lmh"><span>${dis ? 'What your friends can see' : 'What others can see'}</span></div>${sw('show_record','Record and return','Wins, losses, percentage return, total wagered and badges')}${sw('show_graph','Bankroll graph','Shape only, no dollar amounts')}${sw('show_picks','Picks','Shown after the game kicks off')}${sw('show_stakes','Stake sizes','How much you put on each bet',!P.show_picks)}${sw('show_friends','Friends','Usernames of your friends')}</div>
@@ -6314,12 +6316,12 @@ function renderPub(){
   const gv = P.graph?.length ? [100, ...P.graph.map(Number)] : null, end = gv ? gv.at(-1) - 100 : 0;
   const graph = gv && gv.length > 1 ? `${yLines([{ v:gv, col:'var(--accent-ink)', w:3 }], 100, `${P.name}’s bankroll over time`, 110)}<div class="pjr" style="border:0;padding:0;font-size:12px"><span>Start</span><span>Now · ${end>=0?'up':'down'} ${Math.abs(end).toFixed(1).replace('.0','')}% from the start</span></div>` : '';
   const head = `<div class="card"><div class="lrow" style="border:0;padding:0"><span class="fav big" aria-hidden="true">${esc(P.name.slice(0,2).toUpperCase())}</span><span class="t"><b class="cond" style="font-size:24px;line-height:1">${esc(P.name.toUpperCase())}</b><small>Playing since ${new Date(P.since).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${P.n} settled bet${P.n===1?'':'s'}</small></span></div>${acts}${graph}</div>`;
-  const n = (P.w ?? 0) + (P.l ?? 0), wr = n ? Math.round(P.w/n*100)+'%' : '—';
-  const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${P.w}–${P.l}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>${P.wagered != null ? wagCard(P) : ''}` : '';
+  const n = (P.w ?? 0) + (P.l ?? 0), wr = n ? winPct(P)+'%' : '—';
+  const tiles = P.w != null ? `<div class="tiles"><div class="tile"><b>${recT(P)}</b><small>Record</small></div><div class="tile"><b class="${P.ret>0?'sw-ok':P.ret<0?'sw-no':''}">${pctTxt(Number(P.ret))}</b><small>Return</small></div><div class="tile"><b>${wr}</b><small>Win rate</small></div></div>${P.wagered != null ? wagCard(P) : ''}` : '';
   const badges = P.badges?.length ? `<div class="card"><div class="gcap">BADGES</div><div class="badges">${P.badges.filter(b=>BADGES[b]).map(b=>`<div><i>${BADGES[b][0]}</i><small>${BADGES[b][1]}</small></div>`).join('')}</div></div>` : '';
   const me = myStats(), favName = k => !k ? '—' : k==='parlay' ? 'Parlays' : betType({ market_key:k });
   const h2 = (k, a, b) => `<div class="h2h"><b>${a}</b><small>${k}</small><b>${b}</b></div>`;
-  const cmp = !P.own && P.w != null ? `<div class="card"><div class="h2h" style="border:0"><b>${esc(P.name)}</b><small></small><b>You</b></div>${h2('Return', pctTxt(Number(P.ret)), pctTxt(me.ret))}${h2('Record', `${P.w}–${P.l}`, `${me.w}–${me.l}`)}${P.wagered != null ? h2('Wagered', f$(Number(P.wagered)), f$(myWagered().wagered)) : ''}${h2('Win rate', wr, me.n ? Math.round(me.w/me.n*100)+'%' : '—')}${h2('Favourite bet', esc(favName(P.fav)), esc(me.fav))}</div>` : '';
+  const cmp = !P.own && P.w != null ? `<div class="card"><div class="h2h" style="border:0"><b>${esc(P.name)}</b><small></small><b>You</b></div>${h2('Return', pctTxt(Number(P.ret)), pctTxt(me.ret))}${h2('Record', recT(P), recT(me))}${P.wagered != null ? h2('Wagered', f$(Number(P.wagered)), f$(myWagered().wagered)) : ''}${h2('Win rate', wr, me.w + me.l ? winPct(me)+'%' : '—')}${h2('Favourite bet', esc(favName(P.fav)), esc(me.fav))}</div>` : '';
   const both = P.both?.length ? `<div class="card"><div class="gcap">GAMES YOU BOTH BET</div>${P.both.map(g=>`<div class="bvr"><small>${esc(vs(g))} · ${new Date(g.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small><div><span><b>${esc(fullSel({ market_key:g.t_market, label:g.t_label, player:g.t_player, point:g.t_point }))}</b> <b class="${stCls(g.t_status)}">${stWord(g.t_status)}</b></span><span class="bb">You: ${esc(fullSel({ market_key:g.m_market, label:g.m_label, player:g.m_player, point:g.m_point }))} <b class="${stCls(g.m_status)}">${stWord(g.m_status)}</b></span></div></div>`).join('')}</div>` : '';
   const picks = P.picks ? `<div class="card"><div class="lmh"><span>Recent picks</span><span class="muted small">${P.shows?.stakes ? 'with stakes' : 'amounts hidden'}</span></div>${P.picks.length ? P.picks.map(p=>{ const t = pick(p);
       return `<div class="lrow"><span class="t"><b>${esc(t.sel)} <span class="muted">${fmtOdds(p.odds)}</span></b><small>${esc(t.market)} · ${esc(vs(p))}${p.stake != null ? ' · '+f$(Number(p.stake))+' stake' : ''}</small></span><b class="${stCls(p.status)}">${p.stake != null && (p.status==='won'||p.status==='lost') ? signedMoney(Number(p.payout)-Number(p.stake)) : stWord(p.status)}</b></div>`; }).join('')
@@ -6358,20 +6360,26 @@ const IMIN = 8; // groups with fewer settled bets are faded and never used in a 
 Object.assign(Y, { insDim:'market', insSort:'p', insDir:-1, insF:{ range:'all', mkt:'all', kind:'all', tag:'any' }, insTags:null });
 const INSF0 = { range:'all', mkt:'all', kind:'all', tag:'any' };
 const isDone = x => x.status==='won' || x.status==='lost';
+// records are won–lost–tied: a cash out is a tie. Win rates count only won and lost bets.
+const isW = x => x.status==='won' && !x.cashed, isL = x => x.status==='lost' && !x.cashed;
+const tally = (a, x) => { x.cashed ? a.t = (a.t || 0) + 1 : x.status==='won' ? a.w++ : a.l++; };
+const wlt = L => { const a = { w:0, l:0, t:0 }; for (const x of L) if (isDone(x)) tally(a, x); return a; };
+const recT = a => `${a.w}–${a.l}${Number(a.t) > 0 ? '–' + a.t : ''}`;
+const winPct = a => a.w + a.l ? Math.round(a.w/(a.w + a.l)*100) : 0;
 const plOf = x => Number(x.payout) - Number(x.stake);
 const few = n => n < IMIN;
 const r2 = v => Math.round(v*100)/100;
 const sb0 = () => Number(S.player?.starting_balance) || 100; // profit shown as a percent of the starting bankroll
 const sp = v => pct1(v/sb0()*100), pm2 = sp, spa = v => Math.abs(v/sb0()*100).toFixed(1)+'%';
 const cls = v => v > 0.004 ? 'sw-ok' : v < -0.004 ? 'sw-no' : '';
-const wrOf = g => g.n ? Math.round(g.w/g.n*100) : 0;
+const wrOf = g => { const n = g.n - (g.t || 0); return n ? Math.round(g.w/n*100) : 0; }; // g.t: cash outs
 const nb = n => `${n} bet${n===1?'':'s'}`;
 const halfPts = a => { const w = Math.floor(a + 1e-9), h = a - w >= 0.25; return (w || !h ? String(w) : '') + (h ? '½' : '') + (a <= 1 ? ' point' : ' points'); };
 const selOf = x => fullSel({ market_key:x.market_key, label:x.sel_label, point:x.sel_point, player:x.sel_player });
 const insCap = (cap, big, small, c='') => `<div class="gcap">${cap}</div><div class="ybig"><b class="cond ${c}">${big}</b><span>${small}</span></div>`;
 function insGroup(done, fn){
   const m = new Map();
-  for (const x of done){ const ks = [].concat(fn(x) ?? []); for (const k of ks){ const a = m.get(k) ?? m.set(k,{k,n:0,w:0,l:0,p:0}).get(k); a.n++; x.status==='won' ? a.w++ : a.l++; a.p += plOf(x); } }
+  for (const x of done){ const ks = [].concat(fn(x) ?? []); for (const k of ks){ const a = m.get(k) ?? m.set(k,{k,n:0,w:0,l:0,p:0}).get(k); a.n++; tally(a, x); a.p += plOf(x); } }
   return [...m.values()];
 }
 const ODDSL = () => S.fmt==='american' ? ['Under −200','−200 to +100','Over +100'] : ['Under 1.50','1.50 to 2.00','Over 2.00'];
@@ -6417,7 +6425,7 @@ document.addEventListener('change', e=>{ const k = e.target.dataset?.if; if (k){
 // ----- 1A + 13A: sortable breakdown table; small groups faded -----
 function insTable(done){
   const [, head, fn] = DIMS[Y.insDim], rows = insGroup(done, fn), s = Y.insSort, dir = Y.insDir;
-  const val = { k:r=>r.k, n:r=>r.n, wr:r=>r.w/r.n, p:r=>r.p };
+  const val = { k:r=>r.k, n:r=>r.n, wr:wrOf, p:r=>r.p };
   rows.sort((a,b)=>{ const A = val[s](a), B = val[s](b); return (A<B ? -1 : A>B ? 1 : 0)*dir || b.n-a.n; });
   const ok = rows.filter(r=>!few(r.n)), best = ok.length ? ok.reduce((a,r)=>r.p>a.p?r:a) : null, worst = ok.length ? ok.reduce((a,r)=>r.p<a.p?r:a) : null;
   const th = (k, t) => `<button class="ith ${s===k?'on':''}" data-isort="${k}" aria-label="Sort by ${t.toLowerCase()}">${t}${s===k ? (dir<0 ? ' ▾' : ' ▴') : ''}</button>`;
@@ -6522,7 +6530,7 @@ function insTiming(){
 function insStakes(){
   const placed = S.bets.filter(x=>x.created_at).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)); if (placed.length < 10) return '';
   const settled = S.bets.filter(x=>isDone(x) && x.settled_at).sort((a,b)=>new Date(a.settled_at)-new Date(b.settled_at));
-  const runBefore = t => { let k = 0; for (let i = settled.length-1; i >= 0; i--){ if (new Date(settled[i].settled_at) >= t) continue; if (settled[i].status==='lost') k++; else break; } return k; };
+  const runBefore = t => { let k = 0; for (let i = settled.length-1; i >= 0; i--){ if (new Date(settled[i].settled_at) >= t) continue; if (settled[i].cashed) continue; if (settled[i].status==='lost') k++; else break; } return k; };
   const L = placed.slice(-40).map(x=>({ x, s:Number(x.stake), run:runBefore(new Date(x.created_at)) }));
   const ss = L.map(q=>q.s).sort((a,b)=>a-b), usual = ss[Math.floor(ss.length/2)], after = L.filter(q=>q.run>0), avgAfter = after.length ? after.reduce((a,q)=>a+q.s,0)/after.length : null, peak = L.reduce((a,q)=>q.s>a.s?q:a);
   let bi = -1, bj = -1, bmax = 0;
@@ -6580,7 +6588,7 @@ function insDrawdown(){
 // ----- 3C: each tag's running profit -----
 function insTags(done){
   const T = new Map();
-  for (const x of [...done].sort((a,b)=>gTime(a)-gTime(b))) for (const t of x.tags || []){ const a = T.get(t) ?? T.set(t,{k:t,n:0,w:0,p:0,v:[0]}).get(t); a.n++; if (x.status==='won') a.w++; a.p += plOf(x); a.v.push(a.p); }
+  for (const x of [...done].sort((a,b)=>gTime(a)-gTime(b))) for (const t of x.tags || []){ const a = T.get(t) ?? T.set(t,{k:t,n:0,w:0,p:0,v:[0]}).get(t); a.n++; if (x.cashed) a.t = (a.t || 0) + 1; else if (x.status==='won') a.w++; a.p += plOf(x); a.v.push(a.p); }
   const L = [...T.values()].sort((a,b)=>b.n-a.n); if (!L.length) return '';
   if (!Y.insTags || !Y.insTags.every(k=>T.has(k))) Y.insTags = L.slice(0,2).map(t=>t.k);
   const ok = L.filter(t=>!few(t.n)), lead = ok.length ? ok.reduce((a,t)=>Math.abs(t.p)>Math.abs(a.p)?t:a) : null;
@@ -6612,10 +6620,10 @@ function insHeadline(){
   const title = h.p > 0 ? `${h.t} are carrying your profit` : `${h.t} are costing you`;
   const sub = (h.p > 0 ? (total > 0 ? `<b>${pm2(h.p)}</b> of your ${pm2(total)} came from ${nb(h.n)}, ${wrOf(h)}% won.` : `<b>${pm2(h.p)}</b> from ${nb(h.n)}, while you are ${pm2(total)} overall.`) : `${nb(h.n)}, ${wrOf(h)}% won, down <b>${sp(h.p)}</b>.`)
     + (o ? ` ${esc(o.t)} ${o.p < 0 ? 'gave back' : 'made'} ${spa(o.p)} of your bankroll.` : '');
-  const more = C.slice(1).filter(c=>c!==o && c.t!==h.t).slice(0,3), w = done.filter(x=>x.status==='won').length;
+  const more = C.slice(1).filter(c=>c!==o && c.t!==h.t).slice(0,3), H = wlt(done);
   const cl = done.map(clv).filter(Boolean);
   return `<div class="hlbox"><div class="gcap">THE SHORT VERSION</div><div class="hlt">${esc(title)}</div><p>${sub}</p></div>
-    <div class="tiles"><div class="tile"><b>${w}–${done.length-w}</b><small>Record</small></div><div class="tile"><b class="${cls(total)}">${pm2(total)}</b><small>Profit</small></div><div class="tile"><b>${cl.length ? Math.round(cl.filter(c=>c.r>0).length/cl.length*100)+'%' : wrOf({ n:done.length, w })+'%'}</b><small>${cl.length ? 'Beat the close' : 'Win rate'}</small></div></div>
+    <div class="tiles"><div class="tile"><b>${recT(H)}</b><small>Record</small></div><div class="tile"><b class="${cls(total)}">${pm2(total)}</b><small>Profit</small></div><div class="tile"><b>${cl.length ? Math.round(cl.filter(c=>c.r>0).length/cl.length*100)+'%' : winPct(H)+'%'}</b><small>${cl.length ? 'Beat the close' : 'Win rate'}</small></div></div>
     ${more.length ? `<div class="card ins"><div class="gcap">MORE FINDINGS</div>${more.map(c=>`<div class="crow"><span class="t"><b>${esc(c.t)}</b><small>${nb(c.n)} · ${wrOf(c)}% won</small></span><b class="${cls(c.p)}">${pm2(c.p)}</b></div>`).join('')}
       <p class="ifoot">The headline is the finding with the largest dollar effect among groups with at least ${IMIN} settled bets.</p></div>` : ''}`;
 }
@@ -7255,25 +7263,25 @@ const weekBets = r => (S.bets || []).filter(x=>(x.status==='won' || x.status==='
 function weekNums(){
   const r = weekRange(), B = weekBets(r);
   if (B.length < 3) return { r, few: B.length };
-  const w = B.filter(x=>x.status==='won').length, pl = B.reduce((s, x)=>s + Number(x.payout) - Number(x.stake), 0), seq = [...B].sort((a, b)=>new Date(a.settled_at) - new Date(b.settled_at)).map(x=>x.status==='won' ? 'W' : 'L');
-  const types = new Map(); for (const x of B){ const k = btype(x), v = types.get(k) || { k, w:0, l:0, p:0 }; x.status==='won' ? v.w++ : v.l++; v.p += Number(x.payout) - Number(x.stake); types.set(k, v); }
-  const best = [...types.values()].filter(v=>v.w + v.l >= 2 && v.p > 0).sort((a, b)=>b.p - a.p)[0] || null;
+  const q = wlt(B), pl = B.reduce((s, x)=>s + Number(x.payout) - Number(x.stake), 0), seq = [...B].sort((a, b)=>new Date(a.settled_at) - new Date(b.settled_at)).map(x=>x.cashed ? 'T' : x.status==='won' ? 'W' : 'L');
+  const types = new Map(); for (const x of B){ const k = btype(x), v = types.get(k) || { k, w:0, l:0, t:0, p:0 }; tally(v, x); v.p += Number(x.payout) - Number(x.stake); types.set(k, v); }
+  const best = [...types.values()].filter(v=>v.w + v.l + v.t >= 2 && v.p > 0).sort((a, b)=>b.p - a.p)[0] || null;
   const cl = B.map(clv).filter(Boolean), beat = cl.filter(c=>c.r > 0).length;
-  return { r, n:B.length, w, l:B.length - w, pl, seq, best, cn:cl.length, cb:beat };
+  return { r, n:B.length, ...q, pl, seq, best, cn:cl.length, cb:beat };
 }
 function weekCard(){
   const dow = new Date(etDate(Date.now()) + 'T12:00:00Z').getUTCDay(); if (dow!==2 && dow!==3) return '';
   const k = weekNums(); if (k.few!=null) return '';
-  return `<button class="card ecard wkline" data-eweek="1"><span class="et"><small class="gcap">YOUR WEEK · ${esc(k.r.label.toUpperCase())}</small><span><b>${k.w}–${k.l}</b> · <b class="${k.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(k.pl*100)/100)}</b>${k.best ? ` · best on ${esc(k.best.k.toLowerCase())}` : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  return `<button class="card ecard wkline" data-eweek="1"><span class="et"><small class="gcap">YOUR WEEK · ${esc(k.r.label.toUpperCase())}</small><span><b>${recT(k)}</b> · <b class="${k.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(k.pl*100)/100)}</b>${k.best ? ` · best on ${esc(k.best.k.toLowerCase())}` : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 function renderWeek(){
   const back = `<button class="back" data-ppage="">‹ Profile</button>`, k = weekNums();
   if (k.few!=null) return back + `<div class="empty"><b>Not enough bets last week</b>Your week appears once 3 or more bets settle between ${esc(k.r.label)}.</div>`;
-  const wl = k.seq.slice(-12).map(s=>`<i class="wl ${s==='W' ? 'w' : 'l'}">${s}</i>`).join('');
+  const wl = k.seq.slice(-12).map(s=>`<i class="wl ${s==='W' ? 'w' : s==='T' ? 't' : 'l'}">${s}</i>`).join('');
   const nc = (big, cls, t, sub, viz) => `<div class="card wkn"><b class="cond ${cls}">${big}</b><span><b>${t}</b><small>${sub}</small>${viz}</span></div>`;
   return back + `<div class="wkhead"><small class="gcap">${esc(k.r.label.toUpperCase())}</small><h2 class="cond">YOUR WEEK</h2></div>`
-    + nc(`${k.w}–${k.l}`, '', 'Settled bets', `${signedMoney(Math.round(k.pl*100)/100)} for the week`, `<div class="wls">${wl}</div>`)
-    + (k.best ? nc(signedMoney(Math.round(k.best.p*100)/100), 'eup', `${esc(k.best.k)} were your best`, `${k.best.w}–${k.best.l} on ${esc(k.best.k.toLowerCase())}`, `<span class="popbar"><i style="width:${Math.round(k.best.w/(k.best.w + k.best.l)*100)}%"></i></span>`)
+    + nc(recT(k), '', 'Settled bets', `${signedMoney(Math.round(k.pl*100)/100)} for the week`, `<div class="wls">${wl}</div>`)
+    + (k.best ? nc(signedMoney(Math.round(k.best.p*100)/100), 'eup', `${esc(k.best.k)} were your best`, `${recT(k.best)} on ${esc(k.best.k.toLowerCase())}`, `<span class="popbar"><i style="width:${winPct(k.best)}%"></i></span>`)
       : nc('—', '', 'No bet type in profit', 'Nothing made money with 2 or more bets', ''))
     + (k.cn ? nc(`${Math.round(k.cb/k.cn*100)}%`, '', 'Beat the closing price', `${k.cb} of your ${k.cn} winner, spread and total bets`, `<span class="popbar"><i style="width:${Math.round(k.cb/k.cn*100)}%"></i></span>`) : '')
     + `<div class="list"><button class="srow" data-ppage="notify"><span>Weekly digest notification</span><small>${S.push.live?.digest===false ? 'Off' : 'Tuesdays 9 AM ET'}</small><i aria-hidden="true">›</i></button></div>
@@ -7345,17 +7353,17 @@ function yrData(){
   const yr = etDate(Date.now()).slice(0, 4), inYr = x => etDate(x.settled_at || x.created_at).slice(0, 4)===yr;
   const B = (S.bets || []).filter(x=>(x.status==='won' || x.status==='lost') && inYr(x)).sort((a, b)=>new Date(a.settled_at || a.created_at) - new Date(b.settled_at || b.created_at));
   if (B.length < 10) return { yr, few: B.length };
-  const w = B.filter(x=>x.status==='won').length, pl = B.reduce((s, x)=>s + Number(x.payout) - Number(x.stake), 0);
+  const q = wlt(B), pl = B.reduce((s, x)=>s + Number(x.payout) - Number(x.stake), 0);
   const tc = new Map(); for (const x of B) for (const l of x.legs || [x]) if (!l.sel_player && [l.home, l.away].includes(l.sel_label)) tc.set(l.sel_label, (tc.get(l.sel_label) || 0) + 1);
   const team = [...tc.entries()].sort((a, b)=>b[1] - a[1])[0] || null;
   const sp = new Map(); for (const x of B){ if (x.legs) continue; const k = sportId(x); if (!SPORTS[k]) continue; const v = sp.get(k) || { k, n:0, st:0, p:0 }; v.n++; v.st += Number(x.stake); v.p += Number(x.payout) - Number(x.stake); sp.set(k, v); }
   const bestSp = [...sp.values()].filter(v=>v.n >= 5).sort((a, b)=>b.p/b.st - a.p/a.st)[0] || null;
-  let run = 0, best = { n:0 }, st = null; for (const x of B){ if (x.status==='won'){ if (!run) st = x; run++; if (run > best.n) best = { n:run, a:st, b:x }; } else run = 0; }
-  const big = B.filter(x=>x.status==='won').sort((a, b)=>(Number(b.payout) - Number(b.stake)) - (Number(a.payout) - Number(a.stake)))[0];
+  let run = 0, best = { n:0 }, st = null; for (const x of B){ if (x.cashed) continue; if (x.status==='won'){ if (!run) st = x; run++; if (run > best.n) best = { n:run, a:st, b:x }; } else run = 0; }
+  const big = B.filter(isW).sort((a, b)=>(Number(b.payout) - Number(b.stake)) - (Number(a.payout) - Number(a.stake)))[0];
   const s = bankSeries(); let peak = null, highs = 0, top = -Infinity;
   for (const p of s){ if (p.t && etDate(p.t).slice(0, 4)===yr){ if (p.v > top + 0.004){ highs++; } if (!peak || p.v > peak) peak = p.v; } top = Math.max(top, p.v); }
   const c = EN.calls || {};
-  return { yr, n:B.length, w, l:B.length - w, pl, team, bestSp, streak: best, big, bigT: big ? (big.legs ? `${big.legs.length}-pick parlay` : betTitle(big).sel) : '', peak, highs, calls: { w:Number(c.yw) || 0, l:Number(c.yl) || 0, mw:Number(c.mw) || 0, ml:Number(c.ml) || 0 } };
+  return { yr, n:B.length, ...q, pl, team, bestSp, streak: best, big, bigT: big ? (big.legs ? `${big.legs.length}-pick parlay` : betTitle(big).sel) : '', peak, highs, calls: { w:Number(c.yw) || 0, l:Number(c.yl) || 0, mw:Number(c.mw) || 0, ml:Number(c.ml) || 0 } };
 }
 function yrCells(d){
   const sl = d.streak.n ? `${shortDate(new Date(d.streak.a.settled_at || d.streak.a.created_at))} to ${shortDate(new Date(d.streak.b.settled_at || d.streak.b.created_at))}` : '';
@@ -7369,14 +7377,14 @@ function yrCells(d){
 function yrCard(){
   const dt = etDate(Date.now()); if (dt.slice(5, 7)!=='12' || Number(dt.slice(8)) < 15) return '';
   const d = yrData(); if (d.few!=null) return '';
-  return `<button class="card ecard yrline" data-ppage-go="recap"><span class="et"><small class="gcap">YOUR ${d.yr} ON BETSIM</small><span><b class="${d.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(d.pl*100)/100)}</b> · ${d.w}–${d.l} · ${d.n} bets</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  return `<button class="card ecard yrline" data-ppage-go="recap"><span class="et"><small class="gcap">YOUR ${d.yr} ON BETSIM</small><span><b class="${d.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(d.pl*100)/100)}</b> · ${recT(d)} · ${d.n} bets</span></span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 function renderRecap(){
   const back = `<button class="back" data-ppage="">‹ Profile</button>`, d = yrData();
   if (!EN.calls && !EN.callsBusy) setTimeout(callsLoad, 0);
   if (d.few!=null) return back + `<div class="empty"><b>Your ${d.yr} recap isn’t ready</b>It appears once 10 or more of this year’s bets have settled. ${d.few} so far.</div>`;
   return back + `<div class="card yrcard"><div class="yrh"><i class="yrb" aria-hidden="true">B</i><b class="cond">BETSIM · ${d.yr}</b><span class="xpill">PLAY MONEY</span></div>
-      <div class="yrtop"><b class="cond ${d.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(d.pl*100)/100)}</b><span><b class="cond">${d.w}–${d.l}</b><small>${d.n} bets</small></span></div>
+      <div class="yrtop"><b class="cond ${d.pl >= 0 ? 'eup' : 'edn'}">${signedMoney(Math.round(d.pl*100)/100)}</b><span><b class="cond">${recT(d)}</b><small>${d.n} bets</small></span></div>
       <div class="yrgrid">${yrCells(d).map(([k, v, s])=>`<div><small>${k}</small><b class="cond">${esc(v)}</b><span>${esc(s)}</span></div>`).join('')}</div></div>
     <div class="yrbtns"><button class="btn ghost" data-yr="save">Save image</button><button class="btn" data-yr="share">Share</button></div>
     <p class="disclaimer">Your settled bets in ${d.yr}, US Eastern dates. Play money: nothing here was real money.</p>`;
@@ -7392,7 +7400,7 @@ async function yrImage(){
   x.fillStyle = BG; x.fillRect(0, 0, W, H); rr(48, 48, W - 96, H - 96, 48, CARD, ACC);
   rr(96, 96, 72, 72, 18, ACC); tx('B', 132, 152, `800 52px ${COND}`, BG, 'center'); tx(`BETSIM · ${d.yr}`, 192, 148, `800 46px ${COND}`, TX);
   x.font = `700 24px ${INT}`; const pw = x.measureText('PLAY MONEY').width + 40; rr(W - 96 - pw, 106, pw, 52, 12, null, MU); tx('PLAY MONEY', W - 96 - pw/2, 141, `700 24px ${INT}`, MU, 'center');
-  tx(signedMoney(Math.round(d.pl*100)/100), 96, 330, `800 150px ${COND}`, d.pl >= 0 ? GOOD : BAD); tx(`${d.w}–${d.l}`, W - 96, 280, `800 64px ${COND}`, TX, 'right'); tx(`${d.n} bets`, W - 96, 320, `500 30px ${INT}`, MU, 'right');
+  tx(signedMoney(Math.round(d.pl*100)/100), 96, 330, `800 150px ${COND}`, d.pl >= 0 ? GOOD : BAD); tx(recT(d), W - 96, 280, `800 64px ${COND}`, TX, 'right'); tx(`${d.n} bets`, W - 96, 320, `500 30px ${INT}`, MU, 'right');
   yrCells(d).forEach(([k, v, s], i)=>{ const X = 96 + (i % 2)*(W - 192 + 24)/2, Y = 390 + Math.floor(i/2)*270, w = (W - 192 - 24)/2;
     rr(X, Y, w, 246, 28, C2); tx(k, X + 32, Y + 58, `700 24px ${INT}`, MU); tx(v.length > 14 ? v.slice(0, 13) + '…' : v, X + 32, Y + 140, `800 66px ${COND}`, TX);
     x.font = `500 26px ${INT}`; let t = s; while (t && x.measureText(t).width > w - 64) t = t.slice(0, -2); tx(t !== s ? t + '…' : s, X + 32, Y + 196, `500 26px ${INT}`, MU); });
@@ -7410,7 +7418,7 @@ async function yrShare(mode){
 // ---- profile: the season rank, then your week and your year ----
 function engProfile(row){
   const wk = weekNums(), yr = yrData();
-  return seasonCard() + `<div class="list">${row('week', 'Your week', wk.few!=null ? 'Not enough bets' : `${wk.w}–${wk.l} · ${signedMoney(Math.round(wk.pl*100)/100)}`)}${row('recap', `Your ${yr.yr} recap`, yr.few!=null ? `${yr.few} of 10 bets` : `${yr.w}–${yr.l}`)}</div>`;
+  return seasonCard() + `<div class="list">${row('week', 'Your week', wk.few!=null ? 'Not enough bets' : `${recT(wk)} · ${signedMoney(Math.round(wk.pl*100)/100)}`)}${row('recap', `Your ${yr.yr} recap`, yr.few!=null ? `${yr.few} of 10 bets` : recT(yr))}</div>`;
 }
 
 // ---- taps for everything above ----
@@ -8290,7 +8298,7 @@ function dmBet(m){
 }
 function renderDm(){
   const D = X.dm, n = X.dmWith, fr = X.fr?.friends?.find(f=>f.name===n);
-  const head = `<div class="dmhead"><button class="ib" data-dmback="1" aria-label="Back to messages">‹</button>${fav(n)}<span class="t"><b>${esc(n)}</b>${fr ? `<small>${fr.w}–${fr.l} this week · <span class="${fr.ret>0?'pos':fr.ret<0?'neg':''}">${pct1(Number(fr.ret ?? 0))}</span>${D?.muted ? ' · Muted' : ''}</small>` : D?.muted ? '<small>Muted</small>' : ''}</span>
+  const head = `<div class="dmhead"><button class="ib" data-dmback="1" aria-label="Back to messages">‹</button>${fav(n)}<span class="t"><b>${esc(n)}</b>${fr ? `<small>${recT(fr)} this week · <span class="${fr.ret>0?'pos':fr.ret<0?'neg':''}">${pct1(Number(fr.ret ?? 0))}</span>${D?.muted ? ' · Muted' : ''}</small>` : D?.muted ? '<small>Muted</small>' : ''}</span>
     <button class="ib" data-dmmenu="1" aria-label="More options">${M_IC.dots}</button></div>`;
   if (!D) return head + bones('chat');
   const day = t => new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}), tm = t => new Date(t).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
