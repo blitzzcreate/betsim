@@ -545,6 +545,9 @@ async function gradeMatch(m: any) {
     firstBasket: extra.firstBasket,
   };
   const results = outs.map((o) => ({ id: o.id, result: grade(o, ctx) })).filter((r) => r.result);
+  // never played: a refund, also of what a cash out left behind (before the results are saved, so a failure is tried again)
+  const dnp = ctx.stats ? outs.filter((o) => isPlayerKey(parseKey(o.market_key).base) && results.some((r) => r.id === o.id && r.result === "void") && !ctx.stats!.has(norm(o.player || o.label)) && !(ctx.tds ?? []).includes(norm(o.player || o.label))).map((o) => o.id) : [];
+  if (dnp.length) { const { error } = await db.rpc("refund_dnp", { p_outcomes: dnp }); if (error) throw new Error(`refund_dnp: ${error.message}`); }
   if (results.length) {
     const { error } = await db.rpc("set_outcome_results", { p_results: results });
     if (error) throw new Error(`set results: ${error.message}`);

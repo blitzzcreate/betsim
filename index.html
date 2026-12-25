@@ -1052,6 +1052,7 @@
   .pcard .dzhd{gap:12px}.pcard .dzhd>span:nth-child(2){flex:1;min-width:0}.pcard h2{margin:0;font-size:30px;line-height:1;overflow:hidden;text-overflow:ellipsis}.pcard .dzhd small{font-size:14px;color:var(--muted)}.pcard .dzhd>b{font-size:30px;flex:none}.pcm{margin:12px 0 4px;font-size:15px;color:var(--muted)}.pcm b{color:var(--text)}.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.pcs div{background:var(--card2);border-radius:12px;padding:10px 12px;min-width:0}.pcs small{display:block;font-size:12px;color:var(--muted)}.pcs b{font-size:15px}.pcl{font-weight:600;margin:0 0 12px}
   .bltd{text-align:center}.bltd>small{font-size:13px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--warn)}.bltd>div:nth-child(2){display:grid;place-items:center;margin:14px 0}.bltd h2{margin:0;font-size:34px;line-height:1.02;text-transform:uppercase}.bltd p{font-size:14px;color:var(--muted)}.bltv{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0 4px}.bltv span:not(.dzav){display:flex;flex-direction:column;align-items:center;gap:4px}.bltv small{font-size:13px;color:var(--muted)}.bltv i{font-style:normal;font-size:28px;color:var(--muted)}.bltd.go>div:nth-child(2) svg{animation:beltin .7s var(--spring) both}@keyframes beltin{from{opacity:0;transform:scale(1.7) rotate(-6deg)}}
   @media (max-width:359px){.dzr>svg{display:none}.dzm h3{font-size:26px}}
+  .odd.na.outp{visibility:visible;display:flex;align-items:center;justify-content:center;font:700 14px var(--num);letter-spacing:.5px;color:var(--danger);opacity:1}
 </style>
 </head>
 <body>
@@ -2036,8 +2037,13 @@ async function openGame(id){
 
 // ---------- rendering ----------
 // top: a label string, or {n: name, v: line} to show the line (spread/total) big and the odds small
+// players ESPN lists as out (no bets: the server refuses them too) or doubtful, by game: get_player_status()
+async function loadOut(){ if (Date.now() - (X.outAt || 0) < 240e3) return; X.outAt = Date.now(); const { data, error } = await sb.rpc('get_player_status'); if (error) return void (X.outAt = 0);
+  const j = JSON.stringify(data); if (j===X.outJ) return; X.outJ = j; X.outs = new Map((data || []).map(r=>[r[0] + '|' + r[1], r[3] ? 'out' : r[2]])); if (S.booted) softRender(viewKey()); }
+const pOut = o => o?.player && X.outs?.size ? X.outs.get(o.match_id + '|' + pnorm(o.player)) || '' : '';
 function oddBtn(o, top, disabled, row){
   if (!o) return `<span class="odd na"></span>`;
+  if (pOut(o)==='out') return `<span class="odd na outp" role="note" aria-label="${esc(o.player)} is listed as out">OUT</span>`;
   const sel = S.slip.some(x=>x.id===o.id);
   const ln = top && typeof top==='object';
   const lab = ln ? (row ? `<small>${top.n?esc(top.n)+' ':''}<span class="v">${esc(top.v)}</span></small>`
@@ -2922,7 +2928,9 @@ const parlayPrice = () => { let a = 1; const done = new Set();
   for (const L of sgGroups()){ const q = S.sgq[sgKey(L)]; if (q?.price){ a *= q.price; L.forEach(o=>done.add(o.id)); } }
   return S.slip.reduce((x,o)=>done.has(o.id) ? x : x*Number(o.price), a); };
 function togglePick(o){
-  const i = S.slip.findIndex(x=>x.id===o.id);
+  const i = S.slip.findIndex(x=>x.id===o.id), st = i<0 && pOut(o);
+  if (st==='out') return toast(`${o.player} is listed as out, so there are no bets on them`);
+  if (st==='doubtful') toast(`${o.player} is listed as doubtful. You get your stake back if they don’t play.`);
   // live bets are placed one at a time (no parlays): a live pick replaces the slip
   if (i<0 && S.slip.length && (isLive(o) || S.slip.some(isLive))){
     S.slip = [o]; $('#slip').classList.add('open'); syncSlip(); render();
@@ -3033,7 +3041,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?'<small class="why2">No longer available — remove it to continue</small>':o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipChart').innerHTML = n!==1 ? '' : isFut(S.slip[0]) ? slipFutChart(S.slip[0]) : slipStkBox(S.slip[0]) + slipSim(S.slip[0]);
   $('#slipMode').style.display = multi ? 'flex' : 'none';
@@ -3128,12 +3136,13 @@ const mvLabel = o => { const d=mvOf(o); return d>0 ? ', odds went up' : d<0 ? ',
 // Re-check the slip against live prices; marks picks whose odds moved (o.was) or that closed (o.gone)
 async function refreshSlip(){
   if (!S.slip.length) return false;
+  if (S.slip.some(o=>o.player)){ X.outAt = 0; await loadOut(); }
   const { data, error } = await sb.from('outcomes').select('id,price,active,result').in('id', S.slip.map(o=>o.id));
   if (error) return false;
   let changed = false;
   for (const o of S.slip){
     const r = data.find(x=>x.id===o.id);
-    if (!r || !r.active || r.result!=null){ if (!o.gone){ o.gone = true; changed = true; } }
+    if (!r || !r.active || r.result!=null || pOut(o)==='out'){ if (!o.gone){ o.gone = true; changed = true; } }
     else if (Number(r.price)!==Number(o.price)){ S.slip[S.slip.indexOf(o)] = { ...o, was: o.was ?? o.price, price: r.price }; changed = true; }
   }
   return changed;
@@ -4433,7 +4442,9 @@ document.addEventListener('click', async e=>{
     if (S.slip.length===1 && isLive(S.slip[0])) return placeLive(stake);
     t.disabled = true;
     // odds may have moved since the pick was tapped: show the new price and ask before placing
-    if (await refreshSlip()){ t.disabled = false; syncSlip(); sfx('odds'); return toast('Odds changed — check the new price'); }
+    const moved = await refreshSlip(), dead = S.slip.find(o=>o.gone);
+    if (dead){ t.disabled = false; syncSlip(); return toast(pOut(dead)==='out' ? `${dead.player} is listed as out, so there are no bets on them` : 'A pick is no longer available'); }
+    if (moved){ t.disabled = false; syncSlip(); sfx('odds'); return toast('Odds changed — check the new price'); }
     S.slip = S.slip.map(({ was, ...o })=>o);
     const n = S.slip.length, parlay = n>1 && S.slipMode==='parlay';
     // same-game groups: make sure the model's quote is fresh; if the price it gives is new, show it and ask again
@@ -4605,6 +4616,7 @@ document.addEventListener('visibilitychange', ()=>{
   if (S.booted && Date.now() - (S.lastTick || 0) > 45e3) minuteTick();
 });
 setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
+setInterval(()=>{ if (S.booted && !document.hidden) loadOut(); }, 60000);
 // a live game page refreshes its prices every 10 seconds (Kalshi's are copied every 30), the score and stats every 20
 setInterval(async ()=>{
   const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || ck(m) || S.dragging) return;
@@ -5630,7 +5642,9 @@ const isKey = (p, keys) => p.pos==='QB' || keys.has(pnorm(p.name));
 const weekInj = d => [...d.away.inj, ...d.home.inj].filter(p=>!isLT(p));
 // injury status of a player in the game that's open, for the prop rows
 function injTag(name){
-  const m = S.game, d = m && sportId(m)==='nfl' && infoOf(m); if (!d || !name) return '';
+  const m = S.game, st = m && name ? pOut({ player:name, match_id:m.id }) : '';
+  if (st) return ` <span class="itag ${st==='out' ? 'no' : 'warn'}" title="${st==='out' ? 'Listed as out' : 'Listed as doubtful'}">${st==='out' ? 'OUT' : 'D'}</span>`;
+  const d = m && sportId(m)==='nfl' && infoOf(m); if (!d || !name) return '';
   const p = [...d.away.inj, ...d.home.inj].find(x=>pnorm(x.name)===pnorm(name)); if (!p || injRank(p.status)>2 && injRank(p.status)!==4) return '';
   return ` <span class="itag ${injRank(p.status)<=1 || injRank(p.status)===4 ? 'no' : 'warn'}" title="${esc(p.status+(p.what?' · '+p.what:''))}">${injShort(p.status)}</span>`;
 }
@@ -8430,7 +8444,7 @@ if ('serviceWorker' in navigator && window.isSecureContext){
 const loginP = sb.rpc('get_login', { p_player: pid });
 await Promise.all([loadPlayer(), loadGames(), loadBets(), loadTeams(S.sport), loginP]);
 const scoresP = loadScores();
-S.booted = true; S.snap = snap(); S.lastTick = Date.now();
+S.booted = true; S.snap = snap(); S.lastTick = Date.now(); loadOut();
 dropSplash();
 fadeView();
 await route();

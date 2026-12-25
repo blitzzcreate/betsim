@@ -265,6 +265,9 @@ async function grade(begun: any[], ts: string) {
       if (!r && late) r = "void";
       if (r) results.push({ id: o.id, result: r });
     }
+    // never played: a refund, also of what a cash out left behind
+    const dnp = box && !box.extra ? mine.filter((o) => o.player && tier(o.book) === 2 && results.some((r) => r.id === o.id && r.result === "void") && !L.findPlayer(box, o.player)?.played).map((o) => o.id) : [];
+    if (dnp.length) must(await db.rpc("refund_dnp", { p_outcomes: dnp }), "refund");
     if (results.length) {
       must(await db.rpc("set_outcome_results", { p_results: results }), "results");
       const { data, error } = await db.rpc("apply_outcome_results", { p_match: m.id }); must({ error }, "pay"); graded += Number(data ?? 0);

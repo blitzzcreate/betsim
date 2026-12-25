@@ -813,7 +813,7 @@ async function gradeOdds(outs: any[]) {
   const byMatch = new Map<number, any[]>();
   for (const o of outs) (byMatch.get(o.match_id) ?? byMatch.set(o.match_id, []).get(o.match_id)!).push(o);
   const { data: ms } = await db.from("matches").select("id,sport_key,espn_id").in("id", [...byMatch.keys()]);
-  const results: { id: number; result: string }[] = [], matches = new Set<number>();
+  const results: { id: number; result: string }[] = [], matches = new Set<number>(), dnp: number[] = [];
   for (const m of ms ?? []) {
     const cfg = OPROPS[m.sport_key]; if (!cfg || !m.espn_id) continue;
     const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${cfg.espn}/summary?event=${m.espn_id}`).catch(() => null);
@@ -826,8 +826,11 @@ async function gradeOdds(outs: any[]) {
     for (const o of byMatch.get(m.id)!) {
       const p = off ? null : findPlayer(box, o.player);
       results.push({ id: o.id, result: off ? "void" : oddsResult(o, p) }); matches.add(m.id);
+      if (!off && !p) dnp.push(o.id);
     }
   }
+  // never played: a refund, also of what a cash out left behind
+  if (dnp.length) { const { error } = await db.rpc("refund_dnp", { p_outcomes: dnp }); if (error) throw new Error(`refund_dnp: ${error.message}`); }
   return settle(results, matches);
 }
 
