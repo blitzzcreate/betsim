@@ -742,6 +742,8 @@
   .dgame{padding:10px 12px}.drow{display:flex;align-items:center;gap:8px;margin-top:6px}.drow .cond{flex:1;font-size:20px;font-weight:700;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .drow .hb{width:62px;flex:none}.hb.na{visibility:hidden}.drow .bdg{border-radius:50%}
   .prow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.lmh+.prow{border-top:0}.prow .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .prow>.pname{flex:1;min-width:0}.prow>.ou{flex:none}.prow>.ou .odd{width:100%;min-width:0} /* a game's player rows: the buttons fill their two columns */
+  .prow>.pname .itag{flex:none}@media(max-width:359px){.prow>.ou{grid-template-columns:66px 66px;gap:5px}.prow:has(>.ou){gap:6px}.prow>.pname .plb{gap:4px;font-size:15px}.prow>.pname .plb>svg{width:14px}}
   .prow .t b{font-weight:600;font-size:15px}.prow small{color:var(--muted);font-size:12px}.prow .odd{flex:none;width:84px;min-height:46px}.prow .bdg{border-radius:50%}
   .popbar,.ckbar{display:block;height:6px;border-radius:3px;background:var(--card2);overflow:hidden}.popbar i,.ckbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
   .feed .fh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.feed .fh .fav{width:28px;height:28px;font-size:12px}.feed .fh b{flex:1;font-weight:600}.feed .fh small{color:var(--muted);font-size:12px}
