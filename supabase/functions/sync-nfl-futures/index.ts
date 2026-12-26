@@ -1,6 +1,6 @@
 // BetSim NFL season futures: divisions, conferences, #1 seed, playoffs, win totals, awards, stat leaders and
 // players' season milestones (e.g. 1500+ rushing yards).
-// Run by cron every 10 minutes. None of these feeds needs a key or costs API credits.
+// Run by cron every 2 minutes. None of these feeds needs a key or costs API credits.
 // Every price is one a prediction market is quoting right now, and it is what a winning share costs to buy there:
 // a Yes share at 40 cents pays 1 dollar, so the odds are 1 / 0.40 = 2.50. The Under on a win total is the No share.
 //  - Kalshi: everything it lists, which is every market here except the stat leaders. Kalshi lists every team still
@@ -10,14 +10,14 @@
 // A pick is only priced when someone is selling it for less than a dollar and buyers and sellers are within 10 cents.
 // A pick that is still alive but has no such price (a near-certain winner no one will sell, or a market too thin to trust)
 // is listed as not bettable, with the chance its buyers are paying for, never with a made-up price.
-// Results come from the same market's official settlement. Prices pause while NFL games are being played.
+// Results come from the same market's official settlement. While a team is playing, its own picks are held (a touchdown moves the
+// price faster than this sync can follow), and so are its players' milestones and stat races; everything else stays open.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ESPN_SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
-const MIN_INTERVAL_MS = 4 * 60 * 1000;
-const PAUSE_AFTER_KICKOFF_MS = 5 * 3600 * 1000; // a game and its aftermath
+const MIN_INTERVAL_MS = 80 * 1000;
 const MAX_SPREAD = 0.10; // a prediction market is only quoted when buyers and sellers are this close: a lone far-off offer is not a price
 
 // ESPN team id, abbreviation, name. Kalshi uses the same abbreviations except the three in KALSHI_ABBR.
@@ -196,34 +196,44 @@ export function grade(spec: Pick<Spec, "kind" | "who">, outs: Out[], oracle: Ora
 // ext: the Kalshi market the pick trades on (for its price chart)
 export type Row = { label: string; player: string | null; point: number | null; price: number; book: string; ext?: string | null };
 // A pick that is still alive but can't be priced. chance: what buyers are paying for it (0 to 1), when anyone is.
-// why: "sure" = no one will sell it for less than a dollar, "thin" = buyers and sellers too far apart to trust.
-export type Held = { label: string; chance: number | null; why: "sure" | "thin" };
+// why: "sure" = no one will sell it for less than a dollar, "thin" = buyers and sellers too far apart to trust,
+// "live" = the team (or the player's team) is playing right now.
+export type Held = { label: string; chance: number | null; why: "sure" | "thin" | "live" };
 // Only shares someone is offering right now, in a market where buyers and sellers nearly agree.
-export function marketRows(spec: Spec, oracle: Oracle, book: string): { rows: Row[]; held: Held[] } {
-  const rows: Row[] = [], held: Held[] = [];
+export function marketRows(spec: Spec, oracle: Oracle, book: string, paused: (name: string) => boolean = () => false): { rows: Row[]; held: Held[] } {
+  const rows: Row[] = [], held: Held[] = [], live = new Set<string>();
   for (const [key, e] of oracle) {
     if (e.state !== "open") continue;
     const tight = e.ask != null && e.ask - (e.bid ?? 0) <= MAX_SPREAD + 1e-9;
     if (spec.kind === "ou") {
       if (!tight) continue;
       const [abbr, n] = key.split(":"), team = spec.who === "person" ? e.name : TEAM_BY_ABBR.get(abbr)?.[2]; if (!team) continue;
+      if (paused(team)) { live.add(team); continue; }
       const over = e.askSize > 0 ? sharePrice(e.ask) : null, under = e.bid != null && e.bidSize > 0 ? sharePrice(Math.round((1 - e.bid) * 10000) / 10000) : null;
       if (over) rows.push({ label: "Over", player: team, point: Number(n) - 0.5, price: over, book, ext: e.ticker ?? null });
       if (under) rows.push({ label: "Under", player: team, point: Number(n) - 0.5, price: under, book, ext: e.ticker ?? null });
       continue;
     }
     const name = spec.who === "team" ? TEAM_BY_ABBR.get(key)?.[2] : e.name; if (!name) continue;
+    if (paused(name)) { held.push({ label: name, chance: e.bid, why: "live" }); continue; }
     const price = tight && e.askSize > 0 ? sharePrice(e.ask) : null;
     if (price) { rows.push(spec.kind === "yes" ? { label: "Yes", player: name, point: null, price, book, ext: e.ticker ?? null } : { label: name, player: null, point: null, price, book, ext: e.ticker ?? null }); continue; }
     const sure = e.bid != null && e.bid >= 0.9 && (e.ask == null || e.ask >= 1);
     held.push({ label: name, chance: sure || tight ? e.bid : null, why: sure ? "sure" : "thin" });
   }
+  for (const label of live) held.push({ label, chance: null, why: "live" });
   held.sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || a.label.localeCompare(b.label));
   return { rows, held };
 }
-// Paused while any game is in progress or kicked off within the last few hours.
-export function gamesOn(events: any[], now = Date.now()) {
-  return (events ?? []).some((e: any) => e.status?.type?.state === "in" || (new Date(e.date).getTime() <= now && new Date(e.date).getTime() > now - PAUSE_AFTER_KICKOFF_MS));
+// The teams playing right now, by name and ESPN id: from kickoff (even if ESPN is slow to say so) until the game is over.
+export function playingNow(events: any[], now = Date.now()) {
+  const on = new Map<string, string>();
+  for (const e of events ?? []) {
+    const st = e.status?.type?.state, t = new Date(e.date).getTime();
+    if (st !== "in" && !(st === "pre" && t <= now && now - t < 6 * 3600e3 && !/POSTPONED|CANCEL/.test(String(e.status?.type?.name ?? "")))) continue;
+    for (const c of e.competitions?.[0]?.competitors ?? []) if (c.team?.displayName) on.set(String(c.team.displayName), String(c.team.id));
+  }
+  return on;
 }
 
 // ---------- run ----------
@@ -264,8 +274,16 @@ async function run() {
   const league = board.leagues?.[0], year = Number(league?.season?.year), yy = year % 100;
   if (!year) throw new Error("ESPN did not say which season it is");
   const regularEnd = (league.calendar ?? []).find((c: any) => String(c.value) === "2")?.endDate ?? null, seasonEnd = league.season?.endDate ?? null;
-  const paused = gamesOn(board.events ?? []);
-  const all = specs().filter((s) => s.oracle.src !== "poly" || (year === POLY_SEASON && s.oracle.slug));
+  const on = playingNow(board.events ?? []);
+  // the players of those teams, for milestones and stat races. If a roster can't be read, all of those are held.
+  const rosters = await inBatches([...on.values()], 6, (id) => settled(get(`${ESPN_SITE}/teams/${id}/roster`)));
+  const players = new Set<string>(rosters.flatMap((r: any) => (r?.athletes ?? []).flatMap((g: any) => (g.items ?? []).map((a: any) => person(a.fullName ?? a.displayName)))));
+  const blind = rosters.some((r: any) => !(r?.athletes ?? []).length);
+  const pausedFor = (s: Spec) => (name: string) => s.who === "team" ? on.has(name) : /^(mile|leader):/.test(s.slug) && (blind || players.has(person(name)));
+  const ext = (s: Spec) => `nflx:${year}:${s.slug}`, specs_ = specs().filter((s) => s.oracle.src !== "poly" || (year === POLY_SEASON && s.oracle.slug));
+  const { data: have } = await db.from("matches").select("id,external_id,status").in("external_id", specs_.map(ext));
+  const haveBy = new Map((have ?? []).map((m: any) => [m.external_id, m]));
+  const all = specs_.filter((s) => !haveBy.has(ext(s)) || haveBy.get(ext(s)).status === "open"); // finished markets aren't read again
 
   const series = [...new Set(all.map((s) => (s.oracle.src === "kalshi" ? s.oracle.series : "")).filter(Boolean))];
   const slugs = [...new Set(all.map((s) => (s.oracle.src === "poly" ? s.oracle.slug : "")).filter(Boolean))];
@@ -275,17 +293,24 @@ async function run() {
   ]);
   const kalBy = new Map(kal), polBy = new Map(pol);
 
-  const ext = (s: Spec) => `nflx:${year}:${s.slug}`;
-  const { data: have } = await db.from("matches").select("id,external_id,status").in("external_id", all.map(ext));
-  const haveBy = new Map((have ?? []).map((m: any) => [m.external_id, m]));
   const out: Record<string, unknown> = {}, errors: string[] = [];
   let quoted = 0, graded = 0;
 
-  for (const spec of all) {
+  await inBatches(all, 5, async (spec) => {
     try {
       const oracle = spec.oracle.src === "kalshi" ? kalshiOracle(spec, kalBy.get(spec.oracle.series) ?? [], yy) : polyOracle(polBy.get(spec.oracle.slug));
       let m: any = haveBy.get(ext(spec)) ?? null;
-      if (m && m.status !== "open") { out[spec.slug] = "settled"; continue; }
+      if (m && m.status !== "open") { out[spec.slug] = "settled"; return; }
+      // the read failed (e.g. asked to slow down): the last prices stay until the next run, or until the cron guard takes them off,
+      // but nobody who is playing keeps one
+      if (!oracle && m && (spec.oracle.src === "kalshi" ? kalBy.get(spec.oracle.series) : polBy.get(spec.oracle.slug)) === null) {
+        if (on.size) {
+          const { data: act } = await db.from("outcomes").select("id,label,player").eq("match_id", m.id).eq("active", true).limit(1000);
+          const off = (act ?? []).filter((o: any) => pausedFor(spec)(o.player ?? o.label)).map((o: any) => o.id);
+          for (const c of chunks(off, 200)) await db.from("outcomes").update({ active: false }).in("id", c);
+        }
+        throw new Error("could not be read this time");
+      }
       if (!oracle) { // no way to check or grade right now: take the picks off the board until it is back
         if (m) await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true);
         throw new Error("the settling market could not be read");
@@ -307,34 +332,34 @@ async function run() {
         const final = new Set(g.results.map((r) => r.id));
         for (const o of outs) if (o.result || final.has(o.id)) gone.add(o.sel_key);
         done = g.done;
-        if (done) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id); await db.from("matches").update({ status: "settled", settled_at: ts }).eq("id", m.id); out[spec.slug] = "settled now"; continue; }
+        if (done) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id); await db.from("matches").update({ status: "settled", settled_at: ts }).eq("id", m.id); out[spec.slug] = "settled now"; return; }
       }
       // 2) prices
       const closes = spec.closes === "regular" ? regularEnd : seasonEnd;
-      if (paused || !closes || new Date(closes).getTime() <= Date.now()) {
+      if (!closes || new Date(closes).getTime() <= Date.now()) {
         if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); }
-        out[spec.slug] = paused ? "paused: games on" : "closed"; continue;
+        out[spec.slug] = "closed"; return;
       }
-      const priced = marketRows(spec, oracle, spec.oracle.src === "kalshi" ? "Kalshi" : "Polymarket");
+      const priced = marketRows(spec, oracle, spec.oracle.src === "kalshi" ? "Kalshi" : "Polymarket", pausedFor(spec));
       const rows = priced.rows
         .map((r) => ({ ...r, market_key: "outrights", sel_key: `outrights|${r.label}|${r.player ?? ""}|${r.point ?? ""}`, active: true, updated_at: ts }))
         .filter((r) => !gone.has(r.sel_key));
-      if (!rows.length && !priced.held.length) { if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); } out[spec.slug] = 0; continue; }
+      if (!rows.length && !priced.held.length) { if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); } out[spec.slug] = 0; return; }
       const up = await db.from("matches").upsert({
         source: "futures", external_id: ext(spec), sport_key: `nflx:${spec.slug}`, sport: "American Football", league: "NFL",
         home: spec.title, away: "NFL futures", commence_time: closes, odds_home: 1.01, odds_away: 1.01, odds_draw: null, bookmaker: spec.oracle.src === "kalshi" ? "Kalshi" : "Polymarket", odds_updated_at: ts,
         futures_held: priced.held,
       }, { onConflict: "external_id" }).select("id,status").single();
       if (up.error) throw new Error(`match upsert: ${up.error.message}`);
-      m = up.data; if (m.status !== "open") continue;
-      const { error: e2 } = await db.from("outcomes").upsert(rows.map((r) => ({ ...r, match_id: m.id })), { onConflict: "match_id,sel_key" });
+      m = up.data; if (m.status !== "open") return;
+      const { error: e2 } = rows.length ? await db.from("outcomes").upsert(rows.map((r) => ({ ...r, match_id: m.id })), { onConflict: "match_id,sel_key" }) : { error: null };
       if (e2) throw new Error(`outcomes upsert: ${e2.message}`);
       await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true).lt("updated_at", ts);
       quoted += rows.length; out[spec.slug] = rows.length;
     } catch (e) { errors.push(`${spec.slug}: ${msg(e)}`); out[spec.slug] = { error: msg(e) }; }
-  }
+  });
   await db.from("sync_state").upsert({ key: "nflx", last_ok_at: ts, last_error: errors.length ? errors.join(" | ").slice(0, 900) : null, games_upserted: quoted });
-  return { ok: true, year, paused, quoted, graded, markets: out };
+  return { ok: true, year, playing: [...on.keys()], quoted, graded, markets: out };
 }
 
 Deno.serve(async (req) => {

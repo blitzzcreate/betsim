@@ -1,6 +1,6 @@
 // BetSim season futures for the NBA, NHL, MLB, college football, college basketball (and the Super Bowl): champions,
 // conference and division winners, playoff qualifiers, win totals, awards, players' season milestones, March Madness.
-// Run by cron every 5 minutes. None of these feeds needs a key or costs API credits.
+// Run by cron every 2 minutes (MLB, cricket and soccer every 5). None of these feeds needs a key or costs API credits.
 // Every price is what a winning share costs right now on a prediction market: a Yes share at 40 cents pays 1 dollar, so the
 // odds are 1 / 0.40 = 2.50. An Under (on a win total or a milestone) is the No share.
 //  - Kalshi: every market it lists (one event per market; win totals and milestones one event per team or player).
@@ -196,12 +196,13 @@ export type Row = { label: string; player: string | null; point: number | null; 
 export type Held = { label: string; chance: number | null; why: "sure" | "thin" | "live" };
 // shares: one entry per tradable market; label(s) gives the pick's name. paused(name): that team is playing right now.
 export function price(spec: Spec, shares: Share[], label: (s: Share) => string, paused: (name: string) => boolean) {
-  const rows: Row[] = [], held: Held[] = [];
+  const rows: Row[] = [], held: Held[] = [], live = new Set<string>();
   for (const s of shares) {
     if (s.state !== "open") continue;
     const tight = s.ask != null && s.ask - (s.bid ?? 0) <= MAX_SPREAD + 1e-9, name = label(s);
     if (spec.kind === "ou") {
-      if (!tight || s.point == null || paused(name)) continue;
+      if (paused(name)) { live.add(name); continue; }
+      if (!tight || s.point == null) continue;
       const over = s.askSize > 0 ? sharePrice(s.ask) : null, under = s.bid != null && s.bidSize > 0 ? sharePrice(Math.round((1 - s.bid) * 10000) / 10000) : null;
       if (over) rows.push({ label: "Over", player: name, point: s.point, price: over, ext: s.key });
       if (under) rows.push({ label: "Under", player: name, point: s.point, price: under, ext: s.key });
@@ -213,6 +214,7 @@ export function price(spec: Spec, shares: Share[], label: (s: Share) => string, 
     const sure = s.bid != null && s.bid >= 0.9 && (s.ask == null || s.ask >= 1);
     held.push({ label: name, chance: sure || tight ? s.bid : null, why: sure ? "sure" : "thin" });
   }
+  for (const label of live) held.push({ label, chance: null, why: "live" });
   // two picks under one name (sel_key): keep neither
   const seen = new Map<string, number>();
   for (const r of rows) { const k = `${r.label}|${r.player ?? ""}|${r.point ?? ""}`; seen.set(k, (seen.get(k) ?? 0) + 1); }

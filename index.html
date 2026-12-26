@@ -1892,11 +1892,13 @@ const futHeld = (F, all) => (F.m.futures_held || []).filter(h=>all || h.why==='s
 const futHeldRow = (h, person) => `<div class="frow held">${futBadge(h.label, person)}<span class="cond">${esc(h.label)}<small>${h.why==='sure'
     ? `About ${Math.floor(Number(h.chance)*100)}% · no one is selling it` : h.why==='live' ? 'Paused while they’re playing' : 'Too little trading for a fair price'}</small></span><span class="fna" aria-label="Not available">—</span></div>`;
 const futList = (F, closed, top) => { const held = futHeld(F, !top);
-  if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. Betting pauses while games that move this market are being played, and a pick is only shown while it is being quoted.</p>';
-  if (futKind(F.m)==='ou') return futWins(F, closed, top ? 3 : 0);
+  if (!F.outs.length && !held.length) return '<p class="fpause">No prices right now. A pick is only shown while someone is selling it, and a team’s picks pause while it’s playing.</p>';
+  if (futKind(F.m)==='ou') return futWins(F, closed, top ? 3 : 0) + futLiveNote(F);
   const row = h=>futHeldRow(h, futPerson(F.m));
   // near-certain picks lead (they are the favourites); thin ones go last
   return futThinNote(F) + held.filter(h=>h.why==='sure').map(row).join('') + (top || F.outs).map(o=>futRow(o, closed, futPerson(F.m))).join('') + held.filter(h=>h.why!=='sure').map(row).join(''); };
+// over/under markets: who is missing from the list because they're on the field
+const futLiveNote = F => { const L = (F.m.futures_held || []).filter(h=>h.why==='live').map(h=>futPerson(F.m) ? h.label : nick(h.label)); return L.length ? `<p class="fpause">Paused while playing: ${esc(L.slice(0, 6).join(', '))}${L.length > 6 ? ` and ${L.length - 6} more` : ''}</p>` : ''; };
 // When the likely winners aren't trading (no seller near a buyer), the priced picks are only long shots: say so and name them,
 // so a list topped by 5% picks isn't read as a wide-open race
 function futThinNote(F){
@@ -4607,6 +4609,7 @@ async function minuteTick(){
   S.ticking = true; S.lastTick = Date.now();
   try {
     const changed = await refreshAll(true);
+    wantFut(); // futures on screen: read again every minute
     if ((changed || ++S.idle >= 5) && !S.game && document.activeElement?.id !== 'q' && !['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){ S.idle = 0; softRender(); }
   } finally { S.ticking = false; }
 }
