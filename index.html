@@ -1650,7 +1650,9 @@ async function loadFutures(){
 }
 const needFut = () => S.tab==='games' ? !S.game && S.gview==='futures' : S.tab==='bets' && S.bets.some(x=>x.status==='pending' && !x.legs && isFut(x));
 // called by render: fetch futures the first time they are needed, or when the copy is over a minute old
-function wantFut(){ if (needFut() && !S.futBusy && (!S.futAt || Date.now()-S.futAt > 60e3)) loadFutures().then(()=>{ if (needFut()) render(); }); }
+// (another screen may already be loading them: wait for that load, once, and draw then)
+function wantFut(){ if (!needFut() || S.futWait || (S.futAt && !S.futBusy && Date.now()-S.futAt <= 60e3)) return;
+  S.futWait = true; loadFutures().finally(()=>{ S.futWait = false; if (needFut()) render(); }); }
 const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 // season markets (prediction-market prices) carry "<sport>x:<type>:<name>" as their sport key: nflx:div:afc-east, nbax:award:mvp
 const futNfl = m => /^[a-z]+x:/.test(String(m?.sport_key || ''));
