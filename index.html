@@ -81,6 +81,7 @@
   .rk{font-style:normal;font-size:.65em;font-weight:700;color:var(--muted);margin-right:5px}.side .nm .rk{color:inherit;opacity:.8;margin-right:2px}.side .nm{align-items:baseline}
   .gcard .tn{flex:1;min-width:0;font-size:20px;font-weight:700;line-height:1.05}.gcard .tn.long,.lgr .tn.long{font-size:17px}.lcard .tn.long{font-size:16px}
   @media (max-width:350px){.gcard .tn{font-size:17px}.gcard .tn.long{font-size:14px;letter-spacing:-.2px}.gcard .tr{gap:5px}.lcard .tr .bdg{display:none}.lcard .lsc{font-size:22px!important;min-width:24px!important}}
+  .gcard .tn.fit{container-type:inline-size}.tn.fit>span{display:block;font-size:clamp(11px, calc(100cqw/(var(--n)*.49)), 20px)}.lcard.nobdg .tr .bdg{display:none} /* live rows also hold a score: longer names take the badge's place */
   .hbs{display:grid;grid-template-columns:repeat(3,62px);gap:6px;flex:none}
   .hb{background:var(--card2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;color:var(--text)}
   .hb b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}.hb small{font-size:12px;color:var(--muted)}
@@ -2110,6 +2111,10 @@ function untilStr(t){
   const mins = Math.round((new Date(t)-Date.now())/60000);
   return mins > 0 && mins < 12*60 ? ` · in ${mins>=60?Math.floor(mins/60)+'h ':''}${mins%60}m` : '';
 }
+// team names sized to the space their row has. nameLen: the letters on a name's longest line when it may take two lines
+const nameLen = t => { const W = nick(t).split(' '), L = W.map(w=>w.length), join = a => a.reduce((x, y)=>x + y + 1, -1); if (rankOf(t)) L[0] += 2;
+  return Math.min(...L.map((_, i)=>i ? Math.max(join(L.slice(0, i)), join(L.slice(i))) : join(L)).slice(W.length > 1 ? 1 : 0)); };
+const fitName = (t, n) => `<span class="tn cond fit"><span style="--n:${n}">${rkH(t)}${esc(nick(t))}</span></span>`; // n: the longer of the game's two names, so both are one size
 function homeBtn(o, top, name){
   if (!o) return `<span class="hb na"></span>`;
   const sel = S.slip.some(x=>x.id===o.id);
@@ -2119,9 +2124,9 @@ function gameCard(m){
   if (ck(m)) return ckCard(m);
   if (soc(m)) return scCard(m);
   const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
-  const ov = f('totals','Over'), un = f('totals','Under');
+  const ov = f('totals','Over'), un = f('totals','Under'), nl = Math.max(nameLen(m.home), nameLen(m.away));
   const row = (team, tot, pre) => { const sp = f('spreads',team), ml = f('h2h',team);
-    return `<div class="tr">${badge(team)}<span class="tn cond${lw(team)}">${rkH(team)}${esc(nick(team))}</span><span class="hbs">
+    return `<div class="tr">${badge(team)}${fitName(team, nl)}<span class="hbs">
       ${homeBtn(sp, sp?signed(Number(sp.point)):null, sp?fullSel(sp):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(ml, null, nick(team)+' to win')}</span></div>`; };
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
     <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
@@ -2132,13 +2137,13 @@ const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, a
 function liveCard(m, g){
   const L = S.liveL?.[m.id] || []; if (!L.length) return liveCardOff(m, g);
   if (soc(m)) return scCard(m, g);
-  const n = myBetsOn(m), sc = v => Number.isFinite(v) ? v : '';
+  const n = myBetsOn(m), sc = v => Number.isFinite(v) ? v : '', nl = Math.max(nameLen(m.home), nameLen(m.away)), tight = nl + (Math.max(g.hs, g.as) > 99 ? 2 : 0) > 7;
   const sp = liveMain(L, 'Game|Spread'), tt = liveMain(L, liveTot(L));
   const win = t => L.find(o=>o.grp==='Game|Winner' && o.label===t);
   const row = (t, v, tot, pre) => { const s = sp?.find(o=>o && o.label===t);
-    return `<div class="tr">${badge(t)}<span class="tn cond${lw(t)}">${rkH(t)}${esc(nick(t))}</span><b class="lsc">${sc(v)}</b><span class="hbs">
+    return `<div class="tr">${badge(t)}${fitName(t, nl)}<b class="lsc">${sc(v)}</b><span class="hbs">
       ${homeBtn(s, s?signed(Number(s.point)):null, s?fullSel(s):'')}${homeBtn(tot, tot?pre+' '+num(tot.point):null, tot?fullSel(tot):'')}${homeBtn(win(t), null, nick(t)+' to win')}</span></div>`; };
-  return `<article class="gcard lcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}"><div class="lgh"><span class="live">● ${esc(g.detail||'Live')}</span><span class="xpill">LIVE</span></div>
+  return `<article class="gcard lcard ${tight ? 'nobdg' : ''} ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}"><div class="lgh"><span class="live">● ${esc(g.detail||'Live')}</span><span class="xpill">LIVE</span></div>
     ${row(m.away, g.as, tt?.[0], 'O')}${row(m.home, g.hs, tt?.[1], 'U')}${g.last ? `<p class="lplay">${esc(g.last)}</p>` : ''}
     <button class="gmore" data-game="${m.id}"><span>${n ? `You have ${n} bet${n===1?'':'s'} on this game` : esc(LIVE_MORE[sportId(m)])}</span><span class="go">Live bets ›</span></button></article>`;
 }
