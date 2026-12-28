@@ -1,0 +1,17 @@
+/* Golf: lists of golfers with a price each, and leaderboards. Colours are the app's own (css/app.css). */
+.gfr{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 0}
+.gfr+.gfr{border-top:1px solid var(--line)}
+.gfn{flex:1;min-width:0}.gfn b{display:block;font-size:15px;font-weight:600;line-height:1.2;overflow-wrap:break-word}.gfn small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.gfr>small{flex:none;font-size:13px;color:var(--muted)}
+.gfr .odd{flex:none;width:84px;min-height:44px}.gfr.two .odd{width:74px}
+.gfp{flex:none;width:62px;font:700 18px/1.1 var(--num);font-variant-numeric:tabular-nums}
+.gfx{flex:none;width:84px;text-align:center;color:var(--muted)}
+.gft{background:none;border:0;padding:4px 0;margin:-2px 0;min-height:32px;text-align:left;color:var(--text);font-size:24px;line-height:1.05;text-transform:uppercase;cursor:pointer}
+.gfm{margin:0;font-size:13px;line-height:1.35;color:var(--muted)}
+.gfl{border-top:1px solid var(--line);margin-top:2px}.gfhd h2{margin:0;font-size:30px;line-height:1;text-transform:uppercase}.gfhd .gfm{padding-bottom:4px}.gfhd .cksay{padding-bottom:6px}
+.gfb{padding:4px 14px 10px;margin-top:8px}.gfnx{padding:4px 14px}
+.gfv{margin-top:8px}.gfv .odd small{font-size:13px}
+.gflb th:nth-child(2),.gflb td:nth-child(2){text-align:left;padding-left:6px}.gflb td{padding:8px 2px;font-size:14px}.gflb td small{display:block;font-size:12px;color:var(--accent-ink);font-weight:600}.gflb td:first-child{width:38px;font-weight:600}.gflb tr.on td{background:var(--card2)}
+.gflb .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:350px){.gfr.two .odd{width:62px}.gfr{gap:6px}.gfp{width:50px;font-size:16px}.gfr .odd{width:72px}}
+.gfpg{padding-bottom:10px}.gflb th{white-space:nowrap}

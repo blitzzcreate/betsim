@@ -36,7 +36,7 @@ function bookName(t, id){
 const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/New_York' }).replace(/-/g,'');
 // Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
 async function loadScores(){
-  ckScores().catch(()=>{});
+  ckScores().catch(()=>{}); gfScores().catch(()=>{});
   await ufScores().catch(()=>{});
   const jobs = [['nfl', 'football/nfl/scoreboard']], now = Date.now();
   // soccer: one scoreboard per league and day with a match on
@@ -65,6 +65,7 @@ function gameState(m){
   if (ck(m)) return ckState(m);
   if (uf(m)) return ufState(m);
   if (tn(m)) return tnState(m);
+  if (gf(m)) return gfState(m);
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
   const l = S.live?.[m.away+'|'+m.home];
   if (l && l.state==='post' && started(m)) return { ...l, detail: l.detail.replace(/^Final/,'Final') };
@@ -91,7 +92,7 @@ async function loadGames(quick){
   const cut = delta ? new Date(new Date(S.lineAt).getTime() - 120e3).toISOString() : null;
   // a busy college Saturday has more lines than one request returns: games are asked for 120 at a time
   const parts = await Promise.all(chunks.map(c=>{
-    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', [...FEATURED, 'h2h_3_way']);
+    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', [...FEATURED, 'h2h_3_way', 'golf_winner']);
     return (delta ? q.gte('changed_at', cut) : q.eq('active', true)).limit(1000);
   }));
   const error = parts.find(r=>r.error)?.error, outs = parts.flatMap(r=>r.data || []);
@@ -115,7 +116,7 @@ async function loadGames(quick){
   await loadLiveLines();
 }
 // Games in progress: Kalshi's live winner, spread and total for the list (everything else loads on the game page)
-const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < (ck(m) ? (m.info?.fmt==='Test' ? 144 : 14) : tn(m) ? 14 : 8)*3600e3; // a Test lasts five days
+const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < (ck(m) ? (m.info?.fmt==='Test' ? 144 : 14) : tn(m) ? 14 : gfField(m) ? 168 : 8)*3600e3; // a Test lasts five days, a tournament four and sometimes a Monday
 async function loadLiveLines(){
   const ids = S.matches.filter(liveNow).map(x=>x.id), L = {};
   if (ids.length){

@@ -198,7 +198,7 @@ function priceFor(ev: any, w: { outcome_id: number; label: string }) {
 // Returns the offer, or { more: true } when the bet also has game picks that the sync-nfl function must price.
 async function quote(player: string, kind: string, id: number) {
   const calc = async () => { const { data, error } = await db.rpc("cash_need", { p_player: player, p_kind: kind, p_id: id }); if (error) throw new Error(`cash_need: ${error.message}`); return data as any; };
-  const isFut = (n: any) => n.market_key === "outrights" && CHAMPS.some((c) => c.key === n.sport_key);
+  const isFut = (n: any) => n.market_key === "outrights" && (CHAMPS.some((c) => c.key === n.sport_key) || /^golf_\w+_winner$/.test(n.sport_key)); // a golf major the golf function priced from the sportsbooks
   let c = await calc();
   const futs: any[] = (c?.need ?? []).filter(isFut);
   if (futs.length) {

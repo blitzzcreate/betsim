@@ -22,18 +22,18 @@ function wantFut(){ if (!needFut() || S.futWait || (S.futAt && !S.futBusy && Dat
   S.futWait = true; loadFutures().finally(()=>{ S.futWait = false; if (needFut()) render(); }); }
 const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 // season markets (prediction-market prices) carry "<sport>x:<type>:<name>" as their sport key: nflx:div:afc-east, nbax:award:mvp
-const futNfl = m => /^[a-z]+x:/.test(String(m?.sport_key || ''));
-const futSport = m => futNfl(m) ? m.sport_key.split(':')[0].slice(0, -1) : null;
-const futType = m => futNfl(m) ? m.sport_key.split(':')[1] : 'champ';
-const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes', qual:'yes', slam:'yes', top5:'yes', top:'yes', releg:'yes', reach:'yes', again:'yes', say:'yes' })[futType(m)] || 'one';
-const futPerson = m => ['award','leader','mile'].includes(futType(m)) || ['ufc','tennis'].includes(futSport(m));
-const FGROUPS = [['champ','Champions'], ['slam','Grand Slams'], ['rank','Rankings'], ['qual','Olympics'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones'], ['top','Top 4'], ['reach','How far they go'], ['releg','Relegation'], ['title','Title holders'], ['next','Next fight']];
-const futGroup = m => ({ champ:'champ', slam:'slam', rank:'rank', top5:'rank', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm', qual:'qual', top:'top', reach:'reach', releg:'releg', title:'title', p4p:'title', next:'next', nextpm:'next', again:'next', say:'next' })[futType(m)] || 'race';
-const FORDER = ['champ','slam','rank','top5','qual','conf','seed','playoffs','div','mm','round','award','leader','mile','wins','top','reach','releg','title','p4p','next','nextpm','again','say'];
+const futNfl = m => /^([a-z]+x:|golf_)/.test(String(m?.sport_key || ''));
+const futSport = m => futNfl(m) ? (/^golf_/.test(m.sport_key) ? 'golf' : m.sport_key.split(':')[0].slice(0, -1)) : null; // golf_us_open_winner: a major priced by the sportsbooks
+const futType = m => futNfl(m) ? m.sport_key.split(':')[1] || 'major' : 'champ';
+const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes', qual:'yes', slam:'yes', top5:'yes', top:'yes', releg:'yes', reach:'yes', majwin:'yes', play:'yes', tour:'yes', again:'yes', say:'yes' })[futType(m)] || 'one';
+const futPerson = m => ['award','leader','mile','major','majwin','slam','captain','play','tour','rank'].includes(futType(m)) || ['ufc','tennis'].includes(futSport(m));
+const FGROUPS = [['major','Majors'], ['cup','Team golf'], ['tour','Tour and ranking'], ['champ','Champions'], ['slam','Grand Slams'], ['rank','Rankings'], ['qual','Olympics'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones'], ['top','Top 4'], ['reach','How far they go'], ['releg','Relegation'], ['title','Title holders'], ['next','Next fight']];
+const futGroup = m => futSport(m)==='golf' && ({ slam:'major', rank:'tour' })[futType(m)] || ({ champ:'champ', slam:'slam', rank:'rank', top5:'rank', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm', qual:'qual', top:'top', reach:'reach', releg:'releg', major:'major', majwin:'major', cup:'cup', captain:'cup', play:'cup', tour:'tour', title:'title', p4p:'title', next:'next', nextpm:'next', again:'next', say:'next' })[futType(m)] || 'race'; // tennis and golf both have a slam and a rank
+const FORDER = ['major','majwin','cup','captain','play','tour','champ','slam','rank','top5','qual','conf','seed','playoffs','div','mm','round','award','leader','mile','wins','top','reach','releg','title','p4p','next','nextpm','again','say'];
 const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'], MILES = ['pass-yds','pass-tds','rush-yds','rush-tds','rec-yds','receptions'];
 const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2]), MILES.indexOf(m.sport_key.split(':')[2])) : 0;
 // what a line counts: wins for a team, yards, touchdowns or catches for a player's milestone
-const futUnit = m => { const k = String(m?.sport_key || '').split(':')[2] || ''; return futType(m)!=='mile' ? 'wins' : k==='receptions' ? 'catches' : k.endsWith('-tds') ? 'TDs' : k==='goals' || k==='points' ? k : 'yards'; };
+const futUnit = m => { const k = String(m?.sport_key || '').split(':')[2] || ''; return futType(m)!=='mile' ? 'wins' : k==='receptions' ? 'catches' : k.endsWith('-tds') ? 'TDs' : k==='majors' ? 'majors' : k==='goals' || k==='points' ? k : 'yards'; };
 const futMarket = m => ['Kalshi','Polymarket'].includes(m.bookmaker);
 const futSrc = m => futMarket(m) ? `Live prices from ${esc(m.bookmaker)}, a prediction market` : `Real odds from ${esc(m.bookmaker || 'a US sportsbook')}`;
 const futCount = f => futKind(f.m)==='ou' ? new Set(f.outs.map(o=>o.player)).size : f.outs.length + futHeld(f, true).length;
@@ -282,18 +282,18 @@ function renderFutures(){
   if (S.futTeamPg){ const pg = futTeamPage(); if (pg) return pg; }
   // this sport's season markets; champions of every sport (this one first)
   // (soccer has a dozen champions of its own: only on the Soccer tab, by league; tennis's titles only on the Tennis tab)
-  const lgc = S.sport==='soccer' ? futLgChips() : '', L = S.fut?.filter(f=>futSport(f.m)==='soccer' ? S.sport==='soccer' && (lgOn()==='all' || futLg(f)===lgOn()) : S.sport==='ufc' || futSport(f.m)==='ufc' ? S.sport===futSport(f.m) : S.sport!=='soccer' && (futSport(f.m)!=='tennis' || S.sport==='tennis') && (!futNfl(f.m) || futType(f.m)==='champ' || futSport(f.m)===S.sport));
+  const lgc = S.sport==='soccer' ? futLgChips() : '', L = S.fut?.filter(f=>futSport(f.m)==='soccer' ? S.sport==='soccer' && (lgOn()==='all' || futLg(f)===lgOn()) : S.sport==='ufc' || futSport(f.m)==='ufc' ? S.sport===futSport(f.m) : S.sport!=='soccer' && (futSport(f.m)!=='tennis' || S.sport==='tennis') && (!futNfl(f.m) || futType(f.m)==='champ' || futSport(f.m)===S.sport) && (futSport(f.m)!=='golf' || f.outs.length)); // golf: a market nobody is pricing (or a major that's on the board now) isn't listed
   if (!L?.length && lgc) return lgc + `<div class="empty"><b>No ${esc(lgOn()==='all' ? 'soccer' : lgLabel(lgOn()))} futures on the board</b>Prices show up here when Kalshi lists them.</div>`;
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
   const F = S.futOpen ? futOf(S.futOpen) : null;
   const groups = FGROUPS.filter(g=>L.some(f=>futGroup(f.m)===g[0]));
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
-  const note = S.sport==='tennis' ? TN_FUTNOTE : G==='qual' ? '<p class="disclaimer">The chance is worked out from the price, which includes the seller’s margin. Several countries qualify, so more than one pick can win. A pick wins if the country receives and accepts a place in men’s cricket at the 2028 Los Angeles Olympics before 2028. Prices come from Kalshi, a prediction market, and bets settle from its official result. A country no one is selling, like one that is nearly certain, is listed without a price. Play money only.</p>'
+  const note = S.sport==='tennis' ? TN_FUTNOTE : S.sport==='golf' && G!=='champ' ? gfFutNote : G==='qual' ? '<p class="disclaimer">The chance is worked out from the price, which includes the seller’s margin. Several countries qualify, so more than one pick can win. A pick wins if the country receives and accepts a place in men’s cricket at the 2028 Los Angeles Olympics before 2028. Prices come from Kalshi, a prediction market, and bets settle from its official result. A country no one is selling, like one that is nearly certain, is listed without a price. Play money only.</p>'
     : `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
     + (S.sport==='ufc' ? UF_FUT_NOTE : G==='champ' ? 'Champion prices come from Kalshi, a prediction market: the price is what a winning share costs there right now. Futures settle when the champion is decided: that team’s bets win, every other team’s lose. A team’s picks pause while it’s playing.'
       : 'Prices come from Kalshi, and a few markets it doesn’t list from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. A team’s picks pause while it’s playing (NFL futures pause during NFL games).')
     + ' Play money only.</p>';
-  const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
+  const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : (futType(f.m)==='major' ? 'BET ' : 'DECIDED ') + futBy(f.m)}</span></div>`;
   const chips = lgc + (groups.length > 1 ? `<div class="fgrp">${groups.map(g=>`<button class="chip ${g[0]===G?'on':''}" data-fgroup="${g[0]}">${g[1]}</button>`).join('')}</div>` : '');
   const mine = f => (futSport(f.m) || '') === S.sport || String(f.m.sport_key || '').startsWith(SP().key) ? 0 : 1;
   const list = L.filter(f=>futGroup(f.m)===G).sort((a,b)=>mine(a)-mine(b) || futRank(a.m)-futRank(b.m) || a.m.commence_time.localeCompare(b.m.commence_time));
@@ -387,6 +387,7 @@ async function openGame(id){
   if (!S.game) { location.hash=''; return; }
   S.cat = isLiveGame(S.game) ? 'Game' : S.wantCat || 'Popular'; S.wantCat = null; S.q=''; S.expanded=new Set(); S.gameLoading=true; S.gameNote=''; S.ladTeam=null; S.lchart=null;
   S.hist = []; S.outs = []; roomPeek(S.game);
+  if (gf(S.game)){ morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`)); return gfOpen(id); }
   if (ck(S.game)){ morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`)); return ckOpen(id); }
   if (tn(S.game)){ morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`)); return tnOpen(id); }
   morph(()=>{ render(); window.scrollTo(0,0); }, document.querySelector(`[data-gid="${id}"]`));

@@ -18,4 +18,7 @@ try "ufc database" bash supabase/tests/sql/ufc.sh
 try "tennis, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map_tennis.json supabase/tests/tennis.test.ts
 try "database" bash supabase/tests/sql/run.sh
 try "tennis in the database" bash supabase/tests/sql/tennis.sh
+try "golf" "$deno" run --no-lock supabase/functions/golf/lib.test.ts
+try "golf, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/golf/import_map.json supabase/tests/golf/functions.test.ts
+try "golf.sql on the live schema" bash supabase/tests/golf/sql.sh
 exit $bad

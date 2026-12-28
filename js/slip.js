@@ -120,7 +120,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)||uf(m)||tn(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)||uf(m)||tn(m)||gf(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipChart').innerHTML = n!==1 ? '' : isFut(S.slip[0]) ? slipFutChart(S.slip[0]) : slipStkBox(S.slip[0]) + slipSim(S.slip[0]);
   $('#slipMode').style.display = multi ? 'flex' : 'none';
@@ -192,7 +192,7 @@ function openStart(mode){
   const welcome = mode==='welcome';
   $('#startTitle').textContent = welcome ? 'WELCOME TO BETSIM' : 'START OVER';
   $('#startText').innerHTML = welcome
-    ? 'Bet on real odds in 8 sports with play money. How much do you want to start with?'
+    ? 'Bet on real odds in 11 sports with play money. How much do you want to start with?'
     : '<span class="warn">This deletes all your bets, including open ones, and resets your stats. Your profile will show that you reset.</span> Choose your new starting bankroll.';
   $('#startGo').textContent = welcome ? 'Start betting' : 'Reset bets & stats';
   $('#startCancel').style.display = welcome ? 'none' : 'block';

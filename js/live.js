@@ -120,6 +120,7 @@ function legLive(l){
   if (ck(l)) return ckLeg(l);
   if (uf(l)) return ufLeg(l);
   if (tn(l)) return tnLeg(l);
+  if (gf(l)) return gfLeg(l);
   const g = S.live?.[l.away+'|'+l.home], has = g && (g.state==='in' || g.state==='post') && Number.isFinite(g.as) && Number.isFinite(g.hs);
   const score = has ? `${nick(l.away)} ${g.as} – ${nick(l.home)} ${g.hs}` : `${nick(l.away)} @ ${nick(l.home)}`, clock = has ? g.detail : 'Live';
   // live bets: the chance Kalshi's price gives the pick right now

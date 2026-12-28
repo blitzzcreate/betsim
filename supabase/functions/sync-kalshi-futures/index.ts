@@ -1,6 +1,6 @@
 // BetSim season futures for the NBA, NHL, MLB, college football, college basketball (and the Super Bowl): champions,
 // conference and division winners, playoff qualifiers, win totals, awards, players' season milestones, March Madness.
-// Run by cron every 2 minutes (MLB, cricket, soccer and tennis every 5). None of these feeds needs a key or costs API credits.
+// Run by cron every 2 minutes (MLB, cricket, soccer, UFC, tennis and golf every 5). None of these feeds needs a key or costs API credits.
 // Every price is what a winning share costs right now on a prediction market: a Yes share at 40 cents pays 1 dollar, so the
 // odds are 1 / 0.40 = 2.50. An Under (on a win total or a milestone) is the No share.
 //  - Kalshi: every market it lists (one event per market; win totals and milestones one event per team or player).
@@ -13,13 +13,14 @@ import { sim } from "../soccer/lib.ts";
 import { TEAMS } from "../soccer/teams.ts";
 import { UFC_FUTURES } from "../ufc/futures.ts";
 import { TENNIS } from "../tennis/futures.ts";
+import { golfHold, golfSpecs } from "../golf/futures.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
 const MAX_SPREAD = 0.10;
 const MIN_INTERVAL_MS = 3 * 60 * 1000;
-const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4, soccer: 2.6, ufc: 8, tennis: 6 };
+const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4, soccer: 2.6, ufc: 8, tennis: 6, golf: 0 };
 
 // type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm, qual)
 // kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
@@ -29,6 +30,7 @@ export type Spec = {
   sport: string; type: string; name: string; title: string; kind: "one" | "yes" | "ou"; who: "team" | "person";
   src: "kalshi" | "poly"; series?: string; each?: boolean; dated?: boolean; poly?: { tag: string; title: RegExp }; unit?: string;
   ev?: RegExp; // only this one of the series' events
+  titled?: (ev: any) => string; as?: string; // golf: a title made from the event's own; the one name a yes-only market is about
   comp?: string; // soccer: whose clubs these are (soccer/teams.ts)
   named?: (ev: any) => string | null; // the title, worked out from the event's own (null: not a market of ours)
   subject?: (ev: any) => string; // UFC: whom a one-market event is about
@@ -45,6 +47,7 @@ const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   soccer: { key: "soccer", sport: "Soccer", league: "Soccer" },
   ufc: { key: "ufc", sport: "UFC", league: "UFC" },
   tennis: { key: "tennis", sport: "Tennis", league: "Tennis" },
+  golf: { key: "golf", sport: "Golf", league: "Golf" },
 };
 export function specs(): Spec[] {
   const out: Spec[] = [];
@@ -109,6 +112,7 @@ export function specs(): Spec[] {
   for (const [n, t, e] of [["r16", "round of 16", /RO16$/], ["quarter", "quarterfinals", /QUAR$/], ["semi", "semifinals", /SEMI$/], ["final", "final", /FINAL$/]] as [string, string, RegExp][]) S("reach", `ucl-${n}`, `To reach the Champions League ${t}`, "KXUCLROUND", "ucl", "yes", { ev: e });
   S("award", "ballondor", "Ballon d'Or 2027", "KXBALLONDOR", "", "one", { ev: /-27$/ });
   out.push(...TENNIS); // Tennis: Grand Slams and other titles, year-end rankings (tennis/futures.ts)
+  out.push(...golfSpecs() as Spec[]);
   // College football
   k("ncaaf", "champ", "title", "College football champion", "KXNCAAF");
   k("ncaaf", "conf", "final", "To reach the title game", "KXNCAAFFINALIST", "yes");
@@ -276,6 +280,7 @@ const seasonOf = (evs: any[], closes: string | null) => {
 const laterTitle = (title: string, evs: any[], closes: string | null) =>
   closes && Date.parse(closes) - Date.now() > LATER_DAYS * 864e5 && seasonOf(evs, closes) ? `${title} · ${seasonOf(evs, closes)} season` : title;
 const titleOf = (spec: Spec, ev: any) => {
+  if (spec.titled) return spec.titled(ev);
   if (!spec.each) return spec.title;
   const t = String(ev.title ?? "").replace(/^Men'?s\s*/i, "").replace(/\s*Qualifiers?$/i, "");
   // the names fans use; Kalshi's first round (76 teams from 2027) is making the tournament
@@ -305,6 +310,7 @@ async function run(only: string | null) {
     for (const m of ms ?? []) { const t = Date.parse(m.commence_time); if (m.status === "open" && t <= now && now - t < GAME_HOURS[sp] * 3600e3) { on.add(m.home); on.add(m.away); } }
     playing.set(sp, on);
   }
+  const golf = all.some((s) => s.sport === "golf") ? await golfHold(db) : null;
   // what's on the board now
   const { data: have } = await db.from("matches").select("id,external_id,status,sport_key").eq("source", "futures").like("external_id", "kx:%").eq("status", "open");
   const haveBy = new Map<string, any>((have ?? []).map((m: any) => [String(m.external_id), m]));
@@ -323,22 +329,22 @@ async function run(only: string | null) {
       // the markets of this spec: [external id, title, decided by, shares]
       const markets: { ext: string; name: string; title: string; closes: string | null; shares: Share[] }[] = [];
       if (spec.src === "kalshi") {
-        if (spec.sport === "soccer" || spec.sport === "tennis") await new Promise((r) => setTimeout(r, 200)); // many series in a row: Kalshi limits the pace
+        if (spec.sport === "soccer" || spec.sport === "tennis" || spec.sport === "golf") await new Promise((r) => setTimeout(r, 200)); // many series in a row: Kalshi limits the pace
         const evs = (await kalshiEvents(spec.series!, "open")).filter((e) => !spec.ev || spec.ev.test(e.event_ticker)); listed.push(...evs.map((e) => String(e.event_ticker)));
         if (spec.kind === "ou") {
           // one event per team or player: grouped by season into one market
           const by = new Map<string, any[]>();
           for (const e of evs) { const s = season(spec.series!, e.event_ticker); if (s) (by.get(s) ?? by.set(s, []).get(s)!).push(e); }
           for (const [s, list] of by){ const closes = decided(list.flatMap((e) => e.markets ?? []));
-            markets.push({ ext: `kx:${spec.series}-${s}`, name: spec.name, title: laterTitle(spec.title, list, closes), closes,
+            markets.push({ ext: `kx:${spec.series}-${s}`, name: spec.name, title: spec.titled ? spec.titled(list[0]) : laterTitle(spec.title, list, closes), closes,
             shares: list.flatMap((e) => (e.markets ?? []).map((x: any) => kalshiShare(x, e))) }); }
         } else {
           for (const e of evs) {
             const ms = e.markets ?? [];
             if (!ms.length || (spec.named && !spec.named(e))) continue;
             if (spec.named) titles.add(person(spec.named(e)!));
-            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? (spec.sport === "tennis" ? `${spec.name}-` : "") + String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: spec.named?.(e) ?? (spec.dated ? spec.title : laterTitle(titleOf(spec, e), [e], decided(ms))), closes: decided(ms),
-              shares: ms.map((x: any) => kalshiShare(x, e)) });
+            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? (spec.sport === "tennis" ? `${spec.name}-` : "") + String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: spec.named?.(e) ?? (spec.dated && !spec.titled ? spec.title : spec.titled ? titleOf(spec, e) : laterTitle(titleOf(spec, e), [e], decided(ms))), closes: decided(ms),
+              shares: ms.map((x: any) => ({ ...kalshiShare(x, e), ...(spec.as ? { name: spec.as } : {}) })) });
           }
           // one market per spec unless each: the current season (the one decided first); a later season shows only once it has settled
           if (!spec.each && markets.length > 1) { markets.sort((a, b) => String(a.closes).localeCompare(String(b.closes))); markets.splice(1); }
@@ -408,9 +414,9 @@ async function run(only: string | null) {
         const label = (s: Share) => spec.kind === "ou" ? (spec.who === "team" ? ours(s.who) : s.who) : spec.who === "team" ? ours(s.name) : s.name;
         const anyGame = spec.sport === "ufc" ? [...on].some((x) => person(mk.title).includes(person(x)) || mk.shares.some((s) => person(label(s)) === person(x))) : on.size > 0; // UFC: someone this market is about is on tonight's card
         const onP = new Set([...on].map(person));
-        const paused = (name: string) => spec.sport === "tennis" ? onP.has(person(name)) : spec.who === "team" ? on.has(name) : (spec.type === "mile" || spec.sport === "ufc") && anyGame;
+        const paused = (name: string) => spec.sport === "tennis" ? onP.has(person(name)) : spec.who === "team" ? on.has(name) : (spec.type === "mile" || spec.sport === "ufc") && anyGame || (spec.sport === "golf" && golf!.paused(spec));
         const priced = price(spec, mk.shares, label, paused);
-        const closes = mk.closes && Date.parse(mk.closes) > Date.now() ? mk.closes : null;
+        const last = spec.sport === "golf" ? golf!.closes(spec, mk.ext, mk.closes) : mk.closes, closes = last && Date.parse(last) > Date.now() ? last : null;
         if (!closes || (!priced.rows.length && !priced.held.length)) {
           if (m) { await db.from("outcomes").update({ active: false }).eq("match_id", m.id).eq("active", true); await db.from("matches").update({ futures_held: null }).eq("id", m.id); }
           res[mk.ext] = closes ? 0 : "closed"; continue;

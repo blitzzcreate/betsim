@@ -36,6 +36,7 @@ function myGames(){
 function myStrip(){
   const L = myGames(); if (!L.length) return '';
   const chip = ({ m, g, bets, ss }) => {
+    if (gfField(m)) return gfChip(m, g);
     const live = ss.filter(s=>!['pre','won','lost','void'].includes(s.k)), c = live.map(swCls), n = bets.size;
     const st = !live.length ? ['pre', `${n} bet${n===1?'':'s'}`] : c.includes('no') ? ['no', c.every(v=>v==='no') ? 'Behind' : 'Mixed'] : c.includes('warn') ? ['warn', 'Close'] : ['ok', 'On track'];
     const ok = g.as!=null && !Number.isNaN(g.as), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
@@ -227,6 +228,7 @@ function tgFut(){
 }
 // one game in the two-column grid: time, sport, why it's here, the matchup and its main line
 function tgTile(m, tags){
+  if (gfField(m)) return gfTile(m);
   const L = S.lines[m.id] || [], sa = L.find(o=>o.market_key==='spreads' && o.label===m.away), sh = L.find(o=>o.market_key==='spreads' && o.label===m.home), ov = L.find(o=>o.market_key==='totals' && o.label==='Over');
   const fv = sa && sh ? (Number(sh.point) < 0 ? [m.home, sh] : Number(sa.point) < 0 ? [m.away, sa] : null) : null;
   const w = homeFirst(m) ? ckWin(m) : null, cf = w?.h && w?.a ? (w.h.price <= w.a.price ? [m.home, w.h] : [m.away, w.a]) : null;
