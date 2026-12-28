@@ -98,5 +98,11 @@ prop("nfl favourites when the total is under 42", { ...nfl, role: "fav", gt: [nu
 prop("JSN", { sport: "americanfootball_nfl", market: "prop", players: ["Jaxon Smith-Njigba"] }, [], 0, true); prop("allen over passing yards", { ...F, stat: "player_pass_yds", pick: "over" }, ["allen"], 1, true); prop("tacos on the moon", {}, ["tacos", "moon"], 0, true); prop("nfl favourites when it rains", { ...nfl, role: "fav" }, ["rains"]);
 eq(lab.labName({ ...jsn, at: 99.5 }), "Jaxon Smith-Njigba over 99.5 receiving yards", "a prop's name"); eq(lab.labName({ ...bron, stat: "player_triple_double", pick: "yes" }), "LeBron James triple-double", "a yes's name");
 eq(lab.labFix({ ...jsn, hours: 3, rest: [1, null], move: { dir: "for", by: 1 } }), { ...jsn, hours: 0, stake: { kind: "flat", amount: 2 } }, "a prop bets at the last price"); eq(lab.labFix({ ...jsn, market: "spreads" }).stat, undefined, "back to a full-game market");
+// spelling: the nearest word the lab knows, and it says so
+prop("Jaxon smith-njigba over recieving yards", jsn, [], 1); prop("Jaxson Smith-Njigba over receiving yards", jsn, [], 1); prop("jaxon smith-nijgba over receving yrads", jsn, [], 1); prop("Seahwaks spread", sea, [], 1); prop("Seahawks sprad", sea, [], 1);
+prop("LeBron over asists", { ...bron, stat: "player_assists" }, [], 1); prop("JSN anytime touchdwon", { ...jsn, stat: "player_anytime_td", pick: "yes" }, [], 1); prop("nba underdgos on sundys", { ...nba, role: "dog", days: [0] }, [], 1);
+prop("home teams to win when the line moves toward them", { market: "h2h", venue: "home", move: { dir: "for", by: 1 } });
+for (const w of ["weather", "coach", "rainy", "referee", "streak"]) prop(`nfl favourites ${w}`, { ...nfl, role: "fav" }, [w]);
+
 console.log(`${ok} passed ${bad} failed`);
 if (bad) Deno.exit(1);

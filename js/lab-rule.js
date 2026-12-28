@@ -104,6 +104,36 @@ function labPlayerIndex(who){
   labPIdx = { of:who, map }; return map;
 }
 
+// ----- spelling -----
+// A word the lab doesn't know is read as the nearest one it does ("recieving", "seahwaks"), and the screen says so. The first letter has to
+// be right; one slip is allowed, two in a long word; and a word equally near two others is left alone.
+const LAB_VOCAB = ('receiving reception receptions rushing passing yards yardage touchdown touchdowns completions completion attempts interceptions interception carries catches catch tackles tackle sacks kicking field goals goal scorer scorers anytime longest extra points point rebounds rebound assists assist threes pointers blocks steals turnovers double triple basket ' +
+  'shots saves blocked goalscorer strikeouts innings homers overtime spread spreads moneyline total totals handicap favourite favourites favorite favorites favoured favored underdog underdogs against without over under overs unders home away road first second third fourth half quarter period team player players priced price prices longer shorter ' +
+  'sunday sundays monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays friday fridays saturday saturdays weekend weekends weekdays primetime afternoon night after before between least more less than when line dropped moved toward towards public crowd bankroll hours start close closing since until last week weeks month months ' +
+  'college basketball football hockey baseball soccer cricket tennis score scores scoring').split(' ');
+const LAB_REAL = new Set(('weather windy rainy raining snowy snow coach coaches referee referees season seasons streak division divisional conference rivalry rivals playoff playoffs winter summer grass turf injured injury healthy veteran rookie rookies tired travel travelling stadium indoor indoors outdoor outdoors national television worst better great really never often usually maybe think should would could there where which their these those about because every other going thing things money parlay parlays trends trend history record records leading trailing winning losing defence defense offence offense starter starters bench minutes under ' +
+  'move moves moving shift shifts shifted drops dropping rises risen jumps jumped climbs climbed falls fallen decreased increased comes coming going gives giving laying getting takes taking placed placing stake stakes staking percent dollars bucks winner winners outright straight hosts visitor visitors visiting ' +
+  'chalk faves favor favors fading fades follows following majority shots games match matches bigger smaller higher lower fewer greater within exactly around nearly almost large small early later latest night nights today tomorrow yesterday early daily weekly power strong chance chances value close closer sharp sharps steam middle quick start starts started first final finals title series point pointer sides total three seven eight nine eleven twelve twenty thirty forty fifty hundred good player loser losers loses beats beating versus having makes making scored allow allows allowed under').split(' '));
+// slips between two words: a letter wrong, missing, extra, or two swapped. Stops counting above max
+function labSlips(a, b, max){
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = [], p1 = Array.from({ length:b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++){ const same = a[i-1] === b[j-1]; c[j] = Math.min(p1[j] + 1, c[j-1] + 1, p1[j-1] + (same ? 0 : 1)); if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) c[j] = Math.min(c[j], p2[j-2] + 1); }
+    if (Math.min(...c) > max) return max + 1; p2 = p1; p1 = c; }
+  return p1[b.length];
+}
+let labNear = null;
+function labSpell(w, idx, pidx){
+  if (labNear?.a !== idx || labNear.b !== pidx){ const names = new Set(); for (const m of [idx, pidx]) for (const k of m.keys()) for (const x of k.split(' ')) if (x.length > 4) names.add(x); labNear = { a:idx, b:pidx, names, words:new Set(LAB_VOCAB), seen:new Map() }; }
+  const N = labNear; if (w.length < 5 || LAB_REAL.has(w) || LAB_SKIP.has(w) || N.words.has(w) || N.names.has(w) || N.names.has(w.replace(/s$/, ''))) return '';
+  if (N.seen.has(w)) return N.seen.get(w);
+  // the nearest wins; when a name and one of the lab's own words are equally near, the word does
+  let got = '', at = 9;
+  for (const [set, min] of [[LAB_VOCAB, 5], [N.names, 6]]){ if (w.length < min) continue; let best = w.length > 7 ? 2 : 1, hits = []; for (const x of set){ if (x[0] !== w[0] || x.length < 4) continue; const d = labSlips(w, x, best); if (d < best || d === best && !hits.length){ best = d; hits = [x]; } else if (d === best) hits.push(x); }
+    if (!hits.length || best >= at) continue; at = best; got = hits.length === 1 ? hits[0] : hits.length === 2 && hits.some(x => hits.includes(x + 's')) ? hits.find(x => w.endsWith('s') === x.endsWith('s')) || hits[0] : ''; }
+  N.seen.set(w, got); return got;
+}
+
 // text -> { rule: only the fields the words named, parts: [{ k, t }] (what was understood, k = the field), unknown: [phrases], notes: [sentences],
 //   wait: what is still missing before there is anything to replay }
 // teams: { sport_key: [team names] }, the ones with a finished game. who: { sport_key: { players: [names], stats: { market: games } } }
@@ -111,6 +141,8 @@ function labParse(text, names = [], today = new Date(), teams = null, who = null
   const rule = {}, parts = [], unknown = [], notes = []; let wait = '';
   let s = ' ' + String(text || '').toLowerCase().normalize('NFC').replace(/\b([a-z])\. ?([a-z])\.(?= )/g, '$1$2').replace(/\b(st|vs|v|mt|jr|sr)\. /g, '$1 ').replace(/\bw\/o\b/g, 'without').replace(/\bw\//g, 'with ').replace(/[−–—]/g, '-').replace(/½/g, '.5').replace(/[“”"()!?;:]/g, ' ').replace(/,(?=\d{3}\b)/g, '').replace(/,/g, ' , ').replace(/\.(?!\d)/g, ' , ').replace(/\s+/g, ' ') + ' ';
   // takes the first match of re out of the text and hands it to fn; a match fn turns down (returns false) is reported as not understood
+  const spelt = []; { const a = labTeamIndex(teams), b = labPlayerIndex(who), known = new RegExp(`^(?:${LAB_SPORTS.map(x => x[1]).join('|')}|${names.map(n => labPlain(n[1])).join('|') || 'nba'}|${LAB_STATS.map(x => x[3]).join('|')})$`);
+    s = s.replace(/[a-z\u00c0-\u024f]{5,}/g, w => { if (known.test(w)) return w; const x = labSpell(labPlain(w), a, b); if (x) spelt.push([w, x]); return x || w; }); }
   const eat = (re, fn) => { const m = s.match(re); if (!m) return false; s = s.slice(0, m.index) + ' | ' + s.slice(m.index + m[0].length); if (fn(m) === false) unknown.push(m[0].trim()); return true; };
   const set = (k, v) => { if (k in rule && JSON.stringify(rule[k]) !== JSON.stringify(v)) return false; rule[k] = v; if (!parts.some(p=>p.k===k)) parts.push({ k }); };
   const N = '(\\d+(?:\\.\\d+)?|\\.\\d+)', W = '(?=[ ,|])';
@@ -274,7 +306,7 @@ function labParse(text, names = [], today = new Date(), teams = null, who = null
     const u = () => { stat = ''; };
     if (stat && per){ if (/^player_anytime_td$/.test(stat)) stat += '_' + per; else { notes.push(`${labStatName(stat, rule.sport)} is only priced for the full game, so “${LAB_PER[per].toLowerCase()}” was left out.`); per = ''; } }
     else if (!stat && !rule.players && prop) stat = (tt ? 'team_totals' : rule.pick || way || rule.market === 'totals' ? 'totals' : tie ? 'h2h_3_way' : rule.market === 'h2h' ? 'h2h' : 'spreads') + (per ? '_' + per : '');
-    if (!stat){ const L = Object.entries(who?.[rule.sport]?.stats || {}).sort((a, b) => b[1] - a[1]).map(x => labStatName(x[0], rule.sport).toLowerCase()); wait = `Say what to bet on${L.length ? `, such as ${[...new Set(L)].slice(0, 4).join(', ')}` : ''}.`; }
+    if (!stat){ const L = { fb:'receiving yards, rushing yards, passing yards or touchdowns', bb:'points, rebounds, assists or threes', ice:'goals, assists, points or shots on goal', mlb:'hits, home runs or strikeouts' }[labGroup(rule.sport)]; wait = `Say what to bet on${L ? `, such as ${L}` : ''}.`; }
     if (way) set('pick', way); if (/^player_anytime_td/.test(stat) && at != null){ if (at >= 1){ stat = 'player_tds_over'; } else at = null; }
     const kind = stat && labKind(stat); if (fade) rule.pick = rule.pick === 'over' || !rule.pick ? 'under' : rule.pick;
     if (kind === 'yn'){ if (rule.pick === 'under') no = true; rule.pick = no || fade ? 'no' : 'yes'; } else if (kind === 'ou') rule.pick ||= 'over'; else if (tie){ rule.pick = 'draw'; } else if (kind) delete rule.pick;
@@ -308,6 +340,7 @@ function labParse(text, names = [], today = new Date(), teams = null, who = null
   for (const seg of s.split(/[|,]/)){ let run = []; for (const w of seg.trim().split(' ').concat('')){ if (w && !LAB_SKIP.has(w)) run.push(w); else if (run.length){ unknown.push(run.join(' ')); run = []; } } }
   for (const p of parts) p.t = labSay(p.k, rule, names);
   for (let i = parts.length; i--;) if (!parts[i].t) parts.splice(i, 1);
+  if (spelt.length && parts.length) notes.unshift(`Read ${labList(spelt.map(([a, b]) => `“${a}” as “${b}”`))}.`);
   if (lost && !rule.players && !rule.team && !rule.opp) wait = notes.find(x => x.includes(`“${lost}”`)) || '';
   if (!wait && unknown.length && !Object.keys(rule).length) wait = 'Nothing here could be read as a bet yet. Name a team, a player or a sport, and what to bet on.';
   return { rule, parts, unknown:[...new Set(unknown)], notes, wait };
