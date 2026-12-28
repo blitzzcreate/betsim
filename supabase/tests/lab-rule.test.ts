@@ -53,5 +53,30 @@ eq(lab.labName({ market: "totals", pick: "under", move: { dir: "down", by: 1 } }
 eq(lab.labFix({ sport: "soccer", market: "h2h", role: "fav", rest: [1, null] }, { spreads: 30, h2h: 0, totals: 30 }), { sport: "soccer", market: "spreads", role: "fav", hours: 3, stake: { kind: "flat", amount: 2 } }, "a market the sport has, no days off");
 eq(lab.labFix({ sport: "all", market: "totals", role: "dog", move: { dir: "for", by: 1 }, line: [3, null] }), { sport: "all", market: "totals", line: [3, null], pick: "over", hours: 3, stake: { kind: "flat", amount: 2 } }, "a total has no side");
 eq(lab.labFix({ sport: "all", market: "spreads", crowd: "fade", hours: 3 }).hours, 0, "the crowd is only known at the close");
+
+// team names: found in any sport with a finished game, pro before college, and never guessed between two of one sport
+const teams = { americanfootball_nfl: ["Seattle Seahawks", "San Francisco 49ers", "Los Angeles Rams", "Los Angeles Chargers", "Carolina Panthers", "Buffalo Bills"],
+  basketball_nba: ["Los Angeles Lakers", "Boston Celtics", "Philadelphia 76ers", "Portland Trail Blazers", "Milwaukee Bucks", "Golden State Warriors"], icehockey_nhl: ["Seattle Kraken", "Montréal Canadiens", "St Louis Blues", "Florida Panthers", "Boston Bruins"],
+  basketball_ncaab: ["UNC Wilmington Seahawks", "Wagner Seahawks", "Michigan St Spartans", "Michigan Wolverines", "St. John's Red Storm", "Kentucky Wildcats", "Arizona Wildcats", "UCLA Bruins", "Miami (OH) RedHawks"], soccer: ["Manchester City", "Manchester United"], tennis: ["Novak Djokovic", "Jannik Sinner"] };
+const team = (text: string, rule: Record<string, unknown>, unknown: string[] = [], notes = 0) => { const p = lab.labParse(text, names, now, teams); eq(sorted(p.rule), sorted(rule), text); eq(p.unknown, unknown, text + ": not understood"); eq(p.notes.length, notes, text + ": notes"); };
+const sea = { ...nfl, team: "Seattle Seahawks" }, lal = { ...nba, team: "Los Angeles Lakers" }, cbb = { sport: "basketball_ncaab", market: "spreads" };
+team("Seahawks spread", sea); team("seahawks", sea); team("the Seahawks to cover", sea); team("Seattle Seahawks against the spread", sea); team("Seahawks’ spread", sea);
+team("Seahawks moneyline", { ...sea, market: "h2h" }); team("Seahawks to win at home", { ...sea, market: "h2h", venue: "home" });
+team("Seahawks overs", { ...sea, market: "totals", pick: "over" }); team("Seahawks as underdogs of +3 or more", { ...sea, role: "dog", line: [3, null] });
+team("Seahawks -3 or more", { ...sea, role: "fav", line: [3, null] }); team("bet against the Seahawks", { ...nfl, opp: "Seattle Seahawks" }); team("fade the seahawks", { ...nfl, opp: "Seattle Seahawks" });
+team("Seahawks vs. 49ers", { ...sea, opp: "San Francisco 49ers" }); team("Lakers at Celtics", { ...lal, opp: "Boston Celtics", venue: "away" });
+team("LA Lakers spread, $5 a game", { ...lal, stake: { kind: "flat", amount: 5 } }); team("bucks, 5 bucks a game", { ...nba, team: "Milwaukee Bucks", stake: { kind: "flat", amount: 5 } });
+team("sixers", { ...nba, team: "Philadelphia 76ers" }); team("blazers", { ...nba, team: "Portland Trail Blazers" }); team("golden state", { ...nba, team: "Golden State Warriors" });
+team("montreal to win", { sport: "icehockey_nhl", market: "h2h", team: "Montréal Canadiens" }); team("st. louis blues", { sport: "icehockey_nhl", market: "spreads", team: "St Louis Blues" });
+team("michigan state", { ...cbb, team: "Michigan St Spartans" }); team("michigan", { ...cbb, team: "Michigan Wolverines" }); team("saint john's", { ...cbb, team: "St. John's Red Storm" }); team("miami (oh)", { ...cbb, team: "Miami (OH) RedHawks" });
+team("man city", { sport: "soccer", market: "spreads", team: "Manchester City" }); team("djokovic to win", { sport: "tennis", market: "h2h", team: "Novak Djokovic" });
+team("seattle", sea, [], 1); team("nhl seattle", { sport: "icehockey_nhl", market: "spreads", team: "Seattle Kraken" }); team("panthers", { ...nfl, team: "Carolina Panthers" }, [], 1);
+team("panthers vs bruins", { sport: "icehockey_nhl", market: "spreads", team: "Florida Panthers", opp: "Boston Bruins" });
+team("wildcats spread", { market: "spreads" }, ["wildcats"], 1); team("college basketball seahawks", { sport: "basketball_ncaab" }, ["seahawks"], 1); team("nba seahawks", { sport: "basketball_nba" }, ["seahawks"], 1);
+team("lakers and celtics", lal, ["celtics"], 1); team("Yankees spread", { market: "spreads" }, ["yankees"]);
+team("home underdogs +3 or more in the NBA", { ...nba, role: "dog", venue: "home", line: [3, null] }); team("fade the public", { market: "spreads", crowd: "fade" });
+eq(lab.labName(sea), "Seattle Seahawks spread", "a team's name"); eq(lab.labName({ ...nfl, opp: "Seattle Seahawks" }), "Against Seattle Seahawks spread", "against a team");
+eq(lab.labName({ ...sea, market: "totals", pick: "over" }), "Seattle Seahawks overs", "a team's totals"); eq(lab.labName({ ...sea, role: "dog", line: [3, null] }), "Seattle Seahawks as underdogs +3 or more", "a team as underdogs");
+eq(lab.labFix({ ...sea }).role, undefined, "a team needs no other side");
 console.log(`${ok} passed ${bad} failed`);
 if (bad) Deno.exit(1);

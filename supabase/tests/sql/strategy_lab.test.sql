@@ -12,7 +12,7 @@ create function t.lab(p uuid, rule jsonb) returns jsonb language sql as $$ selec
 create function t.rec(r jsonb) returns text language sql as $$ select format('%s of %s, %s-%s-%s, %s skipped', r->>'n', r->>'games', r->>'w', r->>'l', r->>'p', r->>'skipped') $$;
 
 do $$
-declare p uuid := t.player(200); q uuid := t.player(); r jsonb; a bigint; b bigint; c bigint; d bigint; e bigint; f bigint; dogs jsonb := '{"sport":"basketball_nba","market":"spreads","role":"dog","venue":"home","hours":3}'; s1 bigint; s2 bigint; i int;
+declare p uuid := t.player(200); q uuid := t.player(); r jsonb; a bigint; b bigint; c bigint; d bigint; e bigint; f bigint; dogs jsonb := '{"sport":"basketball_nba","market":"spreads","role":"dog","venue":"home","hours":3}'; s1 bigint; s2 bigint; i int; m bigint;
 begin
   -- a: home +4.5 at 3 hours, +6 at the close, loses by 5: a loss at the price it took
   a := t.old(10, 100, 105); perform t.line(a, 'spreads', 30, 3, 1.80, 2.00); perform t.line(a, 'spreads', 5, 4.5, 1.91, 1.95); perform t.line(a, 'spreads', 1, 6, 1.95, 1.90);
@@ -52,6 +52,17 @@ begin
   perform t.eq(t.rec(t.lab(p, dogs || '{"move":{"dir":"against","by":1}}')), '1 of 6, 0-1-0, 2 skipped', 'line moved a point against the side');
   perform t.eq(t.rec(t.lab(p, dogs || '{"move":{"dir":"against","by":2}}')), '0 of 6, 0-0-0, 2 skipped', 'but not two');
   perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","venue":"away","move":{"dir":"for","by":1}}')), '1 of 6, 1-0-0, 2 skipped', 'towards the other side');
+
+  -- one team, whichever side of the game it is on; the team it plays; both; and a total in its games
+  m := t.old(9.5, 100, 90, 'Sonics', 'Home Team'); perform t.line(m, 'spreads', 20, -4, 1.9, 1.9);
+  perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","team":"Home Team"}')), '5 of 7, 2-2-1, 2 skipped', 'a team, home and away');
+  perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","team":"Home Team","venue":"away"}')), '1 of 7, 0-1-0, 2 skipped', 'a team away');
+  perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","opp":"Home Team"}')), '5 of 7, 2-2-1, 2 skipped', 'against a team');
+  perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","team":"Sonics","opp":"Home Team"}')), '1 of 7, 1-0-0, 2 skipped', 'one team against another');
+  perform t.eq(t.rec(t.lab(p, '{"sport":"basketball_nba","market":"spreads","team":"Nobody"}')), '0 of 7, 0-0-0, 2 skipped', 'a team with no games');
+  perform t.line(m, 'totals', 6, 185, 1.9, 1.9);
+  perform t.eq((select string_agg(t.lab(p, '{"sport":"basketball_nba","market":"totals","pick":"over"}'::jsonb || x)->>'n', ' ' order by o) from (values (1, '{"team":"Sonics"}'::jsonb), (2, '{"team":"Home Team"}'), (3, '{"opp":"Sonics"}'), (4, '{"team":"Home Team","opp":"Sonics"}'), (5, '{"team":"Away Team","opp":"Sonics"}')) v(o, x)), '1 1 1 1 0', 'totals in a team''s games');
+  delete from line_history where match_id = m; delete from matches where id = m;
 
   -- a % of the bankroll follows the results: 10% of 200, then 180, 180
   r := t.lab(p, dogs || '{"stake":{"kind":"pct","amount":10}}'); perform t.eq((select jsonb_agg(x->2) from jsonb_array_elements(r->'bets') x), '[20.00, 18.00, 18.00]'::jsonb, 'stakes at 10% of the bankroll');
@@ -102,7 +113,7 @@ end $$;
 do $$
 declare v record; base jsonb := '{"sport":"basketball_nba","market":"spreads","role":"dog"}';
 begin
-  for v in select * from (values ('{"sport":null}'::jsonb, '%Pick a sport%'), ('{"sport":"nba'' or 1=1"}', '%Pick a sport%'), ('{"market":"player_points"}', '%Pick a market%'), ('{"role":null}', '%Pick a side%'), ('{"role":"best"}', '%Bad side%'), ('{"sport":"cricket"}', '%can''t be replayed%'),
+  for v in select * from (values ('{"sport":null}'::jsonb, '%Pick a sport%'), ('{"sport":"nba'' or 1=1"}', '%Pick a sport%'), ('{"market":"player_points"}', '%Pick a market%'), ('{"role":null}', '%Pick a side%'), ('{"role":"best"}', '%Bad side%'), ('{"team":"A","opp":"A"}', '%Bad team%'), ('{"sport":"cricket"}', '%can''t be replayed%'),
       ('{"market":"totals"}', '%over or under%'), ('{"line":[5,3]}', '%wrong way round%'), ('{"line":["3",null]}', '%Bad spread range%'), ('{"line":[-3,null]}', '%out of range%'), ('{"price":[1,2]}', '%out of range%'), ('{"move":{"dir":"up","by":1}}', '%Bad line move%'), ('{"move":{"dir":"for","by":99}}', '%out of range%'), ('{"move":[]}', '%Bad line move%'),
       ('{"sport":"soccer","rest":[0,0]}', '%Days off%'), ('{"stake":{"kind":"flat","amount":0}}', '%Stake must be%'), ('{"stake":{"kind":"pct","amount":60}}', '%Stake must be%'), ('{"stake":5}', '%Bad stake%'), ('{"hours":100}', '%72 hours%'), ('{"hours":"soon"}', '%Bad bet time%'), ('{"crowd":"fade","hours":3}', '%at the close%'),
       ('{"from":"yesterday"}', '%Bad date%'), ('{"from":"2026-02-31"}', '%Bad date%'), ('{"from":"2026-12-02","to":"2026-12-01"}', '%wrong way round%')) c(patch, msg) loop

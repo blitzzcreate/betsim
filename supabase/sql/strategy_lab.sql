@@ -40,6 +40,7 @@ end $$;
 --   market  spreads, h2h (the winner) or totals
 --   pick    totals: over or under
 --   role    fav or dog;  venue  home or away;  crowd  with or fade (spreads only). Every one given has to fit the side bet on.
+--   team, opp  the team bet on and the team it plays, by the name in matches (for a total: teams in the game). opp alone bets against it
 --   line    [min, max]: the size of the spread, or the total
 --   price   [min, max] decimal odds
 --   move    {dir, by}: how far the line had moved by the time of the bet. dir: up or down for a total, else for (towards the side
@@ -49,10 +50,11 @@ end $$;
 --   hours   how long before the start it bets; 0 is the last price before the start
 --   from, to  first and last day of games (US Eastern)
 create or replace function priv.lab_rule(p jsonb) returns jsonb language plpgsql immutable as $$
-declare sport text; market text; pick text; role text; venue text; crowd text; ln jsonb; price jsonb; mv jsonb; rest jsonb; st jsonb; hrs numeric; d1 date; d2 date;
+declare sport text; market text; pick text; role text; venue text; crowd text; tm text; op text; ln jsonb; price jsonb; mv jsonb; rest jsonb; st jsonb; hrs numeric; d1 date; d2 date;
 begin
   if p is null or jsonb_typeof(p) <> 'object' or length(p::text) > 2000 then raise exception 'Bad rule'; end if;
-  sport := p->>'sport'; market := p->>'market'; pick := p->>'pick'; role := p->>'role'; venue := p->>'venue'; crowd := p->>'crowd';
+  sport := p->>'sport'; market := p->>'market'; pick := p->>'pick'; role := p->>'role'; venue := p->>'venue'; crowd := p->>'crowd'; tm := nullif(trim(p->>'team'), ''); op := nullif(trim(p->>'opp'), '');
+  if length(tm) > 80 or length(op) > 80 or tm = op then raise exception 'Bad team'; end if;
   if sport is null or sport !~ '^[a-z0-9_]{2,40}$' then raise exception 'Pick a sport'; end if;
   if market is null or market not in ('spreads','h2h','totals') then raise exception 'Pick a market'; end if;
   if sport <> 'all' and not priv.lab_market(sport, market) then raise exception 'That market can''t be replayed for this sport'; end if;
@@ -63,7 +65,7 @@ begin
     pick := null;
     if role not in ('fav','dog') or venue not in ('home','away') or crowd not in ('with','fade') then raise exception 'Bad side'; end if;
     if crowd is not null and market <> 'spreads' then raise exception 'Players'' share is only kept for spreads'; end if;
-    if coalesce(role, venue, crowd) is null then raise exception 'Pick a side'; end if;
+    if coalesce(role, venue, crowd, tm, op) is null then raise exception 'Pick a side'; end if;
   end if;
   if market <> 'h2h' then ln := priv.lab_range(p->'line', 0, 500, case market when 'totals' then 'total' else 'spread' end); end if;
   price := priv.lab_range(p->'price', 1.01, 1000, 'price');
@@ -88,7 +90,7 @@ begin
   if coalesce(p->>'from', '2020-01-01') !~ '^\d{4}-\d\d-\d\d$' or coalesce(p->>'to', '2020-01-01') !~ '^\d{4}-\d\d-\d\d$' then raise exception 'Bad date'; end if;
   begin d1 := (p->>'from')::date; d2 := (p->>'to')::date; exception when others then raise exception 'Bad date'; end;
   if d1 > d2 then raise exception 'The dates are the wrong way round'; end if;
-  return jsonb_strip_nulls(jsonb_build_object('sport', sport, 'market', market, 'pick', pick, 'role', role, 'venue', venue, 'crowd', crowd, 'move', mv, 'hours', hrs, 'from', d1, 'to', d2))
+  return jsonb_strip_nulls(jsonb_build_object('sport', sport, 'market', market, 'pick', pick, 'team', tm, 'opp', op, 'role', role, 'venue', venue, 'crowd', crowd, 'move', mv, 'hours', hrs, 'from', d1, 'to', d2))
     || jsonb_build_object('stake', st) || case when ln is null then '{}' else jsonb_build_object('line', ln) end
     || case when price is null then '{}' else jsonb_build_object('price', price) end || case when rest is null then '{}' else jsonb_build_object('rest', rest) end;
 end $$;
@@ -100,7 +102,7 @@ end $$;
 create or replace function priv.lab_replay(p_rule jsonb, p_bank numeric) returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare
   ru jsonb := p_rule; sp text := ru->>'sport'; mk text := ru->>'market'; hrs numeric := (ru->>'hours')::numeric; cap constant int := 3000;
-  r_role text := ru->>'role'; r_venue text := ru->>'venue'; r_crowd text := ru->>'crowd'; mv_dir text := ru->'move'->>'dir'; mv_by numeric := (ru->'move'->>'by')::numeric;
+  r_role text := ru->>'role'; r_venue text := ru->>'venue'; r_crowd text := ru->>'crowd'; r_team text := ru->>'team'; r_opp text := ru->>'opp'; mv_dir text := ru->'move'->>'dir'; mv_by numeric := (ru->'move'->>'by')::numeric;
   lo timestamptz := greatest(coalesce((ru->>'from')::date::timestamp at time zone 'America/New_York', '-infinity'), now() - interval '400 days');
   hi timestamptz := least(coalesce(((ru->>'to')::date + 1)::timestamp at time zone 'America/New_York', 'infinity'), now());
   pct boolean := ru->'stake'->>'kind' = 'pct'; amt numeric := (ru->'stake'->>'amount')::numeric; bank numeric := p_bank;
@@ -141,6 +143,8 @@ begin
     hit as (
       select s.* from s
        where (mk <> 'totals' or s.isa = (ru->>'pick' = 'over')) and (r_role is null or s.side = r_role) and (r_venue is null or s.at_home = (r_venue = 'home'))
+         and (r_team is null or r_team = case when mk = 'totals' and r_team = s.away or mk <> 'totals' and not s.isa then s.away else s.home end)
+         and (r_opp is null or r_opp = case when mk = 'totals' and r_opp = s.away or mk <> 'totals' and s.isa then s.away else s.home end)
          and (ru->'line' is null or (abs(s.point) >= coalesce((ru->'line'->>0)::numeric, 0) and abs(s.point) <= coalesce((ru->'line'->>1)::numeric, 1e9)))
          and (ru->'price' is null or (s.price >= coalesce((ru->'price'->>0)::numeric, 0) and s.price <= coalesce((ru->'price'->>1)::numeric, 1e9)))
          and (r_crowd is null or exists (select 1 from priv.crowd c where c.match_id = s.id and not c.skipped and c.at <= s.ct and (s.label = c.crowd_label) = (r_crowd = 'with')))
@@ -179,11 +183,11 @@ end $$;
 create or replace function priv.lab_summary(p jsonb) returns jsonb language sql immutable as
 $$ select jsonb_build_object('n', p->'n', 'w', p->'w', 'l', p->'l', 'p', p->'p', 'staked', p->'staked', 'profit', p->'profit', 'spark', p->'spark') $$;
 
--- The sports with games to replay: how many have a recorded price for each market, and how many have a counted crowd
+-- The sports with games to replay and the teams in them (a name can come twice): how many have a recorded price for each market, and how many have a counted crowd
 create or replace function public.get_lab_sports() returns json language sql stable security definer set search_path to 'public' as $$
   select coalesce(json_agg(q order by q.games desc, q.sport_key), '[]'::json) from (
-    select x.sport_key, count(*) games, min(x.commence_time) first, count(*) filter (where x.s) spreads, count(*) filter (where x.w) h2h, count(*) filter (where x.t) totals, count(*) filter (where x.c) crowd
-      from (select m.sport_key, m.commence_time,
+    select x.sport_key, count(*) games, min(x.commence_time) first, count(*) filter (where x.s) spreads, count(*) filter (where x.w) h2h, count(*) filter (where x.t) totals, count(*) filter (where x.c) crowd, array_agg(distinct x.home) || array_agg(distinct x.away) teams
+      from (select m.sport_key, m.commence_time, m.home, m.away,
               priv.lab_market(m.sport_key, 'spreads') and exists (select 1 from line_history h where h.match_id = m.id and h.market_key = 'spreads' and h.at <= m.commence_time) s,
               m.result is not null and exists (select 1 from line_history h where h.match_id = m.id and h.market_key = 'h2h' and h.at <= m.commence_time) w,
               priv.lab_market(m.sport_key, 'totals') and exists (select 1 from line_history h where h.match_id = m.id and h.market_key = 'totals' and h.at <= m.commence_time) t,

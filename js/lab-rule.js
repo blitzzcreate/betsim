@@ -15,10 +15,43 @@ const LAB_MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct',
 const LAB_SKIP = new Set(('a an the and or in on of at to for from by with when whenever where while if only any all every each always just after before then than that which who whose it its it’s it\'s is are was were be been being has have had do does get gets getting give gives giving lay laying take taking takes ' +
   'bet bets betting back backing pick picks picking play plays playing put place placed wager i my me we you go going game games match matches team teams side sides line lines point points pts set listed there their they them this vs against odds price priced prices as so please number market start starts starting day days').split(' '));
 
+// ----- team names -----
+// How a team is written: its full name, the nickname ("seahawks", "trail blazers", "blazers"), the place ("seattle", "michigan state") and the
+// everyday short forms below. A word that names several teams of one sport is reported, never guessed.
+const LAB_TWO = new Set('trail red blue golden maple white green fighting crimson horned demon mean tar scarlet nittany yellow black sun big purple delta screaming rainbow river mountain royal wolf thundering ragin'.split(' ')); // first word of a two-word nickname
+const LAB_DULL = new Set('new los las san santa st saint north south east west central golden state city united town county end the red green blue white black big women men club hose pack fc sc cf'.split(' ')); // names nothing alone
+const LAB_NICK = { 'philadelphia 76ers':'sixers', 'san francisco 49ers':'niners|sf', 'cleveland cavaliers':'cavs', 'dallas mavericks':'mavs', 'minnesota timberwolves':'wolves|t wolves|twolves', 'golden state warriors':'dubs|gsw', 'oklahoma city thunder':'okc', 'new orleans pelicans':'pels',
+  'new england patriots':'pats', 'tampa bay buccaneers':'bucs', 'jacksonville jaguars':'jags', 'green bay packers':'pack|gb', 'kansas city chiefs':'kc', 'arizona cardinals':'cards', 'miami dolphins':'fins',
+  'montreal canadiens':'habs', 'pittsburgh penguins':'pens', 'washington capitals':'caps', 'carolina hurricanes':'canes', 'colorado avalanche':'avs', 'nashville predators':'preds', 'ottawa senators':'sens', 'vancouver canucks':'nucks', 'new york islanders':'isles', 'columbus blue jackets':'cbj', 'vegas golden knights':'vgk',
+  'manchester city':'man city', 'manchester united':'man united|man utd|man u', 'tottenham hotspur':'spurs', 'wolverhampton wanderers':'wolves', 'nottingham forest':'forest', 'west bromwich albion':'west brom', 'queens park rangers':'qpr', 'preston north end':'preston', 'heart of midlothian':'hearts', 'brighton & hove albion':'brighton',
+  'north carolina tar heels':'unc', 'gonzaga bulldogs':'zags', 'missouri tigers':'mizzou', 'alabama crimson tide':'bama', 'florida st seminoles':'fsu', 'pittsburgh panthers':'pitt', 'massachusetts minutemen':'umass', 'kansas st wildcats':'k state', 'charleston cougars':'college of charleston', 'pennsylvania quakers':'penn', 'fort wayne mastodons':'purdue fort wayne' };
+const LAB_CITY = { 'los angeles':'la', 'new york':'ny', 'philadelphia':'philly', 'oklahoma city':'okc' };
+const labPlain = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[().]/g, ' ').replace(/[’'`]/g, '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+// the sports a bare name is looked for in, first to last: a pro team before a college one. The number is who it could be mixed up with
+const LAB_RANK = { americanfootball_nfl:[0, 0], basketball_nba:[1, 0], icehockey_nhl:[2, 0], baseball_mlb:[3, 0], basketball_ncaab:[4, 1], americanfootball_ncaaf:[5, 1], soccer:[6, 2] };
+const labRank = k => LAB_RANK[k] || [9, 3];
+// teams: { sport_key: [full names] } -> Map(words -> [{ k, name, full }]), kept for as long as the same list is passed
+let labIdx = null;
+function labTeamIndex(teams){
+  if (labIdx?.of === teams) return labIdx.map;
+  const map = new Map();
+  for (const [k, list] of Object.entries(teams || {})) for (const name of new Set(list)){
+    const p = labPlain(name), w = p.split(' '), n = w.length, says = new Set();
+    const cut = n > 2 && LAB_TWO.has(w[n-2]) ? n - 2 : n - 1, place = w.slice(0, cut).join(' '), nick = w.slice(cut).join(' ');
+    if (n > 1){ for (const x of [place, nick, w[n-1]]) if (x.length > 1 && !LAB_DULL.has(x)) says.add(x);
+      if (LAB_CITY[place]){ says.add(LAB_CITY[place]); says.add(`${LAB_CITY[place]} ${nick}`); } }
+    for (const x of (LAB_NICK[p] || '').split('|')) if (x) says.add(x);
+    for (const x of [p, ...says]){ // "st" is state at the end of a place and saint at the start of one; a last s can be left off a nickname
+      for (const y of [x, x.replace(/(\S) st(?= |$)/, '$1 state'), x.replace(/^st /, 'saint '), x.replace(/^saint /, 'st '), n > 1 && x !== place && /[^s]s$/.test(x) ? x.slice(0, -1) : x]){
+        const L = map.get(y) || map.set(y, []).get(y); if (!L.some(o => o.k === k && o.name === name)) L.push({ k, name, full:x === p }); } } }
+  labIdx = { of:teams, map }; return map;
+}
+
 // text -> { rule: only the fields the words named, parts: [{ k, t }] (what was understood, k = the field), unknown: [phrases], notes: [sentences] }
-function labParse(text, names = [], today = new Date()){
+// teams: { sport_key: [team names] }, the ones with a finished game
+function labParse(text, names = [], today = new Date(), teams = null){
   const rule = {}, parts = [], unknown = [], notes = [];
-  let s = ' ' + String(text || '').toLowerCase().replace(/[−–—]/g, '-').replace(/½/g, '.5').replace(/[“”"()!?;:]/g, ' ').replace(/,(?=\d{3}\b)/g, '').replace(/,/g, ' , ').replace(/\.(?!\d)/g, ' , ').replace(/\s+/g, ' ') + ' ';
+  let s = ' ' + String(text || '').toLowerCase().normalize('NFC').replace(/\b(st|vs|v|mt)\. /g, '$1 ').replace(/[−–—]/g, '-').replace(/½/g, '.5').replace(/[“”"()!?;:]/g, ' ').replace(/,(?=\d{3}\b)/g, '').replace(/,/g, ' , ').replace(/\.(?!\d)/g, ' , ').replace(/\s+/g, ' ') + ' ';
   // takes the first match of re out of the text and hands it to fn; a match fn turns down (returns false) is reported as not understood
   const eat = (re, fn) => { const m = s.match(re); if (!m) return false; s = s.slice(0, m.index) + ' | ' + s.slice(m.index + m[0].length); if (fn(m) === false) unknown.push(m[0].trim()); return true; };
   const set = (k, v) => { if (k in rule && JSON.stringify(rule[k]) !== JSON.stringify(v)) return false; rule[k] = v; if (!parts.some(p=>p.k===k)) parts.push({ k }); };
@@ -66,6 +99,37 @@ function labParse(text, names = [], today = new Date()){
   const words = all.flatMap(([k, w]) => w.split('|').map(x => [k, x])).sort((a, b) => b[1].length - a[1].length);
   for (const [k, w] of words) while (eat(new RegExp(` (?:in |on |for )?(?:the )?${w}(?: games?| teams?)?${W}`), () => set('sport', k)));
 
+  // teams. "against", "fade" or "vs" in front makes it the other side; "Lakers at Celtics" is the Lakers, away
+  const found = [], idx = labTeamIndex(teams);
+  if (idx.size){
+    const tk = s.trim().split(/ +/), out = [];
+    for (let i = 0; i < tk.length; i++){
+      let hit = null; for (let n = Math.min(5, tk.length - i); n && !hit; n--){ const said = tk.slice(i, i + n); if (said.some(x => x === '|' || x === ',')) continue; const w = labPlain(said.join(' ')), own = labPlain(said.join(' ').replace(/['’]s$/, '')), L = idx.get(w) || idx.get(own); if (L) hit = { n, L, said:said.join(' ') }; }
+      if (!hit){ out.push(tk[i]); continue; }
+      while (/^(the|a|an)$/.test(out.at(-1))) out.pop();
+      let how = ''; const last = out.at(-1) || '';
+      if (/^(against|vs?|versus|fad(?:e|es|ing)|opposite|facing|opposing|@)$/.test(last)){ how = 'opp'; out.pop(); while (/^(bet|bets|betting|play|plays|playing|go|going)$/.test(out.at(-1))) out.pop(); }
+      else if (last === 'at' && found.length){ how = 'at'; out.pop(); }
+      found.push({ ...hit, how }); out.push('|'); i += hit.n - 1;
+    }
+    s = ' ' + out.join(' ') + ' ';
+  }
+  if (found.length){
+    const only = rule.sport && rule.sport !== 'all' ? rule.sport : null, ks = [...new Set(found.flatMap(f => f.L.map(x => x.k)))].sort((a, b) => labRank(a)[0] - labRank(b)[0] || (a < b ? -1 : 1));
+    const k = only || ks.find(q => found.every(f => f.L.some(x => x.k === q))) || ks.find(q => found[0].L.some(x => x.k === q));
+    for (const f of found){
+      let L = f.L.filter(x => x.k === k); if (L.some(x => x.full)) L = L.filter(x => x.full);
+      if (L.length !== 1){ unknown.push(f.said); notes.push(L.length ? `“${f.said}” could be ${L.slice(0, 3).map(x => x.name).join(', ')}${L.length > 3 ? ` or ${L.length - 3} more` : ''}. Write the full name.` : `No finished ${labSport(k, names)} game on record has a team called “${f.said}”.`); continue; }
+      const slot = f.how ? 'opp' : 'team';
+      if (L[0].name === rule.team || L[0].name === rule.opp) continue;
+      if (set(slot, L[0].name) === false){ unknown.push(f.said); notes.push('One team at a time. Write a rule for each.'); continue; }
+      if (f.how === 'at') set('venue', 'away');
+      const alt = only ? [] : ks.filter(q => q !== k && labRank(q)[1] === labRank(k)[1] && found.every(g => g.L.some(x => x.k === q)));
+      if (alt.length && found.length === 1) notes.push(`“${f.said}” is read as the ${L[0].name} (${labSport(k, names)}). For ${alt.map(q => labSport(q, names)).join(' or ')}, add the sport.`);
+      if (!rule.sport) set('sport', k);
+    }
+  }
+
   // prices: American (+150, -200), or decimal when the words say it is a price
   const cmp = '(at least|over|above|more than|longer than|higher than|bigger than|greater than|better than|from|under|below|less than|shorter than|lower than|smaller than|worse than|at most|up to|no more than|no longer than)', tail = '( or (?:more|better|longer|higher|bigger|over|above|less|fewer|shorter|lower|smaller|worse|under|below)|\\+)?';
   const low = c => /^(under|below|less|shorter|lower|smaller|worse|at most|up to|no )/.test(c), lowT = c => /(less|fewer|shorter|lower|smaller|worse|under|below)/.test(c);
@@ -99,7 +163,7 @@ function labParse(text, names = [], today = new Date()){
   eat(new RegExp(` (?:the )?(?:totals?|over\\/under|o\\/u)${W}`), () => 'market' in rule ? undefined : set('market', 'totals'));
   if (rule.pick && !rule.market) rule.market = 'totals';
   if (mv?.total && !rule.market && !rule.role && !rule.venue) rule.market = 'totals';
-  if ((rule.role || rule.venue) && !rule.market) rule.market = 'spreads';
+  if ((rule.role || rule.venue || rule.team || rule.opp) && !rule.market) rule.market = 'spreads';
 
   // conditions that only fit one kind of market
   const drop = k => { delete rule[k]; const i = parts.findIndex(p => p.k === k); if (i >= 0) parts.splice(i, 1); };
@@ -132,14 +196,16 @@ const labHours = h => h === 0 ? 'last price before the start' : h % 24 === 0 && 
 const labStake = s => s.kind === 'pct' ? `${labNum(s.amount)}% of bankroll` : `$${Number(s.amount).toLocaleString('en-US')} flat`;
 const labDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
 function labSay(k, r, names){
-  return ({ sport:()=>labSport(r.sport, names), market:()=>({ spreads:'Spread', h2h:'To win', totals:'Total' })[r.market], pick:()=>r.pick === 'over' ? 'Over' : 'Under', role:()=>r.role === 'fav' ? 'Favourite' : 'Underdog', venue:()=>r.venue === 'home' ? 'At home' : 'Away',
+  return ({ sport:()=>labSport(r.sport, names), team:()=>r.team, opp:()=>'Against ' + r.opp, market:()=>({ spreads:'Spread', h2h:'To win', totals:'Total' })[r.market], pick:()=>r.pick === 'over' ? 'Over' : 'Under', role:()=>r.role === 'fav' ? 'Favourite' : 'Underdog', venue:()=>r.venue === 'home' ? 'At home' : 'Away',
     line:()=>(r.market === 'totals' ? 'Total ' : 'Spread ') + labLine(r), price:()=>'Price ' + labPrice(r), move:()=>(r.market === 'totals' ? 'Total ' : r.market === 'h2h' ? 'Chance moved ' : 'Line moved ') + labMove(r), rest:()=>'Days off: ' + labRest(r),
     crowd:()=>r.crowd === 'fade' ? 'Against most players' : 'With most players', stake:()=>labStake(r.stake), hours:()=>labHours(r.hours).replace(/^./, c => c.toUpperCase()), from:()=>'From ' + labDay(r.from), to:()=>'Until ' + labDay(r.to) })[k]?.() ?? k;
 }
 // a short name for the rule: "Home underdogs +3 or more"
 function labName(r){
   let t;
-  if (r.market === 'totals') t = r.pick === 'over' ? 'Overs' : 'Unders';
+  const duo = r.team && r.opp ? `${r.team} v ${r.opp}` : r.team || r.opp;
+  if (r.market === 'totals') t = (duo ? duo + ' ' : '') + (r.pick === 'over' ? 'Overs' : 'Unders')[duo ? 'toLowerCase' : 'toString']();
+  else if (duo) t = (r.team ? duo : 'Against ' + duo) + (r.role ? (r.role === 'fav' ? ' as favourites' : ' as underdogs') : '') + (r.venue ? (r.venue === 'home' ? ' at home' : ' away') : '') + (r.crowd ? (r.crowd === 'fade' ? ', against the public' : ', with the public') : '') + (r.market === 'h2h' ? ' to win' : r.line || r.role ? '' : ' spread');
   else { const v = r.venue === 'home' ? 'Home' : r.venue === 'away' ? 'Away' : '', w = r.role === 'fav' ? 'favourites' : r.role === 'dog' ? 'underdogs' : v ? 'teams' : ''; t = [v, w].filter(Boolean).join(' ');
     if (r.crowd) t = (r.crowd === 'fade' ? 'Fade the public' : 'With the public') + (t ? `, ${t}` : ''); if (r.market === 'h2h') t += ' to win'; }
   if (r.line) t += r.market === 'totals' ? `, total ${labLine(r)}` : ` ${labSigned(r) ? '' : 'spread '}${labLine(r)}`;
@@ -154,7 +220,7 @@ function labFix(r, info){
   r = { ...r }; const has = m => !info || info[m] > 0;
   if (!r.market || !has(r.market)) r.market = ['spreads', 'h2h', 'totals'].find(has) || 'spreads';
   if (r.market === 'totals'){ delete r.role; delete r.venue; delete r.crowd; delete r.rest; r.pick ||= 'over'; if (r.move && /for|against/.test(r.move.dir)) delete r.move; }
-  else { delete r.pick; if (LAB_NOHOME.test(r.sport)) delete r.venue; if (r.market !== 'spreads') delete r.crowd; if (!r.role && !r.venue && !r.crowd) r.role = 'dog'; if (r.move && /up|down/.test(r.move.dir)) delete r.move; }
+  else { delete r.pick; if (LAB_NOHOME.test(r.sport)) delete r.venue; if (r.market !== 'spreads') delete r.crowd; if (!r.role && !r.venue && !r.crowd && !r.team && !r.opp) r.role = 'dog'; if (r.move && /up|down/.test(r.move.dir)) delete r.move; }
   if (r.market === 'h2h') delete r.line;
   if (!LAB_REST.includes(r.sport)) delete r.rest;
   if (r.crowd) r.hours = 0;
