@@ -12,5 +12,6 @@ try() { echo "== $1"; shift; "$@" || bad=1; }
 try "cricket" env PATH="$stub:$PATH" "$deno" run --no-lock --allow-run=curl supabase/functions/cricket/lib.test.ts
 for f in soccer sync-nfl live; do try "$f" "$deno" run --no-lock "supabase/functions/$f/lib.test.ts"; done
 try "sync-nfl and live, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map.json supabase/tests/functions.test.ts
+try "strategy lab, plain words" "$deno" run --no-lock --allow-read supabase/tests/lab-rule.test.ts
 try "database" bash supabase/tests/sql/run.sh
 exit $bad

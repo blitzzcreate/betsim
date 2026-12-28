@@ -37,7 +37,7 @@ function renderChips(){
   }
   if (S.tab==='bets'){
     el.classList.remove('cats'); el.style.display='flex';
-    el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['cash','Cash outs'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
+    el.innerHTML = [['list','Bets'],['sweat','Sweat'],['graphs','Graphs'],['insights','Insights'],['cash','Cash outs'],['lab','Lab'],['feed','Friends']].map(([k,n])=>`<button class="chip ${S.bview===k?'on':''}" data-bview="${k}">${n}</button>`).join('');
     return;
   }
   if (!gameDays().includes(S.day)) S.day='All';
@@ -475,7 +475,7 @@ function renderBets(){
     <div class="stat"><b>${money(pending)}</b><small>Open stakes</small></div>
     <div class="stat"><b>${winPct(wlt(settled))}%</b><small>Win rate</small></div>
     <div class="stat"><b class="${pl>0?'pos':pl<0?'neg':''}">${sp(pl)}</b><small>Settled P/L</small></div></div>`;
-  const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 100)}</div>`;
+  const startLine = `<div class="startedw">Started with ${money(S.player?.starting_balance ?? 100)}</div><a class="card lblink" href="#lab"><span><b>Strategy Lab</b><small>Write a rule and see how it would have done on past games</small></span><i aria-hidden="true">›</i></a>`;
   const reset = `<button class="reset" id="resetAll">Reset bets &amp; stats</button>`;
   const games = '<br><button class="btn ghost" data-tab="games">Today’s games ›</button>';
   if (!b.length) return stats + startLine + `<div class="empty"><b>No bets yet</b>Tap any odds on the Games tab to start a slip.${games}</div>`;
@@ -633,7 +633,7 @@ function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
   if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(S.top ? 'Top games' : SP().menu)}. Change sport">${esc(S.top ? 'TOP GAMES' : SP().label)}${CHEV_DN}</button>`;
-  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? (ck(S.game) ? 'MATCH' : 'GAME') : 'GAME DAY';
+  else $('#pageTitle').textContent = S.tab==='bets' ? (S.bview==='lab' ? 'STRATEGY LAB' : 'MY BETS') : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? (ck(S.game) ? 'MATCH' : 'GAME') : 'GAME DAY';
   $('#eyebrow').textContent = pickSport && S.top ? 'Play money · All sports' : pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
@@ -641,14 +641,14 @@ function render(){
   renderChips();
   const focused = document.activeElement?.id === 'q';
   const vkey = viewKey(), same = vkey === S.lastView, keep = same ? keepRows() : null, y0 = scrollY; S.lastView = vkey;
-  $('#view').innerHTML = S.tab==='games' ? exBar() + (S.game ? renderGame() : S.top ? renderTopGames() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderDisc() : '<button class="back" data-dview="top">‹ Discover</button>' + (S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers())) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='graphs' ? partOr('stats', () => renderGraphs()) : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), partOr('stats', () => renderInsightsTab())) : S.bview==='feed' ? renderFeed() : S.bview==='cash' ? partOr('stats', () => renderCashTab()) : renderBets()) : renderProfile();
+  $('#view').innerHTML = S.tab==='games' ? exBar() + (S.game ? renderGame() : S.top ? renderTopGames() : S.gview==='futures' ? renderFutures() : renderGames()) : S.tab==='discover' ? (S.dview==='top' ? renderDisc() : '<button class="back" data-dview="top">‹ Discover</button>' + (S.dview==='leaders' ? renderLeaders() : S.dview==='popular' ? renderPopular() : renderMovers())) : S.tab==='messages' ? renderMessages() : S.tab==='bets' ? (S.bview==='lab' ? partOr('stats', () => partOr('labrule', () => partOr('lab', () => renderLab()))) : S.bview==='graphs' ? partOr('stats', () => renderGraphs()) : S.bview==='sweat' ? renderSweat() : S.bview==='insights' ? (store.set('betsim_seen_ins','1'), partOr('stats', () => renderInsightsTab())) : S.bview==='feed' ? renderFeed() : S.bview==='cash' ? partOr('stats', () => renderCashTab()) : renderBets()) : renderProfile();
   if (keep) keepRows(keep);
   if (same && Math.abs(scrollY - y0) > 1) window.scrollTo(0, y0);
   if (focused) { const q=$('#q'); q.focus({ preventScroll:true }); q.setSelectionRange(q.value.length, q.value.length); }
   try { hiSync(); stripeSync(); exTick(); } catch {}
 }
 // which screen is showing: a redraw of the same screen keeps its scroll positions, a new screen starts at the top
-function viewKey(){ return [S.tab, S.top, S.game?.id, S.ppage, S.gview, S.futOpen, S.futPick, S.futTeamPg, S.dview, S.bview, X.dmWith, X.lgTab].join('|'); }
+function viewKey(){ return [S.tab, S.top, S.game?.id, S.ppage, S.gview, S.futOpen, S.futPick, S.futTeamPg, S.dview, S.bview, S.labAt, X.dmWith, X.lgTab].join('|'); }
 // sideways-scrolling rows inside the view are rebuilt on each redraw; note where each was scrolled to, then put it back
 function keepRows(saved){
   const v = $('#view'), rows = [...v.querySelectorAll('.ichips,.lstrip,.dmq,.fgrp,.tagrow,.plchips,.plladder,.stkscroll,[data-keepx]')];

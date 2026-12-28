@@ -1,0 +1,56 @@
+// The Strategy Lab's plain-words reader (js/lab-rule.js). The page loads that file as a plain script, so it is run here as one.
+const src = await Deno.readTextFile(new URL("../../js/lab-rule.js", import.meta.url));
+const lab = new Function("fmtOdds", src + "\nreturn { labParse, labName, labFix, labSay };")((d: number) => Number(d).toFixed(2));
+let ok = 0, bad = 0;
+const eq = (got: unknown, want: unknown, what: string) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) ok++; else { bad++; console.log(`FAIL ${what}\n  got  ${g}\n  want ${w}`); } };
+const sorted = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
+const names = [["basketball_nba", "NBA"], ["tennis_atp", "Tennis"]], now = new Date(2026, 11, 28, 12);
+const says = (text: string, rule: Record<string, unknown>, unknown: string[] = [], notes = 0) => { const p = lab.labParse(text, names, now); eq(sorted(p.rule), sorted(rule), text); eq(p.unknown, unknown, text + ": not understood"); eq(p.notes.length, notes, text + ": notes"); };
+const nba = { sport: "basketball_nba", market: "spreads" }, nfl = { sport: "americanfootball_nfl", market: "spreads" };
+
+says("home underdogs +3 or more in the NBA", { ...nba, role: "dog", venue: "home", line: [3, null] });
+says("NFL unders when the total dropped", { sport: "americanfootball_nfl", market: "totals", pick: "under", move: { dir: "down", by: 0.5 } });
+says("Home dogs getting 3+ points", { market: "spreads", role: "dog", venue: "home", line: [3, null] });
+says("NBA home dogs +3 to +5.5, $5 a bet, 1 hour before the start", { ...nba, role: "dog", venue: "home", line: [3, 5.5], stake: { kind: "flat", amount: 5 }, hours: 1 });
+says("road favourites of −7 or bigger in the NFL at the close", { ...nfl, role: "fav", venue: "away", line: [7, null], hours: 0 });
+says("nfl favorites laying less than 3", { ...nfl, role: "fav", line: [null, 2.5] });
+says("NHL overs", { sport: "icehockey_nhl", market: "totals", pick: "over" });
+says("NBA overs when the total is over 230", { sport: "basketball_nba", market: "totals", pick: "over", line: [230.5, null] });
+says("nba unders when the total is between 210 and 220", { sport: "basketball_nba", market: "totals", pick: "under", line: [210, 220] });
+says("nfl overs after the total rose by 2 or more", { sport: "americanfootball_nfl", market: "totals", pick: "over", move: { dir: "up", by: 2 } });
+says("nba underdogs when the line moved against them by 1.5", { ...nba, role: "dog", move: { dir: "against", by: 1.5 } });
+says("home teams to win when the line moves toward them", { market: "h2h", venue: "home", move: { dir: "for", by: 1 } });
+says("nhl underdogs to win at +150 or longer", { sport: "icehockey_nhl", market: "h2h", role: "dog", price: [2.5, null] });
+says("NBA favourites on the moneyline priced between -200 and -120", { sport: "basketball_nba", market: "h2h", role: "fav", price: [1.5, 1.833] });
+says("favourites to win shorter than -300", { market: "h2h", role: "fav", price: [null, 1.333] });
+says("underdogs to win with odds over 2.5", { market: "h2h", role: "dog", price: [2.5, null] });
+says("nba home teams on a back to back", { ...nba, venue: "home", rest: [0, 0] });
+says("nhl road teams with 2 or more days off", { sport: "icehockey_nhl", market: "spreads", venue: "away", rest: [2, null] });
+says("fade the public", { market: "spreads", crowd: "fade" });
+says("all sports, underdogs to win, 24 hours before the start", { sport: "all", market: "h2h", role: "dog", hours: 24 });
+says("college basketball away dogs, 2% of my bankroll", { sport: "basketball_ncaab", market: "spreads", role: "dog", venue: "away", stake: { kind: "pct", amount: 2 } });
+says("nba favourites since 20 December", { ...nba, role: "fav", from: "2026-12-20" });
+says("nba favourites in the last 2 weeks", { ...nba, role: "fav", from: "2026-12-14" });
+says("tennis favourites to win", { sport: "tennis_atp", market: "h2h", role: "fav" });
+says("+7 or more in the nfl", { ...nfl, role: "dog", line: [7, null] });
+says("nba spreads within 3, home side", { ...nba, venue: "home", line: [null, 3] });
+// what it can't read is named, never guessed at
+says("nba home dogs on Tuesdays with LeBron out", { ...nba, role: "dog", venue: "home" }, ["tuesdays", "lebron out"]);
+says("big nfl underdogs", { ...nfl, role: "dog" }, ["big"]);
+says("nba dogs when the line dropped", { ...nba, role: "dog" }, ["the line dropped"], 1);
+says("nba over 220", { sport: "basketball_nba", market: "totals", pick: "over" }, ["over 220"]);
+says("nba home favourites or road underdogs", { ...nba, role: "fav", venue: "home" }, ["underdogs", "road"]);
+says("home overs", { market: "totals", pick: "over" }, [], 1);
+says("nba underdogs -3 or more", { ...nba, role: "dog", line: [3, null] }, ["the - sign (that would be the favourite)"]);
+says("nhl dogs to win +1.5 or more", { sport: "icehockey_nhl", market: "h2h", role: "dog" }, [], 1);
+says("", {}); says("something nice", {}, ["something nice"]);
+// text is only ever read, whatever is in it
+says("<b>nba</b> [*(", {}, ["<b>nba</b> [*"]);
+
+eq(lab.labName({ ...nba, role: "dog", venue: "home", line: [3, null] }), "Home underdogs +3 or more", "name");
+eq(lab.labName({ market: "totals", pick: "under", move: { dir: "down", by: 1 } }), "Unders, total down", "name of a total");
+eq(lab.labFix({ sport: "soccer", market: "h2h", role: "fav", rest: [1, null] }, { spreads: 30, h2h: 0, totals: 30 }), { sport: "soccer", market: "spreads", role: "fav", hours: 3, stake: { kind: "flat", amount: 2 } }, "a market the sport has, no days off");
+eq(lab.labFix({ sport: "all", market: "totals", role: "dog", move: { dir: "for", by: 1 }, line: [3, null] }), { sport: "all", market: "totals", line: [3, null], pick: "over", hours: 3, stake: { kind: "flat", amount: 2 } }, "a total has no side");
+eq(lab.labFix({ sport: "all", market: "spreads", crowd: "fade", hours: 3 }).hours, 0, "the crowd is only known at the close");
+console.log(`${ok} passed ${bad} failed`);
+if (bad) Deno.exit(1);

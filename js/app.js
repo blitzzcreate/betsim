@@ -12,6 +12,9 @@ async function route(){
   const g = location.hash.match(/^#game-(\d+)$/), rm = location.hash.match(/^#room-(\d+)$/);
   if (rm) return partIn('room') ? roomOpen(Number(rm[1])) : roomFirst(Number(rm[1]));
   if (RM.id){ const id = RM.id; roomShut(); if (S.game?.id===id && g && Number(g[1])===id) return softRender(); if (!g && !S.game) return render(); }
+  const lb = location.hash.match(/^#lab(?:-(new|run|\d+))?$/);
+  if (lb){ S.game = null; S.tab = 'bets'; S.bview = 'lab'; S.labAt = lb[1] || ''; fadeView(); render(); window.scrollTo(0,0); return; }
+  if (S.bview==='lab') S.bview = 'list';
   if (g){ S.tab='games'; await openGame(Number(g[1])); }
   else if (S.game){ S.backTo = S.game.id; S.game=null; morph(()=>{ render(); S.backTo = null; }); }
   else { S.game=null; render(); }
