@@ -16,6 +16,7 @@ try "ufc" "$deno" run --no-lock --allow-read supabase/functions/ufc/lib.test.ts
 try "ufc, a whole night" "$deno" run --no-lock --allow-env --allow-read --import-map=supabase/tests/ufc_import_map.json supabase/tests/ufc.test.ts
 try "ufc database" bash supabase/tests/sql/ufc.sh
 try "tennis, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map_tennis.json supabase/tests/tennis.test.ts
+try "strategy lab, plain words" "$deno" run --no-lock --allow-read supabase/tests/lab-rule.test.ts
 try "database" bash supabase/tests/sql/run.sh
 try "tennis in the database" bash supabase/tests/sql/tennis.sh
 try "golf" "$deno" run --no-lock supabase/functions/golf/lib.test.ts

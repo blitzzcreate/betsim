@@ -1,6 +1,7 @@
 'use strict';
 // Parts of the app that aren't needed at start-up are fetched the first time they are used:
 //   stats: My Bets' Graphs, Insights and Cash outs screens    room: the watch room
+//   lab, labrule: the Strategy Lab and its plain-words reader
 // Their addresses are on the page (index.html, id="parts"), so they carry the same version as everything else.
 const PARTS = JSON.parse(document.getElementById('parts').textContent), partP = {}, partDone = new Set(), partWait = new Set();
 const partIn = name => partDone.has(name);
