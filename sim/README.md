@@ -171,6 +171,8 @@ Since December 2026 the deployed `game-sim`, `game-build` and `sgp` functions ar
 `supabase/functions/<name>/index.ts` (`game-build` imports game-sim's) from this repo on GitHub at one pinned commit. To ship a change: push it, then redeploy the
 loader with the new commit hash. A change pushed without a redeploy does not reach the server.
 
+`sync-nfl` and `live` are deployed the same way since 28 December 2026, each importing its own `index.ts` (which brings in its `lib.ts`).
+
 ## Accuracy check
 
 `game-sim` with `{ action: 'check' }` (scheduled every 10 minutes per sport) grades every finished game the model covered: each
