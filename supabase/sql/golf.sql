@@ -59,8 +59,8 @@ end $$;
 -- Schedules. The address and the key are read from the job that runs the cricket function, so neither is written here.
 do $$ declare c text := (select command from cron.job where jobname = 'cricket-sync'); a text := substring(c from 'Bearer [A-Za-z0-9._-]+'); u text := substring(c from 'https?://[^/'']+/functions/v1/'); r record; begin
   if a is null or u is null then raise exception 'no key or address in the cricket-sync job'; end if;
-  for r in select * from (values ('golf-sync', '3-58/5 * * * *', 'golf', '{"action":"sync"}'), ('golf-live', '* * * * *', 'golf', '{"action":"live"}'), ('golf-feed', '41 4,16 * * *', 'golf', '{"action":"feed"}'),
-      ('sync-kalshi-futures-golf', '4-59/5 * * * *', 'sync-kalshi-futures', '{"sport":"golf"}'), ('kalshi-futures-warm-golf', '35 */6 * * *', 'sync-kalshi-futures', '{"action":"warm","sport":"golf"}')) t(n, s, f, b) loop
+  for r in select * from (values ('golf-sync', '*/5 * * * *', 'golf', '{"action":"sync"}'), ('golf-live', '* * * * *', 'golf', '{"action":"live"}'), ('golf-feed', '41 4,16 * * *', 'golf', '{"action":"feed"}'),
+      ('sync-kalshi-futures-golf', '1-56/5 * * * *', 'sync-kalshi-futures', '{"sport":"golf"}'), ('kalshi-futures-warm-golf', '33 */6 * * *', 'sync-kalshi-futures', '{"action":"warm","sport":"golf"}')) t(n, s, f, b) loop
     perform cron.schedule(r.n, r.s, format('select net.http_post(url := %L, headers := jsonb_build_object(''Content-Type'',''application/json'',''Authorization'',%L), body := %L::jsonb, timeout_milliseconds := 140000)', u || r.f, a, r.b));
   end loop;
 end $$;

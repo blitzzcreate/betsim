@@ -35,8 +35,8 @@ insert into public.app_config (key, value) values ('tennis_max_challenger', '40'
 -- schedules (the address and the Authorization header are copied from the cricket job, so neither is written here)
 do $$ declare c text := (select command from cron.job where jobname = 'cricket-sync'); a text := substring(c from 'Bearer [A-Za-z0-9._-]+'); u text := substring(c from 'https?://[^/'']+/functions/v1/'); r record; begin
   if a is null or u is null then raise exception 'no cricket-sync job to copy the address and key from'; end if;
-  for r in select * from (values ('tennis-sync','*/2 * * * *','tennis','{"action":"sync"}'), ('tennis-extras','3-58/5 * * * *','tennis','{"action":"extras"}'), ('tennis-feed','41 * * * *','tennis','{"action":"feed"}'),
-      ('live-tennis','30 seconds','live','{"action":"sync","sport":"tennis"}'), ('sync-kalshi-futures-tennis','4-59/5 * * * *','sync-kalshi-futures','{"sport":"tennis"}'),
+  for r in select * from (values ('tennis-sync','*/2 * * * *','tennis','{"action":"sync"}'), ('tennis-extras','1-56/5 * * * *','tennis','{"action":"extras"}'), ('tennis-feed','41 * * * *','tennis','{"action":"feed"}'),
+      ('live-tennis','30 seconds','live','{"action":"sync","sport":"tennis"}'), ('sync-kalshi-futures-tennis','2-57/5 * * * *','sync-kalshi-futures','{"sport":"tennis"}'),
       ('kalshi-futures-warm-tennis','35 */6 * * *','sync-kalshi-futures','{"action":"warm","sport":"tennis"}')) t(n, s, f, b) loop
     perform cron.schedule(r.n, r.s, format('select net.http_post(url := %L, headers := jsonb_build_object(''Content-Type'',''application/json'',''Authorization'',%L), body := %L::jsonb, timeout_milliseconds := 140000)', u || r.f, a, r.b));
   end loop;
