@@ -34,6 +34,7 @@ grant all on public.lab_facts to service_role;
 create or replace function public.lab_todo(p_limit int default 6) returns table (id bigint, sport_key text, home text, away text, home_score int, away_score int, espn_id text, wants jsonb)
 language plpgsql security definer set search_path to 'public' as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('lab_todo')); -- two calls at once take turns, so they don't pick the same games
   return query with pick as (
       select m.id mid from matches m left join lab_facts f on f.match_id = m.id
        where m.source = 'odds_api' and m.status = 'settled' and m.espn_id is not null and m.home_score is not null and m.away_score is not null
