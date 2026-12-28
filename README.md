@@ -114,7 +114,7 @@ Simulation only — no real money.
 - **The page**: `index.html` is only the shell. Styles are in `css/app.css` and the app is the scripts in `js/`, loaded in the order the page lists them. My Bets' Graphs, Insights and Cash outs (`js/stats.js`) and the watch room (`js/room.js`) are fetched the first time they are used.
 - **Model copies**: `sim/` is the source for the game models. `node scripts/sync-sim.mjs` copies it into the `game-sim` and `sgp` functions, and `--check` fails if a copy differs (run on every push). `nba-sim` is an older function that `game-sim` replaced; its copies are left as they are.
 - **Tests**: `bash supabase/tests/run.sh` runs everything offline (needs Deno 2 and Postgres 16): grading and cash-out prices in `sync-nfl` and `live`, and parlay settlement, refunds and cash out in the database. The parts of `sync-nfl` and `live` that need no database are in each function's `lib.ts`, which must be deployed with its `index.ts`.
-- **SQL order**: `supabase/sql/ORDER.md` lists every file in the order to run it and `supabase/sql/apply.sh` applies them. The original tables and about 30 functions were created before this repo and are not in it, so the folder alone cannot rebuild the database.
+- **SQL order**: `supabase/sql/ORDER.md` lists every file in the order to run it and `supabase/sql/apply.sh` applies them. `supabase/sql/snapshot/` is the live database's whole schema as of 28 December 2026 (no rows, no keys); a new database is built from it, and the numbered files are the history of how it got there.
 
 ## How data flows
 
