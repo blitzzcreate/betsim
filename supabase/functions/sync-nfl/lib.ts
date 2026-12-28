@@ -24,7 +24,8 @@ export const norm = (s: string) =>
     .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
 
 export type PS = Record<string, any>; // "<group>.<stat>" -> number, plus "team"
-export type Play = { team: string; period: number; td: boolean; scorer: string | null; yards: number | null };
+// side: which of the game's two teams scored (as ESPN lists them; the sportsbook's way round after turned)
+export type Play = { team: string; side?: "home" | "away"; period: number; td: boolean; scorer: string | null; yards: number | null };
 export type Ctx = {
   sport: Sport; home: string; away: string; final: { home: number; away: number };
   periods: { home: number[]; away: number[] } | null;
@@ -42,11 +43,22 @@ export const sameTeam = (espnTeam: any, name: string) => {
   return !!loc && !!nick && n.startsWith(loc) && n.endsWith(nick);
 };
 // Neutral sites: ESPN can list the teams the other way round from the sportsbook. College names don't always match ours, so
-// one team on the other side is enough to tell, as long as neither is on its own side.
+// one team on the other side is enough to tell, as long as neither is on its own side. Full names decide first, so a name that
+// loosely fits both teams can't take the other one's place.
 export function swapped(s: any, home: string, away: string): boolean {
-  const is = (side: string, name: string) => sameTeam((s.header?.competitions?.[0]?.competitors ?? []).find((c: any) => c.homeAway === side)?.team, name);
-  return (is("home", away) || is("away", home)) && !is("home", home) && !is("away", away);
+  const team = (side: string) => (s.header?.competitions?.[0]?.competitors ?? []).find((c: any) => c.homeAway === side)?.team;
+  for (const of of [(t: any) => ({ displayName: t?.displayName }), (t: any) => t]) {
+    const is = (side: string, name: string) => sameTeam(of(team(side)), name);
+    const other = is("home", away) || is("away", home), own = is("home", home) || is("away", away);
+    if (other !== own) return other;
+  }
+  return false;
 }
+// The same game with home and away exchanged, for when ESPN has them swapped
+export const turned = (x: Partial<Ctx>): Partial<Ctx> => ({
+  ...x, periods: x.periods && { home: x.periods.away, away: x.periods.home },
+  scoring: x.scoring && x.scoring.map((p) => ({ ...p, side: p.side && (p.side === "home" ? "away" : "home") })),
+});
 
 // One player's box score line: "<group>.<stat>" -> number. Split stats ("22/29", "10-17") give both parts.
 export function boxStats(s: any): Map<string, PS> {
@@ -103,8 +115,10 @@ export function contextFrom(s: any, partial = false): Partial<Ctx> {
   for (const sp of s.scoringPlays ?? []) {
     const td = sp.scoringType?.name ? sp.scoringType.name === "touchdown" : /touchdown/i.test(sp.type?.text ?? "");
     const mm = String(sp.text ?? "").match(/^(.+?)\s+(\d+)\s+Yd/i);
+    // the play has ESPN's id and full name for the team; which side that is comes from the game's header
+    const t = sp.team, c = (comp.competitors ?? []).find((c: any) => t?.id != null && c.team?.id != null ? String(c.team.id) === String(t.id) : !!t?.displayName && c.team?.displayName === t.displayName);
     scoring.push({
-      team: norm(sp.team?.displayName), period: Number(sp.period?.number ?? 0), td,
+      team: norm(t?.displayName), side: c?.homeAway, period: Number(sp.period?.number ?? 0), td,
       scorer: td && mm ? norm(mm[1]) : null, yards: mm ? Number(mm[2]) : null,
     });
   }
@@ -307,9 +321,11 @@ export function grade(o: any, ctx: Ctx): "won" | "lost" | "void" | null {
     if (!ctx.scoring) return wait();
     const plays = ctx.scoring.filter(inPeriod);
     const tdPlays = plays.filter((p) => p.td);
+    // by side, as the two sources can spell a school differently; by name only if ESPN's header doesn't have the play's team
+    const scored = (p: Play) => (p.side && isTeam(o.label) ? (p.side === "home") === isHome(o.label) : p.team === norm(o.label));
     switch (key) {
-      case "first_team_to_score": return plays.length ? (plays[0].team === norm(o.label) ? "won" : "lost") : "void";
-      case "last_team_to_score": return plays.length ? (plays[plays.length - 1].team === norm(o.label) ? "won" : "lost") : "void";
+      case "first_team_to_score": return plays.length ? (scored(plays[0]) ? "won" : "lost") : "void";
+      case "last_team_to_score": return plays.length ? (scored(plays[plays.length - 1]) ? "won" : "lost") : "void";
       case "total_tds": return point == null ? "void" : ou(o.label, tdPlays.length, point);
       case "longest_td_yds": return point == null ? "void" : ou(o.label, Math.max(0, ...tdPlays.map((p) => p.yards ?? 0)), point);
       case "total_td_yds": return point == null ? "void" : ou(o.label, tdPlays.reduce((a, p) => a + (p.yards ?? 0), 0), point);

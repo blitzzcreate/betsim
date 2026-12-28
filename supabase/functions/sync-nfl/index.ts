@@ -10,7 +10,7 @@
 //    ESPN score check, then cash_out (see supabase/sql/cash_out_guard.sql).
 // The Odds API key is read from the Supabase secret ODDS_API_KEY — it is never stored in the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SPORTS, BOOKS, norm, sameTeam, swapped, neverCameIn, contextFrom, isPlayerKey, parseKey, supported, grade, decidedNow, priceFor, otherKey, type Sport, type Ctx, type Want } from "./lib.ts";
+import { SPORTS, BOOKS, norm, sameTeam, swapped, turned, neverCameIn, contextFrom, isPlayerKey, parseKey, supported, grade, decidedNow, priceFor, otherKey, type Sport, type Ctx, type Want } from "./lib.ts";
 
 // The account's remaining credits are kept on the NFL row of sync_state (one Odds API key serves every sport).
 const QUOTA_KEY = "americanfootball_nfl";
@@ -121,7 +121,7 @@ async function espnContext(m: any, sp: Sport): Promise<Partial<Ctx>> {
   if (!r.ok) return {};
   const s = await r.json();
   const x = contextFrom(s);
-  return x.periods && swapped(s, m.home, m.away) ? { ...x, periods: { home: x.periods.away, away: x.periods.home } } : x;
+  return x.periods && swapped(s, m.home, m.away) ? turned(x) : x;
 }
 
 // marks a parlay's picks that are already decided in games in progress (cash_prices reason won / lost)
@@ -136,11 +136,10 @@ async function markDecided(parlay: number, games: number[]) {
     const ids = (legs ?? []).map((l: any) => l.outcome_id); if (!ids.length) continue;
     const { data: outs } = await db.from("outcomes").select("*").in("id", ids);
     const { data: was } = await db.from("cash_prices").select("outcome_id, reason").in("outcome_id", ids).in("reason", ["won", "lost"]);
-    const x = contextFrom(s, true), side = (h: string) => (comp.competitors ?? []).find((c: any) => c.homeAway === h);
-    let score = { home: Number(side("home")?.score ?? 0), away: Number(side("away")?.score ?? 0) }, periods = x.periods ?? null;
     // neutral sites: ESPN can have the teams the other way round
-    if (sameTeam(side("home")?.team, m.away) && !sameTeam(side("home")?.team, m.home)) { score = { home: score.away, away: score.home }; periods = periods && { home: periods.away, away: periods.home }; }
-    const ctx: Ctx = { sport: sp, home: m.home, away: m.away, final: score, periods, stats: x.stats ?? null, tds: x.tds ?? null, scoring: x.scoring ?? null, expired: false, firstBasket: x.firstBasket };
+    const flip = swapped(s, m.home, m.away), x = flip ? turned(contextFrom(s, true)) : contextFrom(s, true), side = (h: string) => (comp.competitors ?? []).find((c: any) => c.homeAway === h);
+    const score = { home: Number(side(flip ? "away" : "home")?.score ?? 0), away: Number(side(flip ? "home" : "away")?.score ?? 0) };
+    const ctx: Ctx = { sport: sp, home: m.home, away: m.away, final: score, periods: x.periods ?? null, stats: x.stats ?? null, tds: x.tds ?? null, scoring: x.scoring ?? null, expired: false, firstBasket: x.firstBasket };
     const rows: any[] = [];
     for (const o of outs ?? []) {
       const d = decidedNow(o, ctx, Number(comp.status?.period ?? 0));

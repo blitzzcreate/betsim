@@ -2,7 +2,7 @@
 // steps around grading: which picks are graded, which are refunded, and what the database is told. No network, no database.
 //   deno run --allow-env --import-map=supabase/tests/import_map.json supabase/tests/functions.test.ts
 import { calls, rpc, tables } from "./fake-supabase.ts";
-import { done, eq, known } from "./check.ts";
+import { done, eq } from "./check.ts";
 
 for (const [k, v] of [["SUPABASE_URL", "http://db.test"], ["SUPABASE_SERVICE_ROLE_KEY", "test"], ["ODDS_API_KEY", "test-key"]]) Deno.env.set(k, v);
 const answers: [RegExp, unknown][] = [];
@@ -69,6 +69,31 @@ for (const [listed, what] of [[teams(AWAY, tx, HOME, ga), "swapped"], [teams("Te
   feed(31, 24); answers.push([/summary\?event=77/, summary(listed as any, [], { scoringPlays: [{ team: { displayName: HOME }, period: { number: 1 }, scoringType: { name: "touchdown" }, text: "Nate Frazier 3 Yd Rush" }] })]);
   await run(syncNfl, { sport: "ncaaf" });
   eq(results(), ["won", "won", "won", "won", "won", "won", "won", "won", "lost", "won", "won"], `quarters, halves and team totals: ${what}`);
+}
+
+// First and last team to score, with a school the two sources spell differently. ESPN's scoring plays give a team's id and full
+// name only; the school and nickname are in the game's header. Southern Miss scored first, App State last.
+const MISS = "Southern Mississippi Golden Eagles", APP = "Appalachian State Mountaineers", miss = { id: "2572", location: "Southern Miss", name: "Golden Eagles", displayName: "Southern Miss Golden Eagles" }, app = { id: "2026", location: "App State", name: "Mountaineers", displayName: "App State Mountaineers" };
+const by = ({ id, displayName }: any, period: number, text: string) => ({ team: { id, displayName }, period: { number: period }, scoringType: { name: "touchdown" }, text });
+const board = (h: any, hs: number[], a: any, as: number[]) => teams("", hs, "", as).map((c, i) => ({ ...c, team: i ? a : h }));
+for (const [home, away, listed, what] of [[MISS, APP, board(miss, [7, 0], app, [0, 7]), "usual order"], [MISS, APP, board(app, [0, 7], miss, [7, 0]), "swapped"], [APP, MISS, board(app, [0, 7], miss, [7, 0]), "usual order, the known name away"]] as const) {
+  game("americanfootball_ncaaf", { home, away, status: "settled", home_score: 7, away_score: 7, settled_at: ago(1) }, ["first_team_to_score", "last_team_to_score"].flatMap((k) => [MISS, APP].map((t): Pick => [k, t, null, null])));
+  answers.push([/\/events\?/, []], [/summary\?event=77/, summary(listed as any, [], { scoringPlays: [by(miss, 1, "A Back 3 Yd Rush"), by(app, 2, "B Back 4 Yd Rush")] })]);
+  await run(syncNfl, { sport: "ncaaf" });
+  eq(results(), ["won", "lost", "lost", "won"], `first and last team to score, names spelled differently: ${what}`);
+}
+
+// ---------- sync-nfl: cash out marks the picks already decided on the field ----------
+// Georgia leads 14-0 in the 2nd quarter, on a neutral site. Whichever way round ESPN lists them, and with one name unlike ours, the picks go to the right team
+rpc.cash_store = () => null;
+const gaOn = [7, 7], txOn = [0, 0], swappedOdd = teams("Texas-Austin Longhorns", txOn, HOME, gaOn);
+for (const [listed, what] of [[teams(HOME, gaOn, AWAY, txOn), "usual order"], [teams(AWAY, txOn, HOME, gaOn), "swapped"], [swappedOdd, "swapped, only our home team's name known"], [teams(AWAY, txOn, "Georgia U Bulldogs", gaOn), "swapped, only our away team's name known"], [teams(HOME, gaOn, "Texas-Austin Longhorns", txOn), "usual order, one name unlike ours"]] as const) {
+  game("americanfootball_ncaaf", {}, [["h2h_q1", HOME, null, null, "leg"], ["h2h_q1", AWAY, null, null, "leg"], ["team_totals", "Over", 10.5, HOME, "leg"], ["team_totals", "Over", 10.5, AWAY, "leg"], ["first_team_to_score", HOME, null, null, "leg"], ["first_team_to_score", AWAY, null, null, "leg"]]);
+  let asked = 0; rpc.cash_need = () => (asked++ ? { ok: true, need: [] } : { ok: true, games: [1], need: [{ outcome_id: 1, market_key: "h2h_q1" }] });
+  const s = summary(listed as any, [], { scoringPlays: [{ team: { displayName: (listed as any[]).find((c) => c.score === "14").team.displayName }, period: { number: 1 }, scoringType: { name: "touchdown" }, text: "Nate Frazier 3 Yd Rush" }] });
+  s.header.competitions[0].status = { type: { completed: false, state: "in", name: "STATUS_IN_PROGRESS" }, period: 2 } as any; answers.push([/summary\?event=77/, s]);
+  await run(syncNfl, { action: "quote", player: "00000000-0000-0000-0000-000000000000", kind: "parlay", id: 9 });
+  eq(told("cash_store").flatMap((c) => c.p_rows.map((r: any) => [r.outcome_id, r.reason])), [[1, "won"], [2, "lost"], [3, "won"], [5, "won"], [6, "lost"]], `decided during the game: ${what}`);
 }
 
 // A backup goalie who dressed but never came in: the pick is void, so a cash out below the stake should be topped up too
