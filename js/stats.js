@@ -707,7 +707,10 @@ function insHeadline(){
 function rideOf(x){
   const st = Number(x.stake);
   if (x.legs){ if (x.legs.some(l=>l.status==='lost')) return 0; if (!x.legs.every(l=>l.status==='won' || l.status==='void')) return null;
-    return r2(st * x.legs.reduce((a,l)=>a * (l.status==='won' ? Number(l.odds) : 1), 1)); }
+    // the same sum as priv.parlay_pays() in the database: a same-game parlay (quoted below its picks multiplied) pays its quoted
+    // price scaled to the picks not refunded, and after a refund never less than the best of those would have alone
+    const won = x.legs.filter(l=>l.status==='won').map(l=>Number(l.odds)), q = Number(x.odds), all = x.legs.reduce((a,l)=>a * Number(l.odds), 1), left = won.reduce((a,o)=>a * o, 1);
+    return r2(st * (q < all * 0.9999 ? (won.length < x.legs.length ? Math.max(q * left / all, ...won, 1) : q * left / all) : left)); }
   const r = x.final_result; return r==='won' ? r2(st*Number(x.odds)) : r==='lost' ? 0 : r==='void' ? st : null;
 }
 function insCashOut(){

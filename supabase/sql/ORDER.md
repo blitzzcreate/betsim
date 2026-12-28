@@ -1,6 +1,14 @@
 # The order these files run in
 
-**These files can't rebuild the database on their own.** The original schema isn't in this folder or anywhere else in the repo: `players`, `matches`, `outcomes`, `bets`, `parlays`, `parlay_legs`, `logins`, `friendships`, `leagues`, `duels`, `push_subs`, `app_config`, `line_history`, the `priv` schema and more. With none of it there, 42 of the 50 SQL files fail. A schema dump of the live project, saved here, is the missing piece. [What isn't here](#what-isnt-here) has the full list.
+## Building a new database
+
+Use [`snapshot/`](snapshot/README.md). It holds the live database's real schema as it was on 28 December 2026, with the effect of all 50 files below already in it. Run its three files in order, then any `.sql` file added here after that date. Don't run the 50 files on top of it: the early ones would put old functions back.
+
+The 50 files stay as the history of how the schema got there. **They can't rebuild the database on their own**, because they start from an original schema that was made before this repo. That starting point was never saved, only the current state in the snapshot, and without it 42 of the 50 files fail. [What these files don't create](#what-these-files-dont-create) has the full list.
+
+A file added after the snapshot still needs a row in the table below, because `apply.sh` checks that the list and the folder match. `apply.sh` itself only replays the history on an original schema, so run a new file with `psql`.
+
+## Replaying the history
 
 Most of these files change something an earlier one made, so the order matters. Some mistakes don't even raise an error: an older version of a function just replaces a newer one.
 
@@ -11,7 +19,7 @@ supabase/sql/apply.sh --list
 supabase/sql/apply.sh postgresql://user@localhost:5432/dbname
 ```
 
-It is for new databases only. Don't use it on the live one: the early files would put old functions back.
+It is only for a database that has the original tables and none of these files, such as the local trial at the end. Don't use it on the live one or on one built from the snapshot: the early files would put old functions back.
 
 ## The order
 
@@ -51,7 +59,7 @@ It is for new databases only. Don't use it on the live one: the early files woul
 | 30 | `engagement.sql` | Daily call, monthly rank, weekly digest. Moves `due_notifications` to `priv.due_base` | 15, 21, 22, 28 | 21 Dec |
 | 31 | `sgp_settle_at_quoted_price.sql` | Same-game parlays settle at their own price | base only, meant for 24 | 21 Dec |
 | 32 | `profile_public_default.sql` | Profiles are public unless switched off | 9 | 21 Dec |
-| 33 | `model_accuracy.sql` | Comments only. The tables it describes are missing | nothing | 21 Dec |
+| 33 | `model_accuracy.sql` | Comments only. The tables it describes are in the snapshot | nothing | 21 Dec |
 | 34 | `cricket.sql` | Cricket: `matches.info`, patches bots, duels and alerts | 8, 18, 30 | 21 Dec, 20:24 |
 | 35 | `soccer.sql` | Soccer: patches the same functions and `cash_calc`, schedules its jobs | 20, 34, job `cricket-sync` | 22 Dec, 04:25 |
 | 36 | `no_credit_limits.sql` | No monthly reserve, feeds run more often | job `cricket-feed` | 22 Dec, 08:19 |
@@ -109,22 +117,24 @@ Shown by the text, for files that were already edited when the repo began:
 - **`engagement.sql`:** its `save_push_sub` already keeps the futures switch from 29.
 - **`game_of_day.sql`:** includes a later migration for the model's record.
 
-## What isn't here
+## What these files don't create
 
-**Original tables:** `players`, `matches`, `outcomes`, `bets`, `parlays`, `parlay_legs`, `line_history`, `logins`, `friendships`, `leagues`, `league_members`, `player_limits`, `push_subs`, `notif_log`, `bet_reactions`, `duels`, `duel_bets`, `duel_picks`, `app_config`, `api_usage`, `sync_state`. Their access rules are missing too, and so is whatever stores league chat, PINs and transfer codes.
+All of this is in `snapshot/` as it is today, except the scheduled jobs and the corrections made to rows by hand.
+
+**Original tables:** `players`, `matches`, `outcomes`, `bets`, `parlays`, `parlay_legs`, `line_history`, `logins`, `friendships`, `leagues`, `league_members`, `player_limits`, `push_subs`, `notif_log`, `bet_reactions`, `duels`, `duel_bets`, `duel_picks`, `app_config`, `api_usage`, `sync_state`. No file here has their access rules either, or the tables for league chat (`league_messages`) and transfer codes (`transfer_codes`). PINs are in `logins`.
 
 **Original functions these files use:** in `public`, `place_outcome_bet`, `friend_request` and `due_notifications`. In `priv`, `stats`, `friends_of`, `week_start`, `uname`, `limits`, `staked_today`, `settle_duels` and `duel_score`.
 
 **Functions the app or edge functions call that no file creates:** `apply_outcome_results`, `create_league`, `create_transfer_code`, `delete_league_message`, `drop_push_sub`, `friend_remove`, `friend_respond`, `get_closing_lines`, `get_friend_feed`, `get_league_chat`, `get_leagues`, `get_limits`, `get_login`, `get_my_reactions`, `get_or_create_player`, `get_recovery_status`, `join_league`, `leave_league`, `login_with_pin`, `make_recovery_code`, `place_duel_bet`, `place_duel_pick`, `recover_with_code`, `redeem_transfer_code`, `respond_duel`, `send_league_message`, `set_bet_note`, `set_limits`, `set_login`, `settle_match`, `start_break`, `toggle_reaction`, `vapid_private`.
 
-**Later changes that were applied but never saved here:**
+**Later changes that were applied but never saved as a file:**
 
 - `fut_follow`, `fut_unfollow` and `get_fut_follows` (only described in 29).
 - `model_checks`, `model_check_lines` and `model_check_pairs` (only described in 33). File 41 fails without them.
 - The full `get_game_of_day`, with the model's record (described in 28).
 - The "belt" switch in `save_push_sub` (described in 45).
 - `matches.espn_id`, `kalshi_keys` and `kalshi_pre_at`, which the edge functions use.
-- The triggers that call `outcomes_track` (7) and `check_limits` (5). The functions are here, the triggers aren't.
+- The triggers that call `outcomes_track` (7) and `check_limits` (5). The functions are in those files, the triggers aren't.
 - The hand corrections to old parlays and balances described in 31, and the earlier resets added by hand (48).
 
 **Scheduled jobs the files copy from:** `sync-nfl-every-30m`, `sync-futures-twice-daily`, `sync-nba-every-30m`, `sync-nba-preload`, `cricket-sync`, `cricket-feed`. Others, such as `live-every-30s`, are only mentioned.
@@ -145,4 +155,4 @@ psql -1 -v ON_ERROR_STOP=1 -d betsim_try -f supabase/sql/local/platform_stubs.sq
 supabase/sql/apply.sh postgresql:///betsim_try
 ```
 
-On 28 Dec 2026 all 50 files applied cleanly this way on Postgres 16. Moving each file earlier and later in the list gave most of the "Needs" column and the mistakes above. It shows the order works. It doesn't show that the result matches the live database, because the base is a guess.
+On 28 Dec 2026 all 50 files applied cleanly this way on Postgres 16. Moving each file earlier and later in the list gave most of the "Needs" column and the mistakes above. It shows the order works. It doesn't show that the result matches the live database, because the base is a guess. For the real schema, load `snapshot/` after the stubs instead.
