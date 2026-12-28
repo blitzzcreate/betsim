@@ -172,7 +172,8 @@ export function kalshiScore(d: any, hid: string): Score | null {
   const one = d.competitor1_id === hid || !d.competitor1_id, set = (l: any[]) => (l ?? []).map((r: any) => (r.tiebreak_score != null ? [Number(r.score), Number(r.tiebreak_score)] : [Number(r.score)])), pt = (n: number) => String(d[`competitor${n}_statistics`]?.gamescore ?? "");
   const [h, a] = one ? [1, 2] : [2, 1], id = (x: any) => (!x ? null : x === d[`competitor${h}_id`] ? "h" : "a") as "h" | "a" | null, off = d.status === "cancelled", post = d.status === "closed" || off;
   const st = post ? "post" : d.status === "started" ? "in" : "pre";
-  return { st, h: set(d[`competitor${h}_round_scores`]), a: set(d[`competitor${a}_round_scores`]), pts: st === "in" && pt(h) && pt(a) ? [pt(h), pt(a)] : null, srv: st === "in" ? id(d.server) : null, win: post ? id(d.winner) : null, how: off ? "off" : /retired|walkover|default|disqual/.test(d.match_status ?? "") ? (d.match_status === "walkover" ? "off" : "ret") : "" };
+  const H = set(d[`competitor${h}_round_scores`]), A = set(d[`competitor${a}_round_scores`]), tie = (H.at(-1)?.[0] ?? 0) === (A.at(-1)?.[0] ?? 0); // plain numbers are only points in a tie-break
+  return { st, h: H, a: A, pts: st === "in" && pt(h) && pt(a) && (tie || [pt(h), pt(a)].every((x) => /^(0|15|30|40|A|AD)$/i.test(x))) ? [pt(h), pt(a)] : null, srv: st === "in" ? id(d.server) : null, win: post ? id(d.winner) : null, how: off ? "off" : /retired|walkover|default|disqual/.test(d.match_status ?? "") ? (d.match_status === "walkover" ? "off" : "ret") : "" };
 }
 // "7-6(7-2), 3-2" (the first name's games first), as Polymarket writes it
 export function polyScore(e: any, flip: boolean): Score | null {

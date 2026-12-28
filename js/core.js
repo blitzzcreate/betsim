@@ -12,10 +12,11 @@ const SPORTS = {
   mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
   cricket: { key:'cricket',              label:'Cricket', menu:'Cricket',      src:'cricket',          espn:'',                          sbq:'',                    start:'the first ball', more:'Winner, draw, totals' },
   soccer: { key:'soccer',                label:'Soccer', menu:'Soccer',        src:'soccer',           espn:'soccer/all',                sbq:'',                    start:'kickoff',     more:'More goals, halves and result bets' },
+  tennis: { key:'tennis',                label:'Tennis', menu:'Tennis',        src:'tennis',           espn:'',                          sbq:'',                    start:'the first point', more:'Sets, games, handicaps', from:'Kalshi and Polymarket' },
 };
 const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || (/^[a-z]+x:|^$/.test(k || '') || !k ? 'nfl' : /^(americanfootball|basketball|icehockey|baseball)_/.test(k) ? 'nfl' : 'other');
 // a match's sport id (nfl, nba, ncaaf, ncaab, nhl, mlb); bets carry the sport's name instead of its key
-const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : 'nfl';
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : m?.sport==='Tennis' ? 'tennis' : 'nfl';
 // college basketball shares the NBA's markets, names and box score
 const hoops = sp => sp==='nba' || sp==='ncaab';
 const college = sp => sp==='ncaaf' || sp==='ncaab';
@@ -92,7 +93,7 @@ const boardDays = id => { const d = [...new Set(S.matches.filter(m=>sportId(m)==
 async function loadTeams(id){
   // asked again when the board's days change (a call made before the games loaded only knows today)
   const days = id==='ncaaf' ? '' : boardDays(id).join(), lk = id+':'+days;
-  if (id==='nfl' || id==='cricket' || id==='soccer' || TI.loaded.has(lk)) return 0;
+  if (id==='nfl' || id==='soccer' || !SPORTS[id].espn || TI.loaded.has(lk)) return 0;
   TI.loaded.add(lk);
   const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
   if (c?.t?.length && c.days===days && Date.now()-c.at < 12*3600e3) return addTeams(c.t);
@@ -233,6 +234,7 @@ const NAMES = { outrights:'Futures', live:'Live bet',
 const NAMES_SP = {
   soccer: { h2h_3_way:'Match Result', spreads:'Goal Spread', totals:'Total Goals', team_totals:'Team Total Goals', correct_score:'Exact Score', total_corners:'Total Corners', team_corners:'Team Corners', to_advance:'To Advance',
     player_goal_scorer_anytime:'Anytime Goalscorer', player_first_goal_scorer:'First Goalscorer', player_goals:'Two or More Goals', player_goals_assists:'Goals + Assists', player_assists:'Assists', player_shots:'Shots', player_shots_on_target:'Shots on Target', player_to_receive_card:'To Get a Card' },
+  tennis: { h2h:'Match Winner', set_score:'Set Score', total_sets:'Total Sets', total_games:'Total Games', set_spreads:'Set Handicap', game_spreads:'Games Handicap', completed_match:'How It Ends', ...Object.fromEntries([1,2,3,4,5].flatMap(n=>[[`set${n}_winner`, `Set ${n} Winner`], [`set${n}_games`, `Games in Set ${n}`]])) },
   cricket: { h2h:'Match Winner', h2h_3_way:'Match Result', totals:'Total Runs', team_totals:'Team Runs', total_sixes:'Total Sixes', total_fours:'Total Fours' },
   nba: { player_points:'Points', player_rebounds:'Rebounds', player_assists:'Assists', player_threes:'Threes Made', player_threes_attempts:'Threes Attempted',
     player_blocks:'Blocks', player_steals:'Steals', player_blocks_steals:'Blocks + Steals', player_turnovers:'Turnovers',
@@ -268,7 +270,7 @@ const CATS_SP = { nfl:CATS_FB, ncaaf:CATS_FB.filter(c=>c!=='Info'),
   nba:['Popular','Streaks','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Quarters','Game Props'],
   ncaab:['Popular','Game Lines','Alt Lines','Points','Rebounds','Assists','Threes','Combos','Defense','Shooting','Specials','Team Totals','Halves','Game Props'],
   nhl:['Popular','Game Lines','Alt Lines','Goal Scorers','Shots','Points','Assists','Goalies','Team Totals','Periods','Game Props'],
-  mlb:['Popular','Streaks','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'], cricket:[],
+  mlb:['Popular','Streaks','Game Lines','Alt Lines','Batters','Pitchers','Innings','Team Totals','Game Props'], cricket:[], tennis:[],
   soccer:['Popular','Result','Goals','Goalscorers','Players','Halves','Corners','Exact Score'] };
 const CATS = [...new Set(Object.values(CATS_SP).flat())];
 function category(k, sp = ctxSport()){
@@ -342,7 +344,7 @@ function selText(o){
     return a&&b ? `${nick(a[0])} ${a[1]} – ${b[1]} ${nick(b[0])}` : o.label;
   }
   if (base === 'halftime_fulltime') return String(o.label).split('/').map(x=>x==='Draw'?'Draw':nick(x)).join(' / ');
-  if (base === 'spreads') return `${o.label} ${signed(pt)}`;
+  if (/^((set|game)_)?spreads$/.test(base)) return `${o.label} ${signed(pt)}`;
   if (/^(Over|Under)$/.test(o.label) && pt!=null) return `${o.label} ${num(pt)}`;
   return o.label + (pt!=null ? ' '+num(pt) : '');
 }

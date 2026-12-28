@@ -118,6 +118,7 @@ function legLive(l){
   if (['won','lost','void'].includes(l.legStatus)) return { k:l.legStatus, good:l.legStatus==='won', text:l.legStatus==='won'?'Hit':l.legStatus==='lost'?'Lost':'Void', close:99, w:100 };
   if (!started(l)) return { k:'pre', text:'Not started', close:99, w:0, score:`${dayKey(l.commence_time)} · ${timeStr(l.commence_time)}` };
   if (ck(l)) return ckLeg(l);
+  if (tn(l)) return tnLeg(l);
   const g = S.live?.[l.away+'|'+l.home], has = g && (g.state==='in' || g.state==='post') && Number.isFinite(g.as) && Number.isFinite(g.hs);
   const score = has ? `${nick(l.away)} ${g.as} – ${nick(l.home)} ${g.hs}` : `${nick(l.away)} @ ${nick(l.home)}`, clock = has ? g.detail : 'Live';
   // live bets: the chance Kalshi's price gives the pick right now

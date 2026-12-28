@@ -69,7 +69,9 @@ async function add(all: any[], x: { home: string; away: string; at: number; ext:
 const known = (all: any[], x: { home: string; away: string; at: number }, hours = 30) => all.find((m) => Math.abs(Date.parse(m.commence_time) - x.at) < hours * HOUR && L.pair(m, x.home, x.away));
 
 // ---------- Kalshi ----------
+const claim = async (key: string, secs: number) => (await db.rpc("cash_claim", { p_key: key, p_secs: secs })).data === true; // one run at a time
 async function sync(body: any) {
+  if (!body.full && !await claim("tennis:sync", 90)) return { ok: true, skipped: "already running" };
   const now = Date.now(), ts = iso(now), full = !!body.full || Math.floor(now / 120e3) % 3 === 0, all = await board(), set = await conf();
   const cands = L.milestones(await A.matchList(now - 12 * HOUR)), byEv = new Map(cands.map((c) => [c.ev, c]));
   // 1. the start: a match that has begun early closes now, one that is running late opens again until its new time
@@ -131,6 +133,7 @@ export async function polyList(now: number) {
 }
 const espnDays = async (at: number[]) => { const out: L.Espn[] = [], days = [...new Set(at.map((t) => iso(t - 5 * HOUR).slice(0, 10).replaceAll("-", "")))].slice(0, 6); for (const d of days) for (const t of ["atp", "wta"]) out.push(...L.espnMatches(await A.get(`${ES}${t}/scoreboard?dates=${d}`, "espn").catch(() => null), t.toUpperCase())); return out; };
 async function extras() {
+  if (!await claim("tennis:extras", 200)) return { ok: true, skipped: "already running" };
   const now = Date.now(), ts = iso(now), all = await board(), up = () => all.filter((m) => until(m, now) > 0), evs = (await polyList(now)).filter((e) => Date.parse(e.startTime ?? "") > now), used = new Set<string>(), hit = new Map<number, any>();
   for (const m of up()) { const e = evs.filter((x) => Math.abs(Date.parse(x.startTime) - Date.parse(m.commence_time)) < 30 * HOUR && flips(m, x)).sort((x, y) => Math.abs(Date.parse(x.startTime) - Date.parse(m.commence_time)) - Math.abs(Date.parse(y.startTime) - Date.parse(m.commence_time)))[0]; if (e) { hit.set(m.id, e); used.add(e.id); } }
   // matches only Polymarket has: tour ones ESPN also lists (its list says which tour it is). ITF and Challenger matches come from Kalshi.

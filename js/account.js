@@ -300,7 +300,7 @@ function checkKickoffs(first){
   const now = Date.now(), fresh = [];
   for (const [k, g] of games) if (new Date(g.commence_time) <= now && !S.kicked.has(k)){ S.kicked.add(k); if (now - new Date(g.commence_time) < 120000) fresh.push(g); }
   if (first || !fresh.length) return;
-  sfx('whistle'); toast(`Kickoff: ${nick(fresh[0].away)} @ ${nick(fresh[0].home)}${fresh.length>1 ? ` +${fresh.length-1} more` : ''}`);
+  sfx('whistle'); toast(`${tn(fresh[0]) ? 'Starting: '+vs(fresh[0]) : `Kickoff: ${nick(fresh[0].away)} @ ${nick(fresh[0].home)}`}${fresh.length>1 ? ` +${fresh.length-1} more` : ''}`);
 }
 // ---------- motion ----------
 // run a DOM update as a view transition; `from` is the element that should morph into .vt-hero in the new view

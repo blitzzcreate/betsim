@@ -19,7 +19,7 @@ function oddBtn(o, top, disabled, row){
 function renderChips(){
   const el = $('#chips');
   if (S.tab==='games' && S.game && isLiveGame(S.game)){
-    const cats = ck(S.game) ? [] : ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
+    const cats = ck(S.game) || tn(S.game) ? [] : ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
     if (cats.length && !cats.includes(S.cat)) S.cat = cats[0];
     el.style.display = cats.length ? 'flex' : 'none'; el.classList.add('cats');
     el.innerHTML = cats.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
@@ -77,6 +77,7 @@ function homeBtn(o, top, name){
 }
 function gameCard(m){
   if (ck(m)) return ckCard(m);
+  if (tn(m)) return tnCard(m, undefined, true);
   if (soc(m)) return scCard(m);
   const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
   const ov = f('totals','Over'), un = f('totals','Under'), nl = Math.max(nameLen(m.home), nameLen(m.away));
@@ -86,7 +87,7 @@ function gameCard(m){
   return `<article class="gcard ${S.backTo===m.id?'vt-hero':''}" data-gid="${m.id}">${row(m.away, ov, 'O')}${row(m.home, un, 'U')}
     <button class="gmore" data-game="${m.id}"><span>${esc(SPORTS[sportId(m)].more)}</span><span class="go">More lines ›</span></button></article>`;
 }
-const hbCols = () => S.sport==='cricket' || S.sport==='soccer' ? '' : `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
+const hbCols = () => S.sport==='cricket' || S.sport==='tennis' || S.sport==='soccer' ? '' : `<span class="hbcols"><span>${SP().spread || 'SPREAD'}</span><span>TOTAL</span><span>WINNER</span></span>`;
 const myBetsOn = m => S.bets.reduce((n, x)=>n + (x.status==='pending' ? (x.legs || [x]).filter(l=>l.match_id===m.id || (l.home===m.home && l.away===m.away)).length : 0), 0);
 const LIVE_MORE = { nfl:'Quarters, players, any line', nba:'Quarters, players, any line', ncaaf:'Quarters, margins, any line', mlb:'Innings, players, any line', ncaab:'Game lines', nhl:'Game lines', soccer:'Halves, goalscorers, any line' };
 function liveCard(m, g){
@@ -112,11 +113,12 @@ function liveCardOff(m, g){
 }
 function liveStrip(live, fin){
   const chip = ({ m, g }) => { const ok = g.ck || (g.as!=null && !Number.isNaN(g.as)), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
-    return `<button class="lchip" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${g.ck ? r(m.home, esc(ckShort(g.ht))) + r(m.away, esc(ckShort(g.at))) : soc(m) ? r(m.home, g.hs) + r(m.away, g.as) : r(m.away, g.as) + r(m.home, g.hs)}</button>`; };
+    return `<button class="lchip" data-game="${m.id}" aria-label="${homeFirst(m) ? esc(m.home)+' v '+esc(m.away) : esc(m.away)+' at '+esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${g.ck ? r(m.home, esc(ckShort(g.ht))) + r(m.away, esc(ckShort(g.at))) : homeFirst(m) ? r(m.home, g.hs) + r(m.away, g.as) : r(m.away, g.as) + r(m.home, g.hs)}</button>`; };
   return `<div class="lstrip" aria-label="Live scores">${live.map(chip).join('')}${fin.slice().reverse().map(chip).join('')}</div>`;
 }
 function gameRow(m, g){
   if (ck(m)) return ckCard(m, g);
+  if (tn(m)) return tnCard(m, g, g.state!=='pre');
   if (g.state==='pre') return gameCard(m);
   if (g.state==='in' && ((g.as!=null && !Number.isNaN(g.as)) || S.liveL?.[m.id]?.length)) return liveCard(m, g);
   let right; const hf = soc(m), [T1, T2, s1, s2] = hf ? [m.home, m.away, g.hs, g.as] : [m.away, m.home, g.as, g.hs];
@@ -155,21 +157,23 @@ function renderGames(){
   const all = S.matches.filter(m=>inSport(m) && inLg(m) && inDay(m) && (!top || ranked(m))).map(m=>({ m, g:gameState(m) }));
   const live = all.filter(x=>x.g.state==='in'), up = all.filter(x=>x.g.state==='pre'), fin = all.filter(x=>x.g.state==='post');
   if (S.sport==='cricket') live.sort(ckBig);
+  if (S.sport==='tennis') live.sort((a, b)=>tnRank(a.m) - tnRank(b.m)); // the main tours first
   const sy = S.syncs[SP().key];
   const src = top ? `<div class="src">${esc(RKN)} from ESPN · ${all.length} game${all.length===1?'':'s'} with a ranked team · real odds from Kalshi and US sportsbooks</div>`
-    : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from Kalshi and US sportsbooks · lines updated ${ago(sy.last_ok_at)}</div>` : '';
+    : sy?.last_ok_at ? `<div class="src">Real ${esc(SP().src)} odds from ${SP().from || 'Kalshi and US sportsbooks'} · lines updated ${ago(sy.last_ok_at)}</div>` : '';
   if (top && !all.length) return dayPills() + `<div class="empty"><b>No ranked teams on the board${S.day==='All' ? '' : ' this day'}</b>Games with a team in the ${esc(RKN.split(',')[0] || 'rankings')} show up here when sportsbooks post them.</div>`;
   if (!all.length && S.sport==='soccer') return lgChips() + scEmpty();
   if (S.sport==='soccer') up.sort((a, b)=>new Date(a.m.commence_time) - new Date(b.m.commence_time) || (LGS[a.m.info?.lg]?.i ?? 99) - (LGS[b.m.info?.lg]?.i ?? 99));
-  if (!all.length) return lgChips() + dayPills() + src + `<div class="empty"><b>No ${esc(lgOn()==='all' ? SP().src : lgLabel(lgOn()))} ${S.sport==='cricket' ? 'matches' : 'games'} on the board</b>Lines show up here as soon as sportsbooks post them. Pull down to check again.${otherSports()}</div>`;
+  if (!all.length) return lgChips() + dayPills() + src + `<div class="empty"><b>No ${esc(lgOn()==='all' ? SP().src : lgLabel(lgOn()))} ${['cricket','tennis'].includes(S.sport) ? 'matches' : 'games'} on the board</b>Lines show up here as soon as ${S.sport==='tennis' ? 'both players are for sale on Kalshi or Polymarket' : 'sportsbooks post them'}. Pull down to check again.${otherSports()}</div>`;
   let html = top ? dayPills() + src : lgChips() + dayPills() + xBreakBanner() + src + (live.length ? liveStrip(live, fin) : '');
   if (live.length) html += `<div class="slot cond"><span><span class="live">● LIVE</span>${S.sport==='cricket' && !live.some(x=>S.liveL?.[x.m.id]?.length) ? '' : ' · BET IN-GAME'}</span>${live.some(x=>S.liveL?.[x.m.id]?.length) ? hbCols() : ''}</div>` + live.map(x=>gameRow(x.m,x.g)).join('')
-    + (live.some(x=>S.liveL?.[x.m.id]?.length) ? '<div class="src">Live prices from Kalshi, a US prediction market · updated every 30 seconds</div>' : '');
+    + (live.some(x=>S.liveL?.[x.m.id]?.length) ? `<div class="src">Live prices from ${SP().from ? SP().from + ', two prediction markets' : 'Kalshi, a US prediction market'} · updated every 30 seconds</div>` : '');
   // games come first: the checklist, hot streaks and futures cards wait until three games have been shown
   let lastDay = '', lastSlot = '', shown = live.length, extras = top ? '' : stkRail(up) + gameMovers() + xChecklist();
   const cards = slotKey => { if (!extras || shown < 3 || (slotKey===lastSlot && shown < 5)) return; html += extras; extras = ''; lastSlot = ''; };
   // cricket: the biggest matches first (internationals, then the big leagues), not only by time
-  if (S.sport==='cricket'){
+  if (S.sport==='tennis') html += tnList(up); // by tournament, the main tours first
+  else if (S.sport==='cricket'){
     let lastSec = '';
     for (const { m, g } of up.slice().sort(ckBig)){
       const sec = ['INTERNATIONALS', "WOMEN'S INTERNATIONALS", 'BIG LEAGUES', 'MORE MATCHES'][ckRank(m)], slot = m.commence_time + ckRank(m);
@@ -404,6 +408,7 @@ function renderLiveGame(m){
 function renderGame(){
   const m = S.game;
   if (ck(m)) return ckPage(m);
+  if (tn(m)) return tnPage(m);
   if (isLiveGame(m)) return renderLiveGame(m);
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero">${splitHead(m, true)}${favRow(m)}
@@ -499,10 +504,10 @@ function renderBets(){
     } else {
       const t = betTitle(x);
       title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = isFut(x) ? esc(x.home || t.market) : `${esc(t.market)} · ${esc(vs(x))}`;
-      const when = x.result && ck(x) ? esc(S.matches.find(q=>q.id===x.match_id)?.info?.note || (x.result==='draw' ? 'Match drawn' : `${nick(x.result==='home' ? x.home : x.away)} won`)) : x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
+      const when = x.result && (ck(x) || tn(x)) ? esc(S.matches.find(q=>q.id===x.match_id)?.info?.note || (x.result==='draw' ? 'Match drawn' : `${nick(x.result==='home' ? x.home : x.away)} won`)) : x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
                  : x.commence_time ? (isFut(x) ? esc(new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})) : new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
-      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : 'Settles on the final box score.') : 'Settles automatically after the game.') : '';
-      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv(homeFirst(x) ? 'Match' : 'Game', homeFirst(x) ? `${esc(x.home)} v ${esc(x.away)}` : `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result ? (ck(x) ? 'Result' : 'Score') : isFut(x)?'Decided by': ck(x) ? 'Starts' : 'Kickoff', when) : '') + kv('Stake', money(stake))
+      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : S.liveO?.get(x.outcome_id)?.book==='Polymarket' ? 'Settles on Polymarket’s result for this market.' : 'Settles on the final box score.') : 'Settles automatically after the game.') : '';
+      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv(homeFirst(x) ? 'Match' : 'Game', homeFirst(x) ? `${esc(x.home)} v ${esc(x.away)}` : `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result ? (ck(x) || tn(x) ? 'Result' : 'Score') : isFut(x)?'Decided by': ck(x) || tn(x) ? 'Starts' : 'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
@@ -633,7 +638,7 @@ function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const pickSport = S.tab==='games' && !S.game;
   if (pickSport) $('#pageTitle').innerHTML = `<button class="sportbtn" id="sportBtn" aria-haspopup="true" aria-expanded="${!!S.smenu}" aria-label="${esc(S.top ? 'Top games' : SP().menu)}. Change sport">${esc(S.top ? 'TOP GAMES' : SP().label)}${CHEV_DN}</button>`;
-  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? (ck(S.game) ? 'MATCH' : 'GAME') : 'GAME DAY';
+  else $('#pageTitle').textContent = S.tab==='bets' ? 'MY BETS' : S.tab==='messages' ? 'MESSAGES' : S.tab==='discover' ? 'DISCOVER' : S.tab==='profile' ? ({account:'ACCOUNT',move:'MOVE PHONES',notify:'NOTIFICATIONS',look:'APPEARANCE',sound:'SOUND & VIBRATION',odds:'ODDS FORMAT',reset:'BALANCE'}[S.ppage] || XPAGES[S.ppage]?.[2] || 'PROFILE') : S.game ? (ck(S.game) || tn(S.game) ? 'MATCH' : 'GAME') : 'GAME DAY';
   $('#eyebrow').textContent = pickSport && S.top ? 'Play money · All sports' : pickSport ? (S.day!=='All' ? 'Play money · '+S.day : 'Play money · Tap to switch') : S.tab==='games' && S.game ? SPORTS[sportId(S.game)].label+' · Play money' : S.tab==='profile' ? (S.player?.name || 'Play money') : 'Play money';
   if (S.booted) $('#pbar').classList.toggle('on', !!(S.game && S.gameLoading));
   const nOpen = S.bets.filter(x=>x.status==='pending').length, ob = $('#openBadge'); ob.textContent = nOpen; ob.classList.toggle('show', nOpen>0);
