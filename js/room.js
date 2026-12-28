@@ -47,6 +47,7 @@ async function roomPlays(){
   RM.busy = true; RM.espnAt = Date.now();
   try {
     if (ck(m)){ await ckScores(); const g = ckState(m); RM.g = { ...g, sp:'cricket' }; await roomPrices(); if (RM.id===id){ RM.loaded = true; roomSimCk(); roomDraw(); } return; }
+    if (tn(m)){ await tnFresh(m); RM.g = { ...tnState(m), sp:'tennis' }; await roomPrices(); if (RM.id===id){ RM.loaded = true; roomDraw(); } return; } // sets won, no play-by-play
     const k = gameKey(m), sp = sportId(m); if (!S.live?.[k]) await loadScores();
     // a game that has left the scoreboard: the model knows which ESPN game it was, and which side ESPN calls home
     let ev = S.live?.[k]?.id, flip = false; const meta = !ev && simOn(sp) ? (await simModel(id))?.model?.meta : null; ev ||= meta?.espn_event;
@@ -131,8 +132,8 @@ function roomDraw(){
   if (!RM.id || !$('#room')) return; const m = RM.m, D = RM.d, g = RM.g, put = (id, h) => { const el = $(id); if (el._h!==h){ el._h = h; el.innerHTML = h; return true; } return false; };
   const here = D ? D.people.filter(p=>p.here).length : 0; put('#rmHere', here ? `${here} here` : '');
   // score
-  const hf = soc(m) || ck(m), T = hf ? [m.home, m.away] : [m.away, m.home], on = g && g.state!=='pre' && !g.wait, sc = t => { if (!on) return ''; const v = ck(m) ? ckShort(t===m.home ? g.ht : g.at) : t===m.home ? g.hs : g.as; return v==='' || v==null || Number.isNaN(v) ? '–' : v; };
-  const d = on && !ck(m) ? g.hs - g.as : null, lead = ck(m) ? ckSay(m) : d==null || Number.isNaN(d) ? '' : d===0 ? 'Tied' : `${nick(d > 0 ? m.home : m.away)} ${g.state==='post' ? 'won ' : ''}by ${Math.abs(d)}`;
+  const hf = homeFirst(m), T = hf ? [m.home, m.away] : [m.away, m.home], on = g && g.state!=='pre' && !g.wait, sc = t => { if (!on) return ''; const v = ck(m) ? ckShort(t===m.home ? g.ht : g.at) : t===m.home ? g.hs : g.as; return v==='' || v==null || Number.isNaN(v) ? '–' : v; };
+  const d = on && !ck(m) ? g.hs - g.as : null, lead = ck(m) ? ckSay(m) : tn(m) ? tnSay(m) : d==null || Number.isNaN(d) ? '' : d===0 ? 'Tied' : `${nick(d > 0 ? m.home : m.away)} ${g.state==='post' ? 'won ' : ''}by ${Math.abs(d)}`;
   put('#rmScore', `<div class="rmsc ${ck(m) ? 'ck' : ''}"><span class="s">${badge(T[0])}<b class="cond">${esc(sc(T[0]))}</b></span><span class="m"><em class="${g?.state==='in' ? 'lv' : ''}">${esc(on ? g.detail || 'Live' : started(m) ? RM.loaded ? 'Started' : 'Loading' : `${dayKey(m.commence_time)} · ${timeStr(m.commence_time)}`)}</em><small>${esc(on ? lead : `${nick(T[0])} ${hf ? 'v' : '@'} ${nick(T[1])}`)}</small></span><span class="s r"><b class="cond">${esc(sc(T[1]))}</b>${badge(T[1])}</span></div>`);
   // everyone's bets
   const P = D?.people || []; if (!P.some(p=>p.name===RM.sel)) RM.sel = (P.find(p=>p.bets.length) || P[0])?.name ?? null;
@@ -165,7 +166,7 @@ function roomFeed(){
   if (from) top.push(`<button class="rmmore" data-rmmore="1">Earlier plays</button>`);
   else top.push(`<p class="rmnote">${est ? 'Chances are BetSim’s estimate from the live score. ' : ''}Only you and your friends can see each other here. Stakes are never shown.</p>`);
   if (!win.length){ const on = RM.g?.state==='in' || RM.g?.state==='post';
-    top.push(`<p class="rmempty">${!RM.loaded ? 'Loading the game…' : ck(RM.m) ? 'Cricket has no play-by-play here. The score and chances above stay live.' : !started(RM.m) ? 'Plays show up here once the game starts.' : on ? 'No big plays yet. They land here as they happen.' : 'No play-by-play for this game. You can still chat.'}</p>`); }
+    top.push(`<p class="rmempty">${!RM.loaded ? 'Loading the game…' : ck(RM.m) ? 'Cricket has no play-by-play here. The score and chances above stay live.' : tn(RM.m) ? 'Tennis has no play-by-play here. The score above stays live.' : !started(RM.m) ? 'Plays show up here once the game starts.' : on ? 'No big plays yet. They land here as they happen.' : 'No play-by-play for this game. You can still chat.'}</p>`); }
   if (RM.err) top.push('<p class="rmempty">Couldn’t load the room. Trying again…</p>');
   else if (S.login && D && D.people.length < 2 && !RM.d.msgs.length) top.push('<p class="rmempty">None of your friends have a bet on this game yet. Anyone who opens this room shows up at the top.</p>');
   const list = $('#rmList'), fd = $('#rmFeed'), h = top.join('') + out.join(''); if (list._h===h) return;

@@ -10,10 +10,12 @@ stub=$(mktemp -d "${TMPDIR:-/tmp}/betsim-stub.XXXXXX"); trap 'rm -rf -- "$stub"'
 printf '#!/bin/sh\necho "{}"\n' >"$stub/curl"; chmod +x "$stub/curl"
 try() { echo "== $1"; shift; "$@" || bad=1; }
 try "cricket" env PATH="$stub:$PATH" "$deno" run --no-lock --allow-run=curl supabase/functions/cricket/lib.test.ts
-for f in soccer sync-nfl live; do try "$f" "$deno" run --no-lock "supabase/functions/$f/lib.test.ts"; done
+for f in soccer sync-nfl live tennis; do try "$f" "$deno" run --no-lock "supabase/functions/$f/lib.test.ts"; done
 try "sync-nfl and live, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map.json supabase/tests/functions.test.ts
 try "ufc" "$deno" run --no-lock --allow-read supabase/functions/ufc/lib.test.ts
 try "ufc, a whole night" "$deno" run --no-lock --allow-env --allow-read --import-map=supabase/tests/ufc_import_map.json supabase/tests/ufc.test.ts
 try "ufc database" bash supabase/tests/sql/ufc.sh
+try "tennis, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map_tennis.json supabase/tests/tennis.test.ts
 try "database" bash supabase/tests/sql/run.sh
+try "tennis in the database" bash supabase/tests/sql/tennis.sh
 exit $bad

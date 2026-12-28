@@ -132,7 +132,7 @@ document.addEventListener('click', async e=>{
     const xn = xTakeNote();
     // the ticket: what was on the slip, as placed
     const tk = { parlay, n, stake, picks: picks0.map(o=>{ const m = matchOf(o), team = !o.player && !isFut(o) && [m?.home, m?.away].includes(o.label) ? o.label : null;
-        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? (ck(m) || uf(m) ? vs(m) : m.away + ' @ ' + m.home) : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
+        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? (ck(m) || uf(m) || tn(m) ? vs(m) : m.away + ' @ ' + m.home) : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
       odds: n===1 ? fmtOdds(picks0[0].price) : 'Singles',
       win: picks0.reduce((a, o)=>a + stake*Number(o.price) - stake, 0),
       when: new Date().toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) };
@@ -280,7 +280,7 @@ setInterval(()=>{ if (S.booted && !document.hidden) checkKickoffs(); }, 15000);
 setInterval(()=>{ if (S.booted && !document.hidden) loadOut(); }, 60000);
 // a live game page refreshes its prices every 10 seconds (Kalshi's are copied every 30), the score and stats every 20
 setInterval(async ()=>{
-  const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || ck(m) || S.dragging) return;
+  const m = S.game; if (!S.booted || document.hidden || S.tab!=='games' || !isLiveGame(m) || ck(m) || tn(m) || S.dragging) return;
   const vk = viewKey();
   S.ltick = (S.ltick || 0) + 1;
   const [outs] = await Promise.all([liveProps(m).then(()=>loadLive(m.id)), S.ltick % 2 ? null : loadScores(), S.ltick % 2 ? null : liveBox(m), liveChartLoad()]);

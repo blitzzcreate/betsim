@@ -977,6 +977,11 @@
 .scf small{white-space:nowrap}.ufh{margin:22px 4px 0}.ufh h2{margin:0;font-size:24px;line-height:1.05;text-transform:uppercase}.ufh p{margin:3px 0 0;font-size:13px;color:var(--muted)}
 .gcard.ufc .tn small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--muted);letter-spacing:0}.gcard.ufc .ckb+.ckb .hb b{font-size:15px}.ufc .uflost{opacity:.6}.ufw{color:var(--good);font-size:13px}
 .ufs{margin:0 0 6px;font-size:13px;line-height:1.4;color:var(--muted)}.grid2.uf1{grid-template-columns:1fr}
+/* tennis: games by set, the points of the game, and who is serving */
+.tnc .tns{display:flex;align-items:baseline;gap:4px;flex:none;margin-left:auto}.tnc .tns b{min-width:20px;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}.tnc .tns b.l{color:var(--muted);font-weight:400}.tnc .tns b.on{color:var(--accent-ink)}.tnc .tns sup{font-size:11px;font-weight:400;margin-left:1px}
+.tnc .tns em{min-width:30px;padding:0 5px;border-radius:6px;background:var(--card2);font-style:normal;font-size:16px;line-height:24px;text-align:center}.ckhead .tns b{font-size:24px}
+.tnsv{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent-ink);margin-left:7px;vertical-align:middle}.tnh small{margin-left:8px;font-size:14px;color:var(--muted)}
+.odd.tnna{display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:.55}
 /* names in lists and on the leaderboard: a full-size tap target without a taller row */
 .lrow .t .plink,.spot .plink{padding:12px 0;margin:-12px 0}
 #slipGuide .exsg{margin-bottom:12px}

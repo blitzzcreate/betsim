@@ -356,7 +356,7 @@ async function sync(sp: Sport) {
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
-  if (["soccer", "cricket", "ufc"].includes(m.sport_key)) return { skipped: "priced by its own function" };
+  if (["soccer", "cricket", "ufc", "tennis"].includes(m.sport_key)) return { skipped: "priced by its own function" };
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
 
@@ -509,10 +509,10 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
       books = books.filter((n) => !kal.has(n.outcome_id));
     }
   }
-  // Soccer picks that aren't Kalshi's (Polymarket's, or a sportsbook's before kickoff) are read again by the soccer function
-  const soc = books.filter((n) => n.sport_key === "soccer");
-  if (soc.length) {
-    const { error } = await db.functions.invoke("soccer", { body: { action: "refresh", outcome_ids: soc.map((n) => n.outcome_id) } });
+  // Soccer and tennis picks that aren't Kalshi's (Polymarket's, or a sportsbook's before the start) are read again by their own function
+  for (const own of ["soccer", "tennis"]) {
+    const soc = books.filter((n) => n.sport_key === own); if (!soc.length) continue;
+    const { error } = await db.functions.invoke(own, { body: { action: "refresh", outcome_ids: soc.map((n) => n.outcome_id) } });
     if (error) return { ok: false, reason: "busy" };
     books = books.filter((n) => !soc.includes(n));
   }

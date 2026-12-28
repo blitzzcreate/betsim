@@ -467,7 +467,7 @@ function xGameInfo(m){
 }
 
 // ----- 17. onboarding -----
-const SLIDES = [['$0','REAL ODDS.<br>PLAY MONEY.','NFL, NBA, college, NHL, MLB, soccer and cricket. Prices come from real US sportsbooks and Kalshi, a prediction market. Your bankroll is pretend, so nothing here can cost you anything.'],
+const SLIDES = [['$0','REAL ODDS.<br>PLAY MONEY.','NFL, NBA, college, NHL, MLB, soccer, cricket and tennis. Prices come from real US sportsbooks and Kalshi, a prediction market. Your bankroll is pretend, so nothing here can cost you anything.'],
   ['+1','BUILD YOUR SLIP.','Tap any odds to pick it. Add more picks to make a parlay, or bet them one by one. Bets settle on their own after the game.'],
   ['VS','PLAY WITH FRIENDS.','Leaderboards, private leagues and head-to-head duels. Set your own limits any time in Profile.']];
 // last intro slide asks for notifications, when this device can show them and hasn't been asked yet

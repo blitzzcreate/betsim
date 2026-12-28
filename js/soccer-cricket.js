@@ -3,7 +3,7 @@
 // Prices come from the soccer function: Kalshi's, then Polymarket's for what Kalshi doesn't list, then the sportsbooks'. The home side
 // is named first, a draw is a result of its own, and match bets count 90 minutes plus stoppage time.
 const soc = m => sportId(m)==='soccer';
-const homeFirst = m => ck(m) || soc(m) || uf(m);
+const homeFirst = m => ck(m) || soc(m) || uf(m) || tn(m);
 const scOrd = (o, m) => [m.home, 'Draw', 'No goal', m.away, 'Yes', 'No'].indexOf(o.label) + (o.label.startsWith(m.home + ' or ') ? (o.label.endsWith(' Draw') ? 1 : 2) : / or Draw$/.test(o.label) ? 3 : 0);
 const scBtn = (o, base) => { if (base==='double_chance') return o.label.split(' or ').map(t=>t==='Draw' ? 'draw' : nick(t)).join(' or ');
   if (base==='correct_score'){ const [a, b] = String(o.label).split('|').map(x=>x.split(':')); if (a && b) return { n: +a[1]===+b[1] ? 'Draw' : nick(+a[1] > +b[1] ? a[0] : b[0]), v: `${a[1]}–${b[1]}` }; }
@@ -30,12 +30,13 @@ function scTeams(ms){ for (const m of ms) if (soc(m) && m.info?.t) for (const [t
 // The filter of the Soccer and Cricket tabs. A match's (or a season market's) group: its league; national teams are one group.
 const ckLg = m => { const c = String(m.info?.comp || m.league || 'Other').replace(/\s+(19|20)\d\d(\/\d\d)?$/, '').trim(), nat = t => !!CRK[ckBase(t)] && Object.keys(CRK).indexOf(ckBase(t)) < 18;
   return (nat(m.home) && nat(m.away)) || /\btours? of\b|\bT20Is?\b|\bODIs?\b|^Test Match|\bICC\b|World Cup|Asia Cup|Qualifier/i.test(c) ? (m.info?.women || / Women$/.test(m.home) ? 'wintl' : 'intl') : c; };
-const lgOf = m => soc(m) ? (LGS[m.info?.lg]?.intl ? 'intl' : m.info?.lg || 'other') : ck(m) ? ckLg(m) : null;
+const lgOf = m => soc(m) ? (LGS[m.info?.lg]?.intl ? 'intl' : m.info?.lg || 'other') : ck(m) ? ckLg(m) : tn(m) ? tnTour(m) : null;
 const futLg = f => { if (futSport(f.m)!=='soccer') return null; const k = f.m.sport_key.split(':')[2].split('-')[0]; return LGS[k] ? (LGS[k].intl ? 'intl' : k) : 'other'; };
-const lgOn = () => (S.sport==='soccer' || S.sport==='cricket') && S.lg[S.sport] || 'all';
+const lgOn = () => ['soccer','cricket','tennis'].includes(S.sport) && S.lg[S.sport] || 'all';
 const inLg = m => { const k = lgOn(); return k==='all' || lgOf(m)===k; };
 // chips: All, the leagues with matches (biggest first, with how many), then the quiet ones
 function lgChips(){
+  if (S.sport==='tennis') return tnChips();
   if (S.sport!=='soccer' && S.sport!=='cricket') return '';
   const n = new Map(); for (const m of S.matches) if (inSport(m) && gameState(m).state!=='post'){ const k = lgOf(m); n.set(k, (n.get(k) || 0) + 1); }
   const names = S.sport==='soccer' ? [...LGL.filter(l=>!l[3]).map(l=>[l[0], l[1]])] : [['intl','International'], ['wintl','Women’s international'], ...[...n.keys()].filter(k=>k!=='intl' && k!=='wintl').sort((a, b)=>CK_LEAGUE.test(b) - CK_LEAGUE.test(a) || a.localeCompare(b)).map(k=>[k, k])];

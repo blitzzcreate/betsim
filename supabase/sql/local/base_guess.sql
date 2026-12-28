@@ -101,7 +101,7 @@ end $$;
 create function public.due_notifications() returns table(endpoint text, p256dh text, auth text, title text, body text) language plpgsql security definer set search_path = public as $$
 begin
   create temp table if not exists _n (player_id uuid, kind text, ref text, pref text, title text, body text) on commit drop;
-  insert into _n select b.player_id, 'kickoff', m.id::text, 'kickoff', split_part(m.away,' ',-1) || ' @ ' || split_part(m.home,' ',-1) || ' starts in ' || '20 min', ''
+  insert into _n select b.player_id, 'kickoff', m.id::text, 'kickoff', split_part(m.away,' ',-1) || ' @ ' || split_part(m.home,' ',-1) || ' starts in ' || '20 min', 'You have an open bet' || ' on this game.'
     from bets b join matches m on m.id = b.match_id where b.status = 'pending' and m.commence_time between now() and now() + interval '20 minutes';
   insert into _n select s.player_id, 'lines', 'new', 'lines', 'New lines', '' from push_subs s
    where exists (select 1 from matches where source = 'odds_api' and status = 'open' and created_at > now() - interval '5 minutes');

@@ -120,7 +120,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)||uf(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)||uf(m)||tn(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipChart').innerHTML = n!==1 ? '' : isFut(S.slip[0]) ? slipFutChart(S.slip[0]) : slipStkBox(S.slip[0]) + slipSim(S.slip[0]);
   $('#slipMode').style.display = multi ? 'flex' : 'none';
@@ -135,7 +135,7 @@ function syncSlip(){
   $('#slipNote').textContent = parlay && clash ? 'Remove one of the highlighted picks, or switch to Singles to bet them separately.'
     : parlay && sgErr ? `${sgErr}. Remove a pick from that game, or switch to Singles.`
     : lv && S.lbet ? 'Live delay: the price is checked again 5 seconds after you tap.' : lv && chg ? `The price moved from ${fmtOdds(S.slip[0].was)} to ${fmtOdds(S.slip[0].price)} during the delay. Accept it, or remove the pick.`
-    : lv ? `Live bet: placed 5 seconds after you tap, at ${kal(S.slip[0]) ? 'Kalshi’s' : 'the sportsbook’s'} price then.` : '';
+    : lv ? `Live bet: placed 5 seconds after you tap, at ${exch(S.slip[0])} price then.` : '';
   if (n===1 && isLive(S.slip[0])) $('#slipTitle').textContent = 'LIVE BET';
   $('#rmChanged').style.display = gone || chg ? 'block' : 'none';
   $('#rmChanged').textContent = S.slip.filter(o=>o.gone||o.was).length>1 ? 'Remove changed picks' : 'Remove changed pick';
@@ -305,7 +305,7 @@ function renderMovers(){
     <p class="disclaimer">The number 24 hours ago, and the number now. Biggest change first. Tap a row to open the game.</p>`;
 }
 function mvParts(r){
-    const game = `${nick(r.away)} at ${nick(r.home)}`, pt = r.market_key!=='h2h' && Number(r.from_point)!==Number(r.to_point), f = v => r.market_key==='spreads' ? signed(Number(v)) : num(v);
+    const mt = matchOf(r), game = mt && tn(mt) ? vs(mt) : `${nick(r.away)} at ${nick(r.home)}`, pt = r.market_key!=='h2h' && Number(r.from_point)!==Number(r.to_point), f = v => r.market_key==='spreads' ? signed(Number(v)) : num(v);
     const title = r.market_key==='h2h' ? `${nick(r.label)} to win` : r.market_key==='spreads' ? (pt ? `${nick(r.label)} spread` : `${nick(r.label)} ${f(r.to_point)} price`) : pt ? `${game} total` : `Over ${f(r.to_point)} price`;
     const [a, b] = pt ? [f(r.from_point), f(r.to_point)] : [fmtOdds(r.from_price), fmtOdds(r.to_price)];
     return { game, pt, title, a, b };

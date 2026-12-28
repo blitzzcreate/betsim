@@ -53,7 +53,7 @@ const CASHWHY = { paused:'Betting is paused on this game.', closed:'This game is
 function cashWhy(v, x){
   if (v.reason!=='no_line') return CASHWHY[v.reason] || CASHWHY.busy;
   if (x.legs){ const w = v.miss ? `${v.miss.player ? v.miss.player + ' ' : ''}${v.miss.label}${v.miss.point == null ? '' : ' ' + (/spreads/.test(v.miss.market_key) ? signed(Number(v.miss.point)) : num(v.miss.point))}` : ''; return w ? `Nobody is offering a price on ${w} right now, and a cash out needs one for every pick left.` : 'No sportsbook is offering one of these picks right now.'; }
-  if (isLive(x)) return kal(S.liveO?.get(x.outcome_id)) ? 'Nobody on Kalshi is buying this pick right now.' : 'No sportsbook is pricing this pick right now.';
+  if (isLive(x)) return kal(S.liveO?.get(x.outcome_id)) ? 'Nobody on Kalshi is buying this pick right now.' : S.liveO?.get(x.outcome_id)?.book==='Polymarket' ? 'Nobody on Polymarket is buying this pick right now.' : 'No sportsbook is pricing this pick right now.';
   const pt = x.sel_point == null ? null : Number(x.sel_point), f = n => x.market_key==='spreads' ? signed(n) : String(n);
   return pt == null || x.sel_player ? 'No sportsbook is offering this pick right now.'
     : `No sportsbook is offering ${f(pt)} right now.` + (v.detail != null && Number(v.detail)!==pt ? ` The line is ${f(Number(v.detail))}.` : '');
