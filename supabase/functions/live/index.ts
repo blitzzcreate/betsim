@@ -16,6 +16,7 @@
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
 import { LEAGUES } from "../soccer/leagues.ts";
 import { isCricket, LIVE_GAP, liveRows } from "../cricket/lib.ts";
+import { isUfc, liveRows as ufcRows, SERIES as UFC } from "../ufc/lib.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { MIN_ASK, MAX_ASK, num, sides, r4, okAsk, cashSide, OBOOKS, oddsRows, pnorm, boxStats, findPlayer, oddsResult } from "./lib.ts";
 
@@ -338,6 +339,17 @@ async function cricket() {
   }
   return { on: games.length, picks: n };
 }
+// UFC: every open market of the fights whose part of the card has begun, one listing a series for the whole card. A fight still to come
+// that night is in here too: it takes bets the same way until Kalshi closes its markets. A list that can't be read leaves everything as it was.
+async function ufc() {
+  const now = Date.now(), { data, error } = await db.from("matches").select("id,home,away,commence_time,kalshi,info").eq("source", "odds_api").eq("sport_key", "ufc").eq("status", "open").not("kalshi", "is", null)
+    .lte("commence_time", new Date(now).toISOString()).gte("commence_time", new Date(now - 12 * 3600e3).toISOString()); if (error) throw new Error(`ufc: ${error.message}`);
+  const games = (data ?? []).filter((m: any) => !m.info?.gone && m.info?.state !== "post"); if (!games.length) return { on: 0, picks: 0 };
+  const lists = await pool(UFC, 2, (s) => kget(`/markets?series_ticker=${s}&status=open&limit=1000`)), by = new Map<string, any[]>(), ts = new Date().toISOString(); let n = 0;
+  for (const l of lists) for (const mk of l?.markets ?? []) (by.get(mk.event_ticker) ?? by.set(mk.event_ticker, []).get(mk.event_ticker)!).push(mk);
+  for (const m of games) n += await write(m, ufcRows(m, UFC.flatMap((s) => by.get(`${s}-${m.kalshi}`) ?? []), ts, LIVE_GAP), ts);
+  return { on: games.length, picks: n };
+}
 async function sync() {
   const since = new Date(Date.now() - LIVE_HOURS * 3600e3).toISOString(), now = new Date().toISOString();
   const { data: live } = await db.from("matches").select("id,home,away,sport_key,commence_time,kalshi,status")
@@ -356,11 +368,12 @@ async function sync() {
   }
   // on its own, so trouble with one never holds up the other
   const ck = await cricket().catch((e) => ({ error: String(e?.message ?? e) }));
+  const uf = await ufc().catch((e) => ({ error: String(e?.message ?? e) }));
   // sportsbook props are only read while someone watches the game: once nobody has for 3 minutes they stop being offered
   await db.from("outcomes").update({ active: false }).eq("market_key", "live").like("ext", "odds:%").eq("active", true)
     .lt("updated_at", new Date(Date.now() - 3 * 60e3).toISOString());
   const graded = await grade();
-  return { ok: true, live: games.length, mapped, picks: markets, graded, cricket: ck };
+  return { ok: true, live: games.length, mapped, picks: markets, graded, cricket: ck, ufc: uf };
 }
 
 // Write the latest Kalshi price of these markets onto their picks (used before a bet and for cash out)
@@ -376,7 +389,7 @@ async function refresh(tickers: string[]) {
     for (const side of ["yes", "no"] as const) {
       const v = mk ? sides(mk)[side] : null, ask = v?.ask && v.ask > 0 ? v.ask : null;
       // with nobody selling this side there is no price to write (it is required): keep the last one, but stop offering it
-      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!isCricket(t) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
+      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!(isCricket(t) || isUfc(t)) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
         .eq("market_key", "live").eq("ext", t).eq("side", side);
       if (error) throw new Error(`live refresh: ${error.message}`);
     }

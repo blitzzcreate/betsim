@@ -11,13 +11,14 @@
 // Every pick is graded from the official settlement of its own market (outcomes.ext names it).
 import { sim } from "../soccer/lib.ts";
 import { TEAMS } from "../soccer/teams.ts";
+import { UFC_FUTURES } from "../ufc/futures.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const POLY = "https://gamma-api.polymarket.com";
 const MAX_SPREAD = 0.10;
 const MIN_INTERVAL_MS = 3 * 60 * 1000;
-const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4, soccer: 2.6 };
+const GAME_HOURS: Record<string, number> = { nfl: 4, nba: 3, nhl: 3.2, mlb: 4, ncaaf: 4, ncaab: 2.6, cricket: 4, soccer: 2.6, ufc: 8 };
 
 // type: what the app groups the market under (champ, conf, div, seed, playoffs, wins, award, leader, mile, mm, qual)
 // kind: one = one winner among many, yes = a yes-only pick per team or player, ou = over/under lines
@@ -28,6 +29,7 @@ export type Spec = {
   src: "kalshi" | "poly"; series?: string; each?: boolean; dated?: boolean; poly?: { tag: string; title: RegExp }; unit?: string;
   ev?: RegExp; // only this one of the series' events
   comp?: string; // soccer: whose clubs these are (soccer/teams.ts)
+  named?: (ev: any) => string | null; subject?: (ev: any) => string; // UFC: the title from the event's own (null: not a market of ours), and whom a one-market event is about
 };
 const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   nfl: { key: "americanfootball_nfl", sport: "American Football", league: "NFL" },
@@ -38,6 +40,7 @@ const SPORT: Record<string, { key: string; sport: string; league: string }> = {
   ncaab: { key: "basketball_ncaab", sport: "College Basketball", league: "College basketball" },
   cricket: { key: "cricket", sport: "Cricket", league: "Cricket" },
   soccer: { key: "soccer", sport: "Soccer", league: "Soccer" },
+  ufc: { key: "ufc", sport: "UFC", league: "UFC" },
 };
 export function specs(): Spec[] {
   const out: Spec[] = [];
@@ -110,6 +113,7 @@ export function specs(): Spec[] {
   k("ncaab", "mm", "seed1", "To be a #1 seed", "KXMARMAD1SEED", "yes");
   k("ncaab", "round", "round", "March Madness", "KXMARMADROUND", "yes", "team", { each: true });
   for (const c of ["ACC", "SEC", "BIG10", "BIG12", "BIGEAST"]) k("ncaab", "conf", c.toLowerCase(), `${c.replace("BIG10", "Big Ten").replace("BIG12", "Big 12").replace("BIGEAST", "Big East")} tournament champion`, `KXNCAAMB${c}`);
+  out.push(...(UFC_FUTURES as unknown as Spec[]));
   return out;
 }
 
@@ -304,6 +308,7 @@ async function run(only: string | null) {
 
   const out: Record<string, unknown> = {}, errors: string[] = [];
   let quoted = 0, graded = 0;
+  const titles = new Set<string>(); // UFC: the questions Kalshi has, so Polymarket's version of one is left out
   const seenExt = new Set<string>();
   for (const spec of all) {
     const tag = `${spec.sport}:${spec.type}:${spec.name}`;
@@ -323,12 +328,21 @@ async function run(only: string | null) {
         } else {
           for (const e of evs) {
             const ms = e.markets ?? [];
-            if (!ms.length) continue;
-            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: spec.dated ? spec.title : laterTitle(titleOf(spec, e), [e], decided(ms)), closes: decided(ms),
+            if (!ms.length || (spec.named && !spec.named(e))) continue;
+            if (spec.named) titles.add(person(spec.named(e)!));
+            markets.push({ ext: `kx:${e.event_ticker}`, name: spec.each ? String(e.event_ticker).split("-").pop()!.toLowerCase() : spec.name, title: spec.named?.(e) ?? (spec.dated ? spec.title : laterTitle(titleOf(spec, e), [e], decided(ms))), closes: decided(ms),
               shares: ms.map((x: any) => kalshiShare(x, e)) });
           }
           // one market per spec unless each: the current season (the one decided first); a later season shows only once it has settled
           if (!spec.each && markets.length > 1) { markets.sort((a, b) => String(a.closes).localeCompare(String(b.closes))); markets.splice(1); }
+        }
+      } else if (spec.named) {
+        // (when a Kalshi list couldn't be read, its questions aren't known: Polymarket's wait for the next run)
+        if (errors.some((x) => x.startsWith(`${spec.sport}:`))) throw new Error("waiting for Kalshi's list");
+        for (const ev of polyBy.get(spec.poly!.tag) ?? []) {
+          const t = spec.poly!.title.test(String(ev.title ?? "")) ? spec.named(ev) : null; if (!t || titles.has(person(t))) continue;
+          markets.push({ ext: `kx:pm:${ev.slug}`, name: String(ev.id), title: t, closes: ev.endDate ?? null,
+            shares: ((ev.markets ?? []).map(polyShare).filter(Boolean) as Share[]).map((s) => ({ ...s, name: spec.subject?.(ev) || s.name })) });
         }
       } else {
         const ev = (polyBy.get(spec.poly!.tag) ?? []).find((e: any) => spec.poly!.title.test(String(e.title ?? "")));
@@ -383,8 +397,8 @@ async function run(only: string | null) {
         // 2) prices
         const names = spec.comp ? TEAMS[spec.comp] : teams.get(spec.sport) ?? [], ours = memo((t: string) => spec.comp ? clubName(t, names) : teamName(t, names)), on = playing.get(spec.sport) ?? new Set<string>();
         const label = (s: Share) => spec.kind === "ou" ? (spec.who === "team" ? ours(s.who) : s.who) : spec.who === "team" ? ours(s.name) : s.name;
-        const anyGame = on.size > 0;
-        const paused = (name: string) => spec.who === "team" ? on.has(name) : spec.type === "mile" && anyGame;
+        const anyGame = spec.sport === "ufc" ? [...on].some((x) => person(mk.title).includes(person(x)) || mk.shares.some((s) => person(label(s)) === person(x))) : on.size > 0; // UFC: someone this market is about is on tonight's card
+        const paused = (name: string) => spec.who === "team" ? on.has(name) : (spec.type === "mile" || spec.sport === "ufc") && anyGame;
         const priced = price(spec, mk.shares, label, paused);
         const closes = mk.closes && Date.parse(mk.closes) > Date.now() ? mk.closes : null;
         if (!closes || (!priced.rows.length && !priced.held.length)) {

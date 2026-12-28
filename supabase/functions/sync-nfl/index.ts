@@ -356,7 +356,7 @@ async function sync(sp: Sport) {
 async function eventMarkets(matchId: number, force = false) {
   const { data: m } = await db.from("matches").select("*").eq("id", matchId).maybeSingle();
   if (!m || m.source !== "odds_api") return { error: "unknown game" };
-  if (["soccer", "cricket"].includes(m.sport_key)) return { skipped: "priced by its own function" };
+  if (["soccer", "cricket", "ufc"].includes(m.sport_key)) return { skipped: "priced by its own function" };
   const sp = sportOf(m.sport_key), SPORT = sp.key;
   if (m.status !== "open" || new Date(m.commence_time) <= new Date()) return { skipped: "game started" };
 
@@ -515,6 +515,13 @@ async function cashQuote(player: string, kind: string, id: number, opts: { minAt
     const { error } = await db.functions.invoke("soccer", { body: { action: "refresh", outcome_ids: soc.map((n) => n.outcome_id) } });
     if (error) return { ok: false, reason: "busy" };
     books = books.filter((n) => !soc.includes(n));
+  }
+  // and UFC picks by the ufc function
+  const uf = books.filter((n) => n.sport_key === "ufc");
+  if (uf.length) {
+    const { error } = await db.functions.invoke("ufc", { body: { action: "refresh", outcome_ids: uf.map((n) => n.outcome_id) } });
+    if (error) return { ok: false, reason: "busy" };
+    books = books.filter((n) => !uf.includes(n));
   }
   const feat = books.filter((n) => FEATURED.includes(n.market_key)), other = books.filter((n) => !FEATURED.includes(n.market_key));
   // game lines: one request a sport covers every game, its cost the number of markets asked for

@@ -77,6 +77,7 @@ It is only for a database that has the original tables and none of these files, 
 | 48 | `profile_resets.sql` | Resets show on the profile | 21, 47 | 25 Dec, 04:41 |
 | 49 | `futures_faster.sql` | Futures refresh every 2 minutes | 14, 26, 35 | 26 Dec, 02:36 |
 | 50 | `sgp_refund_floor.sql` | Same-game parlays with refunded picks pay at least their best remaining pick, newest `settle_parlays`, `cash_calc` and `cash_rows` | 31, 43 | 28 Dec |
+| 51 | `ufc.sql` | UFC: patches bots, duels, alerts and `pick_text`, schedules its jobs. Added after the snapshot | 30, 35, job `cricket-sync` | 28 Dec |
 | – | `sgp_reprice_dec2026.mjs` | Not schema, never run by `apply.sh`. See below | | 21 Dec |
 
 `sgp_reprice_dec2026.mjs` is a one-off Node script from December 2026. It read two old games from the live project, priced parlays 12 and 14 again and printed the result. It writes nothing. It won't run now without changes: it imports from a path on one computer (`/home/user/bet-sim/...`) and calls `tmp_sim_form_before`, a database function that isn't in this repo.
