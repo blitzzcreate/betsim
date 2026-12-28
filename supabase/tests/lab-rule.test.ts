@@ -36,7 +36,7 @@ says("tennis favourites to win", { sport: "tennis_atp", market: "h2h", role: "fa
 says("+7 or more in the nfl", { ...nfl, role: "dog", line: [7, null] });
 says("nba spreads within 3, home side", { ...nba, venue: "home", line: [null, 3] });
 // what it can't read is named, never guessed at
-says("nba home dogs on Tuesdays with LeBron out", { ...nba, role: "dog", venue: "home" }, ["tuesdays", "lebron out"]);
+says("nba home dogs on Tuesdays with LeBron out", { ...nba, role: "dog", venue: "home", days: [2] }, ["lebron out"]);
 says("big nfl underdogs", { ...nfl, role: "dog" }, ["big"]);
 says("nba dogs when the line dropped", { ...nba, role: "dog" }, ["the line dropped"], 1);
 says("nba over 220", { sport: "basketball_nba", market: "totals", pick: "over" }, ["over 220"]);
@@ -78,5 +78,25 @@ team("home underdogs +3 or more in the NBA", { ...nba, role: "dog", venue: "home
 eq(lab.labName(sea), "Seattle Seahawks spread", "a team's name"); eq(lab.labName({ ...nfl, opp: "Seattle Seahawks" }), "Against Seattle Seahawks spread", "against a team");
 eq(lab.labName({ ...sea, market: "totals", pick: "over" }), "Seattle Seahawks overs", "a team's totals"); eq(lab.labName({ ...sea, role: "dog", line: [3, null] }), "Seattle Seahawks as underdogs +3 or more", "a team as underdogs");
 eq(lab.labFix({ ...sea }).role, undefined, "a team needs no other side");
+// player props, parts of a game, and conditions about the game
+const P = (players: string[], stats: string[]) => ({ players, stats: Object.fromEntries(stats.map((x, i) => [x, 50 - i])), games: 50 });
+const who = { americanfootball_nfl: P(["Jaxon Smith-Njigba", "CeeDee Lamb", "Josh Allen", "Keenan Allen", "Patrick Mahomes", "C.J. Stroud", "Kenneth Walker III", "Kenneth Walker"], ["player_reception_yds", "player_anytime_td"]), basketball_nba: P(["LeBron James", "Nikola Jokić", "Jaylen Brown", "Grayson Allen"], ["player_points", "player_assists"]), icehockey_nhl: P(["Connor McDavid"], ["player_goals"]) };
+const T2 = { ...teams, basketball_ncaab: [...teams.basketball_ncaab, "Brown Bears"] };
+const prop = (text: string, rule: Record<string, unknown>, unknown: string[] = [], notes = 0, wait = false) => { const p = lab.labParse(text, names, now, T2, who); eq(sorted(p.rule), sorted(rule), text); eq(p.unknown, unknown, text + ": not understood"); eq(p.notes.length, notes, text + ": notes"); eq(!!p.wait, wait, text + ": waits"); };
+const jsn = { sport: "americanfootball_nfl", market: "prop", players: ["Jaxon Smith-Njigba"], stat: "player_reception_yds", pick: "over" }, bron = { sport: "basketball_nba", market: "prop", players: ["LeBron James"], stat: "player_points", pick: "over" };
+const F = { sport: "americanfootball_nfl", market: "prop" }, B = { sport: "basketball_nba", market: "prop" };
+prop("Jaxon smith-njigba over receiving yards", jsn); prop("JSN over receiving yards", jsn); prop("JSN receiving yards", jsn); prop("fade JSN receiving yards", { ...jsn, pick: "under" }); prop("Smith-Njigba under receiving yards", { ...jsn, pick: "under" });
+prop("JSN over 99.5 receiving yards at home", { ...jsn, at: 99.5, venue: "home" }); prop("JSN 100+ receiving yards", { ...jsn, at: 99.5 }); prop("JSN at least 100 receiving yards", { ...jsn, at: 99.5 }); prop("JSN receiving yards when his line is under 80", { ...jsn, line: [null, 80] });
+prop("JSN and CeeDee Lamb over catches", { ...jsn, players: ["Jaxon Smith-Njigba", "CeeDee Lamb"], stat: "player_receptions" }); prop("JSN anytime touchdown", { ...jsn, stat: "player_anytime_td", pick: "yes" }); prop("JSN to score 2 touchdowns", { ...jsn, stat: "player_tds_over", at: 1.5 });
+prop("C.J. Stroud passing yards", { ...jsn, players: ["C.J. Stroud"], stat: "player_pass_yds" }); prop("kenneth walker rushing yards", { ...jsn, players: ["Kenneth Walker III", "Kenneth Walker"], stat: "player_rush_yds" }); prop("JSN receiving yards vs the Rams as underdogs", { ...jsn, opp: "Los Angeles Rams", role: "dog" });
+prop("LeBron 25+ points", { ...bron, at: 24.5 }); prop("LeBron over 7.5 assists after a loss", { ...bron, stat: "player_assists", at: 7.5, after: "l" }); prop("jokic triple double", { ...bron, players: ["Nikola Jokić"], stat: "player_triple_double", pick: "yes" }); prop("Jaylen Brown over points", { ...bron, players: ["Jaylen Brown"] }); prop("mcdavid to score", { sport: "icehockey_nhl", market: "prop", players: ["Connor McDavid"], stat: "player_goal_scorer_anytime", pick: "yes" });
+prop("nba player points overs", { ...B, stat: "player_points", pick: "over" }); prop("Seahawks first half spread", { ...F, team: "Seattle Seahawks", stat: "spreads_h1" }); prop("nfl first half unders", { ...F, stat: "totals_h1", pick: "under" }); prop("Seahawks team total over", { ...F, team: "Seattle Seahawks", stat: "team_totals", pick: "over" });
+prop("nfl overtime yes", { ...F, stat: "overtime", pick: "yes" }); prop("nhl first period draw", { sport: "icehockey_nhl", market: "prop", stat: "h2h_3_way_p1", pick: "draw" }); prop("nba total odd", { ...B, stat: "odd_even", pick: "yes" });
+prop("Lakers spread without LeBron", { ...lal, absent: { name: "LeBron James", key: "lebronjames" } }); prop("lakers to win when LeBron is out", { ...lal, market: "h2h", absent: { name: "LeBron James", key: "lebronjames" } }); prop("nfl underdogs on monday night football", { ...nfl, role: "dog", days: [1], time: [19, 24] });
+prop("nfl favourites when the total is under 42", { ...nfl, role: "fav", gt: [null, 41.5] }); prop("home dogs on weekends", { market: "spreads", role: "dog", venue: "home", days: [0, 6] }); prop("nba underdogs -3 or more", { ...nba, role: "dog", line: [3, null] }, ["the - sign (that would be the favourite)"]);
+// what is missing or shared is asked about, and nothing is replayed in its place
+prop("JSN", { sport: "americanfootball_nfl", market: "prop", players: ["Jaxon Smith-Njigba"] }, [], 0, true); prop("allen over passing yards", { ...F, stat: "player_pass_yds", pick: "over" }, ["allen"], 1, true); prop("tacos on the moon", {}, ["tacos", "moon"], 0, true); prop("nfl favourites when it rains", { ...nfl, role: "fav" }, ["rains"]);
+eq(lab.labName({ ...jsn, at: 99.5 }), "Jaxon Smith-Njigba over 99.5 receiving yards", "a prop's name"); eq(lab.labName({ ...bron, stat: "player_triple_double", pick: "yes" }), "LeBron James triple-double", "a yes's name");
+eq(lab.labFix({ ...jsn, hours: 3, rest: [1, null], move: { dir: "for", by: 1 } }), { ...jsn, hours: 0, stake: { kind: "flat", amount: 2 } }, "a prop bets at the last price"); eq(lab.labFix({ ...jsn, market: "spreads" }).stat, undefined, "back to a full-game market");
 console.log(`${ok} passed ${bad} failed`);
 if (bad) Deno.exit(1);

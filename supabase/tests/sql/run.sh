@@ -36,7 +36,7 @@ load "$sql/sgp_refund_floor.sql"
 # the Strategy Lab reads three things the files above don't make: the price history, the crowd record and matches.info
 part snapshot/01_tables.sql 'create table public.line_history (' ');'
 part snapshot/01_tables.sql 'create table priv.crowd (' ');'
-db -c 'alter table public.matches add column if not exists info jsonb'
+db -c 'alter table public.matches add column if not exists info jsonb, add column if not exists espn_id text'
 load "$sql/strategy_lab.sql"
 load "$sql/strategy_lab.sql" # and it can be run again
 

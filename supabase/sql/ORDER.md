@@ -80,7 +80,7 @@ It is only for a database that has the original tables and none of these files, 
 | 51 | `ufc.sql` | UFC: patches bots, duels and alerts, schedules its jobs. Added after the snapshot | 30, 35, job `cricket-sync` | 28 Dec |
 | 52 | `tennis.sql` | Tennis: patches the bots, duels, reminders and movers, settings, schedules its jobs. Not in the snapshot | 34, 35, 41 or 45 (`get_movers`), job `cricket-sync` | 28 Dec |
 | 53 | `golf.sql` | Golf: `golf_board`, patches bots, duels and alerts, schedules its jobs. Added after the snapshot | 34, 35, 51 (so that both find the reminder text), job `cricket-sync` | 28 Dec |
-| 54 | `strategy_lab.sql` | Strategy Lab: saved rules, replayed over past games at recorded prices | 8 (`priv.crowd`), `line_history`, `matches.info` from 34 | 28 Dec |
+| 54 | `strategy_lab.sql` | Strategy Lab: saved rules, replayed over past games at recorded prices; what happened in each game (`lab_facts`, job `lab-facts`, function `lab`) | 8 (`priv.crowd`), `line_history`, `matches.info` from 34 | 28 Dec |
 | – | `sgp_reprice_dec2026.mjs` | Not schema, never run by `apply.sh`. See below | | 21 Dec |
 
 `sgp_reprice_dec2026.mjs` is a one-off Node script from December 2026. It read two old games from the live project, priced parlays 12 and 14 again and printed the result. It writes nothing. It won't run now without changes: it imports from a path on one computer (`/home/user/bet-sim/...`) and calls `tmp_sim_form_before`, a database function that isn't in this repo.

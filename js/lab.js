@@ -2,7 +2,7 @@
 // My Bets: the Strategy Lab. A player writes a betting rule and sees it replayed over past games at the prices that were on the board.
 // The replay itself runs in the database (run_strategy, supabase/sql/strategy_lab.sql); js/lab-rule.js reads and words the rule.
 // Loaded the first time the lab is opened (see load.js). Addresses: #lab (home), #lab-new (the builder), #lab-run (a rule not saved yet), #lab-<id>.
-const LB = { sports:null, list:null, err:'', text:'', rule:null, hand:{}, off:new Set(), parse:null, id:null, res:null, busy:false, fail:'', seq:0, memo:new Map(), saved:{}, dim:null, scrub:null };
+const LB = { who:null, sports:null, list:null, err:'', text:'', rule:null, hand:{}, off:new Set(), parse:null, id:null, res:null, busy:false, fail:'', seq:0, memo:new Map(), saved:{}, dim:null, scrub:null };
 const LAB_MIN = 20, LAB_FEW = 50, LAB_FAIR = 200;   // games a sport needs to be offered; bets before a result says anything at all, and before it says much
 const labNames = () => (LB.sports || []).map(x => [x.sport_key, SPORTS[sportOfKey(x.sport_key)]?.label || x.sport_key.replace(/^[a-z]+_/, '').toUpperCase()]);
 const labTeams = () => LB.teams ||= LB.sports && Object.fromEntries(LB.sports.map(x => [x.sport_key, [...new Set(x.teams || [])].sort()]));   // teams with a finished game
@@ -12,6 +12,7 @@ const labRec = s => `${s.w}–${s.l}` + (s.p ? `–${s.p}` : '');
 const labRet = s => Number(s.staked) ? Number(s.profit)/Number(s.staked) : 0;
 const labSize = n => n < LAB_FEW ? ['Too few bets to read', 'low'] : n < LAB_FAIR ? ['Still a small sample', ''] : ['Enough bets to read', 'ok'];
 const labInfo = k => { const L = LB.sports; if (!L) return null; const t = m => k === 'all' ? L.reduce((a, x) => a + Number(x[m]), 0) : Number(L.find(x => x.sport_key === k)?.[m] || 0); return { spreads:t('spreads'), h2h:t('h2h'), totals:t('totals'), crowd:t('crowd') }; };
+const labStats = k => LB.who?.[k]?.stats || {};
 const labOffered = () => (LB.sports || []).filter(x => Number(x.games) >= LAB_MIN);
 const labFull = r => labFix(r, labInfo(r.sport));
 const labFrom = () => { const d = (LB.sports || []).map(x => x.first).sort()[0]; return d ? new Date(d).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : ''; };
@@ -29,8 +30,8 @@ async function labCall(fn, args){
 async function labLoad(){
   if (LB.loading) return; LB.loading = true; LB.err = '';
   try {
-    const [sp, list] = await Promise.all([LB.sports || labCall('get_lab_sports', {}), labCall('get_strategies', { p_player: pid })]);
-    LB.sports = sp; LB.list = list;
+    const [sp, list, who] = await Promise.all([LB.sports || labCall('get_lab_sports', {}), labCall('get_strategies', { p_player: pid }), LB.who || labCall('get_lab_players', {}).catch(() => null)]); // without the players the rest still works
+    LB.sports = sp; LB.who = who; LB.list = list;
     if (!LB.rule) labStart('');
   } catch (e) { LB.err = e.message; }
   LB.loading = false; LB.at = Date.now();
@@ -73,30 +74,35 @@ function labHome(){
 
 // ----- the rule being written -----
 // Start again: the words, then what was set by hand (kept until the words say otherwise)
-function labStart(text, hand = {}, id = null){ const best = labOffered()[0]; Object.assign(LB, { hand:{ sport: labOffered().some(x => x.sport_key===SPORTS[S.sport]?.key) ? SPORTS[S.sport].key : best?.sport_key || 'all', ...hand }, id, res:null, fail:'', parse:null }); LB.off.clear(); labRead(text); }
+function labStart(text, hand = {}, id = null){ const best = labOffered()[0]; Object.assign(LB, { base: labOffered().some(x => x.sport_key===SPORTS[S.sport]?.key) ? SPORTS[S.sport].key : best?.sport_key || 'all', hand:{ ...hand }, id, res:null, fail:'', parse:null }); LB.off.clear(); labRead(text); }
 function labRead(text){
-  const was = LB.parse?.rule || {}, p = labParse(text, labNames(), new Date(), labTeams()); LB.text = text; LB.parse = p;
+  // a different sentence is a new rule: what was tapped for the old one goes with it (not while a saved one is being edited)
+  const had = LB.text.toLowerCase().match(/[a-z]{3,}/g) || [], now = new Set(text.toLowerCase().match(/[a-z]{3,}/g) || []); if (!LB.id && had.length && !had.some(w => now.has(w)) && (now.size || !text.trim())){ LB.hand = {}; LB.off.clear(); }
+  const was = LB.parse?.rule || {}, p = labParse(text, labNames(), new Date(), labTeams(), LB.who); LB.text = text; LB.parse = p;
   const have = p.rule.sport === undefined || p.rule.sport === 'all' || labInfo(p.rule.sport).spreads + labInfo(p.rule.sport).h2h + labInfo(p.rule.sport).totals > 0;
   if (!have){ p.notes.push(`There are no finished ${labSp(p.rule.sport)} games with recorded prices yet.`); p.parts = p.parts.filter(x => x.k!=='sport'); delete p.rule.sport; }
   if (p.rule.crowd && !labInfo('all').crowd){ p.notes.push('No game has had enough players on it to say which side the public took, so that part was left out.'); p.parts = p.parts.filter(x => x.k!=='crowd'); delete p.rule.crowd; }
   // a tap holds until the words change what they say about the same thing; a side named anew replaces a side tapped before
   const news = Object.keys(p.rule).filter(k => JSON.stringify(p.rule[k]) !== JSON.stringify(was[k])), let_ = k => { delete LB.hand[k]; LB.off.delete(k); };
-  news.forEach(let_); if (news.some(k => /role|venue|pick/.test(k))) ['role', 'venue', 'pick'].forEach(let_); if (news.includes('market')) let_('line');
+  news.forEach(let_); if (news.some(k => /role|venue|pick/.test(k))) ['role', 'venue', 'pick'].forEach(let_); if (news.some(k => /^(stat|players)$/.test(k))) ['stat', 'players', 'market', 'at', 'pick'].forEach(let_); if (news.includes('market')) let_('line');
   if (news.some(k => /^(team|opp|sport)$/.test(k))) ['team', 'opp', 'sport'].forEach(let_); // a team comes with its sport
-  LB.rule = labFull({ ...LB.hand, ...p.rule, ...Object.fromEntries([...LB.off].map(k => [k, LB.hand[k]])) });
-  if (p.rule.market && !LB.off.has('market') && LB.rule.market !== p.rule.market){ p.notes.push(`${labSp(LB.rule.sport)} has no recorded ${({ spreads:'spreads', h2h:'winner prices', totals:'totals' })[p.rule.market]}, so this uses the ${LAB_MK[LB.rule.market].toLowerCase()}.`); p.parts = p.parts.filter(x => x.k!=='market' && x.k!=='line'); }
+  LB.rule = labFull({ sport:LB.base, ...LB.hand, ...p.rule, ...Object.fromEntries([...LB.off].map(k => [k, LB.hand[k]])) });
+  if (p.rule.market && p.rule.market!=='prop' && !LB.off.has('market') && LB.rule.market !== p.rule.market){ p.notes.push(`${labSp(LB.rule.sport)} has no recorded ${({ spreads:'spreads', h2h:'winner prices', totals:'totals' })[p.rule.market]}, so this uses the ${LAB_MK[LB.rule.market].toLowerCase()}.`); p.parts = p.parts.filter(x => x.k!=='market' && x.k!=='line'); }
   if (p.rule.rest && !LB.off.has('rest') && !LB.rule.rest) p.notes.push('Days off can only be counted for an NFL, NBA or NHL team.');
   if (p.rule.venue && LAB_NOHOME.test(LB.rule.sport)) p.notes.push('Nobody plays at home in this sport.');
-  p.parts = p.parts.filter(x => x.k in LB.rule);
+  if (!p.wait) p.parts = p.parts.filter(x => x.k in LB.rule);
 }
 // a tap on a control
 function labSet(patch){
-  if (patch.market && patch.market!==LB.rule.market) patch = { ...patch, line:null, move:null };
-  if (patch.sport && patch.sport!==LB.rule.sport) patch = { ...patch, team:null, opp:null };
+  if (patch.market && patch.market!==LB.rule.market){ patch = { ...patch, line:null, move:null, at:null }; if (patch.market==='prop'){ const sport = labStatList(LB.rule.sport).length ? LB.rule.sport : labOffered().map(x => x.sport_key).find(k => labStatList(k).length); if (!sport) return toast('No finished games to replay props over yet'); patch = { ...patch, sport, stat:labStatList(sport)[0], role:null, venue:null, pick:null }; } }
+  if (patch.stat && patch.stat!==LB.rule.stat) patch = { ...patch, at:null, line:null, ...(labKind(patch.stat)===labKind(LB.rule.stat || 'totals') ? {} : { role:null, venue:null, pick:null }) };
+  if (patch.sport && patch.sport!==LB.rule.sport) patch = { ...patch, team:null, opp:null, players:null, absent:null, ...(LB.rule.market==='prop' && patch.sport!=='all' && labStatList(patch.sport).includes(LB.rule.stat) ? {} : LB.rule.market==='prop' ? { stat:labStatList(patch.sport)[0] || null, at:null, line:null } : {}) };
   for (const [k, v] of Object.entries(patch)){ LB.off.add(k); LB.hand[k] = v; }
   LB.rule = labFull({ ...LB.rule, ...patch });
   labDrawCtl(); labRun();
 }
+// Something is still missing from the words, and no tap has filled it in: say so instead of showing a graph of something else
+const labWait = () => LB.parse?.wait && !LB.off.size && LB.text.trim() ? LB.parse.wait : '';
 const labDrawSaid = () => { const el = $('#labSaid'); if (el) el.innerHTML = labSaid(); };
 const labDrawCtl = () => {
   const el = $('#labCtl'), a = document.activeElement, id = a && el?.contains(a) ? a.id : '', key = !id && a && el?.contains(a) ? JSON.stringify({ ...a.dataset }) : '';
@@ -104,8 +110,8 @@ const labDrawCtl = () => {
   const n = id ? document.getElementById(id) : key ? [...el.querySelectorAll('button')].find(b => JSON.stringify({ ...b.dataset })===key) : null; if (id || key) (n || el.querySelector('#labAdd button') || el.querySelector('button'))?.focus({ preventScroll:true });
 };
 function labSaid(){
-  const p = LB.parse, said = p.parts.filter(x => !LB.off.has(x.k) && x.k in LB.rule);
-  if (!LB.text.trim()) return '<p class="ifoot">Try “Seahawks spread”, “home underdogs +3 or more in the NBA” or “NFL unders when the total dropped”. Or tap the choices below.</p>';
+  const p = LB.parse, said = p.parts.filter(x => !LB.off.has(x.k) && (labWait() || x.k in LB.rule));
+  if (!LB.text.trim()) return '<p class="ifoot">Say it however you like: “Seahawks spread after a loss”, “Jaxon Smith-Njigba over receiving yards”, “LeBron 25+ points at home”, “NBA first quarter unders”. Or tap the choices below.</p>';
   return (said.length ? `<div class="lbsaid"><small>Understood</small>${said.map(x => `<span>${esc(x.t)}</span>`).join('')}</div>` : '')
     + (p.unknown.length ? `<div class="lbsaid no"><small>Not understood</small>${p.unknown.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '')
     + p.notes.map(x => `<p class="lbnote">${esc(x)}</p>`).join('') + (!said.length && !p.unknown.length && !p.notes.length ? '<p class="ifoot">Changed below since you typed it.</p>' : '')
@@ -114,7 +120,7 @@ function labSaid(){
 function labBuilder(){
   queueMicrotask(()=>labRun(0));
   return labHead('Lab') + `<h2 class="lbh first">${LB.id ? 'Edit strategy' : 'New strategy'}</h2>
-    <div class="card"><label class="gcap" for="labText">YOUR RULE, IN PLAIN WORDS</label><textarea class="xin" id="labText" rows="2" maxlength="300" placeholder="home underdogs +3 or more in the NBA" autocapitalize="sentences" spellcheck="false">${esc(LB.text)}</textarea><div id="labSaid" aria-live="polite">${labSaid()}</div></div>
+    <div class="card"><label class="gcap" for="labText">YOUR RULE, IN PLAIN WORDS</label><textarea class="xin" id="labText" rows="2" maxlength="300" placeholder="Jaxon Smith-Njigba over receiving yards" autocapitalize="sentences" spellcheck="false">${esc(LB.text)}</textarea><div id="labSaid" aria-live="polite">${labSaid()}</div></div>
     <div class="card" id="labLive">${labLive()}</div>
     <div id="labCtl">${labCtl()}</div>
     <button class="btn" data-lb="run">Run it</button>
@@ -126,29 +132,46 @@ const labIn = (id, label, val, ph = 'any') => `<input class="xin lbnum" id="${id
 const LAB_PRICES = [1.1, 1.2, 1.25, 1.333, 1.4, 1.5, 1.667, 1.8, 1.909, 2, 2.1, 2.25, 2.5, 3, 3.5, 4, 5, 7.5, 11];
 const LAB_BY = [.5, 1, 1.5, 2, 3, 4, 5, 7, 10], LAB_RESTS = [['0,0', 'none (back to back)'], ['1,', '1 day or more'], ['2,', '2 days or more'], ['3,', '3 days or more'], [',1', '1 day or fewer']];
 const labWith = (list, v) => v == null || list.includes(v) ? list : [...list, v].sort((a, b) => a - b);
+// the markets of a sport that can be replayed: the players' own (the ones with results on record), then the parts of a game
+function labStatList(k){
+  const g = labGroup(k), st = labStats(k); if (!g || !LB.who?.[k]) return [];
+  const mine = [...new Set([...LAB_STATS.filter(x => x[0]===g && labIsPl(x[1])).map(x => x[1]), 'player_tds_over'])].filter(x => st[x]).sort((a, b) => st[b] - st[a]), per = k==='basketball_ncaab' ? ['h1', 'h2'] : g===LAB_ICE ? ['p1', 'p2', 'p3'] : g===LAB_MLB ? ['1st_5_innings'] : ['h1', 'h2', 'q1', 'q2', 'q3', 'q4'];
+  return [...mine, 'team_totals', ...per.flatMap(p => ['spreads', 'h2h', 'totals', ...(g===LAB_MLB ? [] : ['team_totals'])].map(b => `${b}_${p}`)), ...(g===LAB_ICE ? per.map(p => 'h2h_3_way_' + p) : []), 'odd_even', ...(g===LAB_FB || g===LAB_BB ? ['overtime'] : []), ...(g===LAB_FB ? ['total_tds', 'longest_td_yds', 'total_td_yds', 'first_team_to_score', 'last_team_to_score'] : [])];
+}
+const LAB_WHEN = { days:[['0', 'Sundays'], ['1', 'Mondays'], ['2', 'Tuesdays'], ['3', 'Wednesdays'], ['4', 'Thursdays'], ['5', 'Fridays'], ['6', 'Saturdays'], ['0,6', 'weekends'], ['1,2,3,4,5', 'weekdays']], time:[['0,18', 'before 6 pm ET'], ['18,24', '6 pm ET or later'], ['20,24', '8 pm ET or later'], ['22,24', '10 pm ET or later']] };
 function labCtl(){
-  const r = LB.rule, info = labInfo(r.sport), tot = r.market==='totals', side = tot ? r.pick : r.role || r.venue || '', homeOk = !LAB_NOHOME.test(r.sport);
+  const r = LB.rule, prop = r.market==='prop', kind = prop ? labKind(r.stat) : '', info = labInfo(r.sport), tot = r.market==='totals' || prop && kind!=='side', side = tot ? r.pick : r.role || r.venue || '', homeOk = !LAB_NOHOME.test(r.sport);
   const sports = [['all', 'All sports'], ...labOffered().map(x => [x.sport_key, labSp(x.sport_key)])]; if (!sports.some(x => x[0]===r.sport)) sports.push([r.sport, labSp(r.sport)]);
   const row = (k, name, body) => `<div class="lbcond"><div class="w"><span>${name}</span><div>${body}</div></div><button data-lb="drop" data-k="${k}" aria-label="Remove condition: ${esc(name)}">${LAB_X}</button></div>`;
   const pr = (id, label, v) => labSel(id, label, [['', 'any'], ...labWith(LAB_PRICES, v).map(x => [x, fmtOdds(x)])], v ?? '');
+  const own = prop && kind!=='side' && (labIsPl(r.stat) || /^team_totals/.test(r.stat)); // a bet on a player's or a team's number still has a team
   const on = [], add = [], has = (k, name, body, ok = true) => { if (r[k]!=null) on.push(row(k, name, body())); else if (ok) add.push([k, name]); };
   const T = labTeams()?.[r.sport] || [], who = homeOk ? 'Team' : 'Player', tm = (id, label, v) => labSel(id, label, (v && !T.includes(v) ? [v, ...T] : T).map(x => [x, x]), v);
   has('team', who, () => tm('labTeam', who, r.team), T.length > 0); has('opp', 'Playing against', () => tm('labOpp', 'Playing against', r.opp), T.length > 0);
-  if (!tot && r.role) has('venue', 'Team is', () => labSel('labVenue', 'Home or away', [['home', 'at home'], ['away', 'away']], r.venue), homeOk);
-  if (r.market!=='h2h') has('line', tot ? 'Total is' : 'Spread size', () => `${labIn('labLineA', 'From', r.line?.[0])}<i>to</i>${labIn('labLineB', 'To', r.line?.[1])}`);
+  if (own) has('role', 'His team is'.replace('His', labIsPl(r.stat) ? 'His' : 'The'), () => labSel('labRole', 'Favourite or underdog', [['fav', 'the favourite'], ['dog', 'the underdog']], r.role));
+  if (own || !tot && r.role) has('venue', own ? 'Playing' : 'Team is', () => labSel('labVenue', 'Home or away', [['home', 'at home'], ['away', 'away']], r.venue), homeOk);
+  if (prop && (kind==='ou' || /^spreads/.test(r.stat))) has('at', 'Exact line', () => labIn('labAtN', 'Bet at', r.at, '')); 
+  if (prop ? kind==='ou' && r.at==null || /^spreads/.test(r.stat) && r.at==null : r.market!=='h2h') has('line', prop && kind==='ou' ? 'Main line is' : tot ? 'Total is' : 'Spread size', () => `${labIn('labLineA', 'From', r.line?.[0])}<i>to</i>${labIn('labLineB', 'To', r.line?.[1])}`);
   has('price', 'Price', () => pr('labPriceA', 'Shortest price', r.price?.[0]) + '<i>to</i>' + pr('labPriceB', 'Longest price', r.price?.[1]));
-  has('move', tot ? 'Total moved' : r.market==='h2h' ? 'Chance moved' : 'Line moved', () => labSel('labMoveD', 'Which way', tot ? [['down', 'down'], ['up', 'up']] : [['for', 'towards them'], ['against', 'against them']], r.move.dir) + labSel('labMoveB', 'By at least', labWith(LAB_BY, r.move.by).map(x => [x, r.market==='h2h' ? `${x}% or more` : `${x}+ point${x===1 ? '' : 's'}`]), r.move.by));
+  if (!prop) has('move', tot ? 'Total moved' : r.market==='h2h' ? 'Chance moved' : 'Line moved', () => labSel('labMoveD', 'Which way', tot ? [['down', 'down'], ['up', 'up']] : [['for', 'towards them'], ['against', 'against them']], r.move.dir) + labSel('labMoveB', 'By at least', labWith(LAB_BY, r.move.by).map(x => [x, r.market==='h2h' ? `${x}% or more` : `${x}+ point${x===1 ? '' : 's'}`]), r.move.by));
   if (!tot) has('rest', 'Days off', () => { const v = r.rest.map(x => x ?? '').join(','); return labSel('labRest', 'Days off before the game', LAB_RESTS.some(x => x[0]===v) ? LAB_RESTS : [...LAB_RESTS, [v, labRest(r)]], v); }, LAB_REST.includes(r.sport));
   if (r.market==='spreads') has('crowd', 'Most players are', () => labSel('labCrowd', 'Players’ share', [['fade', 'on the other side'], ['with', 'on this side']], r.crowd), info.crowd > 0);
+  const pk = (k, id, name, opts, v, t) => has(k, name, () => labSel(id, name, opts.some(x => x[0]===v) ? opts : [...opts, [v, t]], v));
+  pk('days', 'labDays', 'Played on', LAB_WHEN.days, r.days?.join(), r.days && labDays(r)); pk('time', 'labTime', 'Starts', LAB_WHEN.time, r.time?.map(x => x ?? '').join(), r.time && labTime(r));
+  if (!tot || own) has('after', 'Last game', () => labSel('labAfter', 'The team’s last game', [['w', 'they won'], ['l', 'they lost']], r.after));
+  if (r.market!=='totals') has('gt', 'Game total', () => `${labIn('labGtA', 'From', r.gt?.[0])}<i>to</i>${labIn('labGtB', 'To', r.gt?.[1])}`);
+  if (r.absent) has('absent', 'Without', () => `<b>${esc(r.absent.name)}</b>`);
+  const stats = labStatList(r.sport), men = labMen(r), folk = prop && labIsPl(r.stat) ? LB.who?.[r.sport]?.players || [] : [], mv = (r.players || []).join('|');
   const hrs = labWith([0, 1, 3, 6, 12, 24, 48], r.hours).map(h => [h, labHours(h)]), today = new Date().toLocaleDateString('en-CA');
   return `<div class="card"><div class="gcap">BET ON</div><div class="cchips lbsp" data-keepx role="group" aria-label="Sport">${sports.map(([k, t]) => `<button data-lb="set" data-k="sport" data-v="${esc(k)}" class="${r.sport===k ? 'on' : ''}" aria-pressed="${r.sport===k}">${esc(t)}</button>`).join('')}</div>
-      ${labSeg('Market', [['spreads', 'Spread', !info.spreads], ['h2h', 'Winner', !info.h2h], ['totals', 'Total', !info.totals]], r.market, 'market')}
-      ${tot ? labSeg('Side', [['over', 'Over'], ['under', 'Under']], side, 'pick') : labSeg('Side', [['fav', 'Favourite'], ['dog', 'Underdog'], ...(homeOk ? [['home', 'Home'], ['away', 'Away']] : [])], side, 'side')}</div>
-    <div class="card"><div class="gcap">ONLY WHEN</div>${on.join('') || `<p class="lbnone">Every ${tot ? 'total' : 'game'} counts. Add a condition to narrow it down.</p>`}
+      ${labSeg('Market', [['spreads', 'Spread', !info.spreads], ['h2h', 'Winner', !info.h2h], ['totals', 'Total', !info.totals], ['prop', 'Props', !LB.who]], r.market, 'market')}
+      ${prop ? `<div class="lbset"><span>Bet on</span><div>${labSel('labStat', 'What to bet on', (stats.includes(r.stat) ? stats : [r.stat, ...stats]).map(x => [x, labStatName(x, r.sport)]), r.stat)}</div></div>${folk.length ? `<div class="lbset"><span>Player</span><div>${labSel('labMan', 'Player', [['', 'Every player'], ...(men.length && !folk.includes(mv) ? [[mv, labList(men)]] : []), ...folk.map(x => [x, x])], mv)}</div></div>` : ''}` : ''}
+      ${prop && kind==='yn' ? labSeg('Side', /^odd_even/.test(r.stat) ? [['yes', 'Odd'], ['no', 'Even']] : [['yes', 'Yes'], ['no', 'No']], side, 'pick') : tot ? labSeg('Side', [['over', 'Over'], ['under', 'Under']], side, 'pick') : labSeg('Side', [['fav', 'Favourite'], ['dog', 'Underdog'], ...(homeOk ? [['home', 'Home'], ['away', 'Away']] : [])], side, 'side')}</div>
+    <div class="card"><div class="gcap">ONLY WHEN</div>${on.join('') || `<p class="lbnone">Every ${tot && !prop ? 'total' : 'game'} counts. Add a condition to narrow it down.</p>`}
       ${r.move ? '<p class="ifoot">Counted from the line 4 hours after it was first recorded, because the first prices can be far off.</p>' : ''}${r.rest ? '<p class="ifoot">Counted from the games on record, so a team’s first one never matches.</p>' : ''}${r.crowd ? '<p class="ifoot">BetSim players, counted once in the last hour before the start, in games where at least 5 bet the spread and 60% agreed.</p>' : ''}
-      ${add.length ? `<div class="cchips" id="labAdd">${add.map(([k, t]) => `<button data-lb="add" data-k="${k}">+ ${({ venue:'Home or away', crowd:'Players’ share', line: tot ? 'Total between' : '' })[k] || t.replace(/ is$/, '')}</button>`).join('')}</div>` : ''}</div>
+      ${add.length ? `<div class="cchips" id="labAdd">${add.map(([k, t]) => `<button data-lb="add" data-k="${k}">+ ${({ venue:'Home or away', crowd:'Players’ share', line: prop && kind==='ou' ? 'Main line between' : tot ? 'Total between' : '', days:'Day of the week', time:'Time of day', after:'After a win or loss', gt:'Game total', role:'Favourite or underdog', at:'Exact line' })[k] || t.replace(/ is$/, '')}</button>`).join('')}</div>` : ''}</div>
     <div class="card"><div class="lbset"><span>Stake</span><div>${labSel('labStakeK', 'Stake type', [['flat', '$ flat'], ['pct', '% of bankroll']], r.stake.kind)}<input class="xin lbnum" id="labStake" type="number" inputmode="decimal" min="${r.stake.kind==='pct' ? .1 : 1}" max="${r.stake.kind==='pct' ? 25 : 1000000}" step="${r.stake.kind==='pct' ? .5 : 1}" value="${r.stake.amount}" aria-label="Stake"></div></div>
-      <div class="lbset"><span>Bet placed</span><div>${r.crowd ? '<b>at the last price before the start</b>' : labSel('labHours', 'When the bet is placed', hrs, r.hours)}</div></div>
+      <div class="lbset"><span>Bet placed</span><div>${r.crowd || prop ? '<b>at the last price before the start</b>' : labSel('labHours', 'When the bet is placed', hrs, r.hours)}</div></div>
       <div class="lbset"><span>Games from</span><div><input class="xin lbdate" id="labFrom" type="date" max="${today}" value="${r.from || ''}" aria-label="First day of games"></div></div>
       <div class="lbset"><span>Games to</span><div><input class="xin lbdate" id="labTo" type="date" max="${today}" value="${r.to || ''}" aria-label="Last day of games"></div></div>
       <p class="ifoot">${r.stake.kind==='pct' ? `Starts from your starting bankroll, ${f$(sb0())}, and follows the results in the order the games started. ` : ''}Leave a date empty for everything on record${labFrom() ? `, from ${esc(labFrom())}` : ''}.</p></div>`;
@@ -156,9 +179,10 @@ function labCtl(){
 
 // ----- the replay: a moment after the last change, newest answer wins -----
 function labRun(wait = 350){
-  const key = JSON.stringify(LB.rule), n = ++LB.seq; clearTimeout(LB.t);
+  const key = JSON.stringify(LB.rule), n = ++LB.seq; clearTimeout(LB.t); LB.fail = '';
   const show = r => { LB.res = r; LB.busy = false; LB.fail = ''; LB.scrub = null; labDrawLive(); };
-  if (LB.memo.has(key)) return show(LB.memo.get(key));
+  if (!labWait() && LB.memo.has(key)) return show(LB.memo.get(key));
+  if (labWait()){ LB.busy = false; LB.res = null; return labDrawLive(); }
   LB.busy = true; labDrawLive();
   return new Promise(done => { LB.t = setTimeout(async () => {
     try { const r = await labCall('run_strategy', { p_player: pid, p_rule: JSON.parse(key) }); LB.memo.set(key, r); if (LB.memo.size > 30) LB.memo.delete(LB.memo.keys().next().value); if (n===LB.seq) show(r); }
@@ -167,14 +191,14 @@ function labRun(wait = 350){
 }
 function labDrawLive(){ const el = $('#labLive'); if (el){ el.innerHTML = labLive(); el.classList.toggle('busy', LB.busy); el.setAttribute('aria-busy', LB.busy); } else if (S.tab==='bets' && S.bview==='lab' && S.labAt==='run') render(); }
 function labLive(){
-  const r = LB.res; if (LB.fail) return `<p class="lbnote">${esc(LB.fail)}</p>`;
+  const r = LB.res; if (labWait()) return `<p class="lbnone">${esc(labWait())}</p>`; if (LB.fail) return `<p class="lbnote">${esc(LB.fail)}</p>`;
   if (!r) return `<div class="bones"><small role="status">Replaying past games…</small><span class="sk" style="width:100%;height:150px"></span></div>`;
   const n = r.n, [say, c] = labSize(n);
-  return `<div class="lbcount"><span role="status"><b class="cond">${n.toLocaleString()}</b> of ${r.games.toLocaleString()} game${r.games===1 ? '' : 's'} match${n===1 ? 'es' : ''}</span><i class="lbfew ${c}">${say}</i></div>
+  return `<div class="lbcount"><span role="status"><b class="cond">${n.toLocaleString()}</b> ${r.rule.market==='prop' ? `bet${n===1 ? '' : 's'} from ${r.games.toLocaleString()} priced game${r.games===1 ? '' : 's'}` : `of ${r.games.toLocaleString()} game${r.games===1 ? '' : 's'} match${n===1 ? 'es' : ''}`}</span><i class="lbfew ${c}">${say}</i></div>
     ${n ? labGraph(r, 150) + `<div class="lbsum"><b class="${cls(Number(r.profit))}">${labPct(labRet(r))} per $ bet</b><span>${labRec(r)} · ${signedMoney(r2(Number(r.profit)))} on ${f$(Number(r.staked))}</span></div>` : `<p class="lbnone">No finished game fits this rule. Try a wider range or fewer conditions.</p>`}
-    ${labSkips(r)}`;
+    ${LB.parse.unknown.length && !LB.off.size ? `<p class="lbnote">This leaves out ${LB.parse.unknown.map(x => `“${esc(x)}”`).join(' and ')}.</p>` : ''}${labSkips(r)}`;
 }
-const labSkips = r => [r.skipped ? `${r.skipped} game${r.skipped===1 ? ' was' : 's were'} skipped: no price was recorded for both sides at that time.` : '', r.capped ? `Only the newest ${r.games.toLocaleString()} games were read.` : '', r.broke ? `The bankroll ran out with ${nb(r.broke)} to go.` : ''].filter(Boolean).map(t => `<p class="ifoot">${t}</p>`).join('');
+const labSkips = r => [r.skipped && r.rule.market==='prop' ? `${nb(r.skipped)} left out: the player didn’t play, or there is no result on record.` : r.skipped ? `${r.skipped} game${r.skipped===1 ? ' was' : 's were'} skipped: no price was recorded for both sides at that time.` : '', r.capped ? `Only the newest ${r.rule.market==='prop' ? '3,000 bets were counted' : r.games.toLocaleString() + ' games were read'}.` : '', r.broke ? `The bankroll ran out with ${nb(r.broke)} to go.` : ''].filter(Boolean).map(t => `<p class="ifoot">${t}</p>`).join('');
 
 // ----- graph: profit after each bet -----
 function labSeries(r){ let a = 0; const A = [0]; for (const x of r.bets) A.push(a += Number(x[1])); return A; }
@@ -202,8 +226,8 @@ function labResults(id){
   else { r = LB.res; if (!r && !LB.busy && !LB.fail) queueMicrotask(()=>labRun(0));
     if (!r || LB.busy) return labHead('Lab') + (LB.fail ? `<div class="empty"><b>Couldn’t replay it</b>${esc(LB.fail)}<br><button class="btn ghost" data-lb="edit">Edit the rule</button></div>` : bones('chart', 'Replaying past games…')); }
   LB.shown = r; const u = r.rule, name = s ? s.name : labName(u), n = r.n, ret = labRet(r), d = t => new Date(t).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
-  const conds = ['team', 'opp', 'role', 'venue', 'pick', 'line', 'price', 'move', 'rest', 'crowd'].filter(k => u[k]!=null).map(k => labSay(k, u, labNames()));
-  const top = `<div class="lbtop"><small>${esc([labSp(u.sport), LAB_MK[u.market], labStake(u.stake)].join(' · '))}</small><h2 class="cond">${esc(name)}</h2><p>${esc(conds.join(' · '))}</p><p>${n ? `${nb(n)}, ${n===r.bets.length ? `${d(r.bets[0][0]*1000)} to ${d(r.bets.at(-1)[0]*1000)}` : ''}, at the ${u.hours ? `price ${labHours(u.hours)}` : labHours(0)}` : `${r.games} games checked`}</p></div>`;
+  const conds = ['players', 'team', 'opp', 'role', 'venue', 'pick', 'line', 'price', 'move', 'rest', 'crowd', 'at', 'days', 'time', 'gt', 'after', 'absent'].filter(k => u[k]!=null).map(k => labSay(k, u, labNames()));
+  const top = `<div class="lbtop"><small>${esc([labSp(u.sport), u.market==='prop' ? labStatName(u.stat, u.sport) : LAB_MK[u.market], labStake(u.stake)].join(' · '))}</small><h2 class="cond">${esc(name)}</h2><p>${esc(conds.join(' · '))}</p><p>${n ? `${nb(n)}, ${n===r.bets.length ? `${d(r.bets[0][0]*1000)} to ${d(r.bets.at(-1)[0]*1000)}` : ''}, at the ${u.hours ? `price ${labHours(u.hours)}` : labHours(0)}` : `${r.games} games checked`}</p></div>`;
   const acts = `<div class="lbacts">${s ? '' : `<button class="btn" data-lb="save">${LB.id ? 'Save the changes' : 'Save this strategy'}</button>`}<button class="btn ${s ? '' : 'ghost'}" data-lb="edit">Edit the rule</button>${s ? '<div class="two"><button class="btn ghost" data-lb="rename">Rename</button><button class="btn ghost" data-lb="del">Delete</button></div>' : ''}</div>`;
   if (!n) return labHead('Lab') + top + `<div class="empty"><b>No bets to show</b>None of the ${r.games} finished games fits this rule.</div>${labSkips(r)}` + acts;
   const i = LB.scrub ?? n;
@@ -230,7 +254,7 @@ function labLuck(r){
     : v < e.lo - 1e-9 ? ['Worse than luck usually gives', 'Yours is below that range. Betting the other side isn’t a sure thing either: it pays the book’s margin too.'] : ['This could still be luck', 'Yours is inside that range.'];
   return `<div class="card lbluck ${inside ? 'in' : ''}"><h3>${t}</h3><p>A rule with no edge lands between ${P(e.lo)} and ${P(e.hi)} per $ on ${r.n===1 ? 'a bet like this' : `${r.n.toLocaleString()} bets at these prices`}, 19 times in 20. ${s}</p>
     <div class="lkm" role="img" aria-label="The no-edge range runs from ${P(e.lo)} to ${P(e.hi)}; this strategy is at ${labPct(v)}"><i class="band" style="left:${pos(e.lo)}%;width:${(pos(e.hi) - pos(e.lo)).toFixed(1)}%"></i><i class="dot" style="left:${pos(v)}%"></i></div>
-    <div class="lbscale"><span style="left:${pos(e.lo)}%">${P(e.lo)}</span><span style="left:${pos(e.hi)}%">${P(e.hi)}</span></div><p class="ifoot">The dot is this strategy, at ${labPct(v)}. The range is an estimate: each bet wins as often as the two sides’ prices imply, with the book’s margin taken out.</p></div>`;
+    <div class="lbscale"><span style="left:${pos(e.lo)}%">${P(e.lo)}</span><span style="left:${pos(e.hi)}%">${P(e.hi)}</span></div><p class="ifoot">The dot is this strategy, at ${labPct(v)}. The range is an estimate: each bet wins as often as ${r.rule.market==='prop' && labKind(r.rule.stat)==='yn' && !/^(overtime|odd_even|btts)/.test(r.rule.stat) ? 'its price implies. Only one side of this market is usually priced, so the book’s margin can’t be taken out and a rule with no edge would really do a little worse' : 'the two sides’ prices imply, with the book’s margin taken out'}.</p></div>`;
 }
 function labClose(r){
   if (!r.rule.hours) return ''; const mk = r.rule.market, L = r.bets.filter(x => x[8]!=null); if (!L.length) return '';
@@ -241,15 +265,16 @@ function labClose(r){
 function labDims(r){
   const u = r.rule, L = r.bets, sg = labSigned(u), D = {};
   const cut = (get, edges, name) => x => { const v = get(x); if (v==null) return null; const i = edges.findIndex(e => v < e); return [i < 0 ? edges.length : i, name(i < 0 ? edges.length : i)]; };
+  if (u.market==='prop' && r.players?.length > 1) D.who = ['Player', x => x[13]==null ? null : [x[13], r.players[x[13]]]];
   if (u.sport==='all') D.sport = ['Sport', x => [x[10], labSp(r.sports[x[10]])]];
   if (u.market==='spreads'){ const big = L.some(x => Math.abs(x[5]) > 3), E = big ? [3, 6, 10] : [2], T = big ? [`Under ${sg}3`, `${sg}3 to ${sg}5.5`, `${sg}6 to ${sg}9.5`, `${sg}10 or more`] : [`${sg}1.5 or less`, `${sg}2 or more`]; D.line = ['Spread', cut(x => Math.abs(x[5]), E, i => T[i])]; }
-  if (u.market==='totals' && u.sport!=='all'){ const v = L.map(x => Number(x[5])).sort((a, b) => a - b), a = v[Math.floor(v.length/3)], b = v[Math.floor(v.length*2/3)]; if (a < b) D.line = ['Total', cut(x => Number(x[5]), [a, b], i => [`Under ${labNum(a)}`, `${labNum(a)} to ${labNum(b - .5)}`, `${labNum(b)} or more`][i])]; }
-  if (u.market==='h2h'){ const E = [1.5, 2, 3], T = [`Shorter than ${fmtOdds(1.5)}`, `${fmtOdds(1.5)} to ${fmtOdds(1.99)}`, `${fmtOdds(2)} to ${fmtOdds(2.99)}`, `${fmtOdds(3)} or longer`]; D.price = ['Price', cut(x => Number(x[4]), E, i => T[i])]; }
-  if (u.market!=='totals' && !u.role) D.role = ['Favourite or underdog', x => x[11]==null ? null : x[11] > 0 ? [0, 'Favourites'] : [1, 'Underdogs']];
+  if (u.market==='totals' && u.sport!=='all' || u.market==='prop' && labKind(u.stat)==='ou' && u.at==null && L.some(x => x[5]!=null)){ const v = L.map(x => Number(x[5])).sort((a, b) => a - b), a = v[Math.floor(v.length/3)], b = v[Math.floor(v.length*2/3)]; if (a < b) D.line = [u.market==='prop' ? 'Line' : 'Total', cut(x => Number(x[5]), [a, b], i => [`Under ${labNum(a)}`, `${labNum(a)} to ${labNum(b - .5)}`, `${labNum(b)} or more`][i])]; }
+  if (u.market==='h2h' || u.market==='prop' && labKind(u.stat)!=='ou' && !/^spreads/.test(u.stat)){ const E = [1.5, 2, 3], T = [`Shorter than ${fmtOdds(1.5)}`, `${fmtOdds(1.5)} to ${fmtOdds(1.99)}`, `${fmtOdds(2)} to ${fmtOdds(2.99)}`, `${fmtOdds(3)} or longer`]; D.price = ['Price', cut(x => Number(x[4]), E, i => T[i])]; }
+  if (u.market!=='totals' && u.market!=='prop' && !u.role) D.role = ['Favourite or underdog', x => x[11]==null ? null : x[11] > 0 ? [0, 'Favourites'] : [1, 'Underdogs']];
   if (u.market!=='totals' && !u.venue && !LAB_NOHOME.test(u.sport)) D.venue = ['Home or away', x => x[12]==null ? null : x[12] ? [0, 'At home'] : [1, 'Away']];
   const wk = x => { const d = new Date(x[0]*1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }, long = L.length && L.at(-1)[0] - L[0][0] > 70*86400;
   D.when = [long ? 'Month' : 'Week', x => { const t = long ? new Date(new Date(x[0]*1000).getFullYear(), new Date(x[0]*1000).getMonth(), 1).getTime() : wk(x); return [t, long ? new Date(t).toLocaleDateString(undefined, { month:'short', year:'numeric' }) : 'From ' + new Date(t).toLocaleDateString(undefined, { month:'short', day:'numeric' })]; }];
-  return Object.entries(D).map(([k, [t, f]]) => { const m = new Map(); for (const x of L){ const g = f(x); if (!g) continue; const q = m.get(g[0]) || m.set(g[0], { at:g[0], k:g[1], n:0, st:0, p:0 }).get(g[0]); q.n++; q.st += Number(x[2]); q.p += Number(x[1]); } return { k, t, G:[...m.values()].sort((a, b) => a.at - b.at) }; }).filter(d => d.G.length > 1);
+  return Object.entries(D).map(([k, [t, f]]) => { const m = new Map(); for (const x of L){ const g = f(x); if (!g) continue; const q = m.get(g[0]) || m.set(g[0], { at:g[0], k:g[1], n:0, st:0, p:0 }).get(g[0]); q.n++; q.st += Number(x[2]); q.p += Number(x[1]); } return { k, t, G:[...m.values()].sort((a, b) => a.at - b.at) }; }).map(d => d.k==='who' ? { ...d, G:d.G.sort((a, b) => b.n - a.n || b.p - a.p).slice(0, 12) } : d).filter(d => d.G.length > 1);
 }
 function labWhere(r){
   const D = labDims(r); if (!D.length) return ''; const d = D.find(x => x.k===LB.dim) || D[0], mx = Math.max(...d.G.map(g => Math.abs(g.p/g.st)), .01), faded = d.G.some(g => few(g.n));
@@ -257,9 +282,11 @@ function labWhere(r){
     ${d.G.map(g => { const v = g.p/g.st; return `<div class="ibar lbbar ${few(g.n) ? 'few' : ''}"><span class="l">${esc(g.k)}<small>${nb(g.n)}</small></span><span class="trk" aria-hidden="true"><i class="${v >= 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(v)/mx*48).toFixed(1)}%"></i></span><b class="${cls(v)}">${labPct(v)}</b></div>`; }).join('')}
     <p class="ifoot">Return per $ bet.${faded ? ` Rows with fewer than ${IMIN} bets are faded: one result can flip them.` : ''} Picking out the best row afterwards is how lucky runs get mistaken for rules.</p></div>`;
 }
+const labLastSay = (x, u) => { const k = labKind(u.stat), n = labStatName(u.stat, u.sport), lo = n.charAt(0).toLowerCase() + n.slice(1), P = { over:'Over', under:'Under', yes:'Yes', no:'No' };
+  return k==='side' ? `${x.label==='Draw' ? 'Draw' : nick(x.label)}${x.point!=null ? ' ' + (signed(Number(x.point)) || 'PK') : ''}, ${lo}` : k==='yn' ? (x.player ? `${x.player}, ${lo}${x.label==='no' ? ': no' : ''}` : `${n}: ${labPick(u).toLowerCase()}`) : `${x.player ? (/^team_totals/.test(u.stat) ? nick(x.player) : x.player) + ' ' : ''}${x.player ? x.label : P[x.label]} ${num(x.point)} ${lo}`; };
 function labLast(r){
   const L = [...r.last].reverse().slice(0, 8);
-  return `<div class="card"><h3>The latest bets it would have made</h3>${L.map(x => `<div class="crow"><span class="t"><b>${esc(r.rule.market==='spreads' ? `${nick(x.label)} ${signed(Number(x.point)) || 'PK'}` : r.rule.market==='totals' ? `${x.label} ${num(x.point)}` : `${nick(x.label)} to win`)} <i>${fmtOdds(x.price)}</i></b><small>${esc(vs(x))} · ${new Date(x.at).toLocaleDateString(undefined, { month:'short', day:'numeric' })}</small></span><span class="r"><b class="${x.res > 0 ? 'sw-ok' : x.res < 0 ? 'sw-no' : ''}">${x.res ? signedMoney(Number(x.profit)) : 'Refunded'}</b></span></div>`).join('')}</div>`;
+  return `<div class="card"><h3>The latest bets it would have made</h3>${L.map(x => `<div class="crow"><span class="t"><b>${esc(r.rule.market==='prop' ? labLastSay(x, r.rule) : r.rule.market==='spreads' ? `${nick(x.label)} ${signed(Number(x.point)) || 'PK'}` : r.rule.market==='totals' ? `${x.label} ${num(x.point)}` : `${nick(x.label)} to win`)} <i>${fmtOdds(x.price)}</i></b><small>${esc(vs(x))}${x.val!=null ? ` · had ${num(x.val)}` : ''} · ${new Date(x.at).toLocaleDateString(undefined, { month:'short', day:'numeric' })}</small></span><span class="r"><b class="${x.res > 0 ? 'sw-ok' : x.res < 0 ? 'sw-no' : ''}">${x.res ? signedMoney(Number(x.profit)) : 'Refunded'}</b></span></div>`).join('')}</div>`;
 }
 
 // ----- save, rename, delete -----
@@ -290,6 +317,7 @@ document.addEventListener('click', async e => {
   else if (d.lb==='new'){ labStart(''); labGo('new'); }
   else if (d.lb==='tpl'){ labStart(LAB_TPL.find(x => x[0]===d.k)[2]); labGo('new'); }
   else if (d.lb==='open'){ LB.dim = null; LB.scrub = null; labGo(d.id); }
+  else if (d.lb==='run' && labWait()) toast(labWait());
   else if (d.lb==='run'){ LB.dim = null; LB.scrub = null; labGo('run'); }
   else if (d.lb==='edit'){ if (/^\d+$/.test(S.labAt)) labStart('', { ...LB.list.find(x => String(x.id)===S.labAt).rule }, Number(S.labAt)); labGo('new'); }
   else if (d.lb==='dim'){ LB.dim = d.k; render(); }
@@ -300,9 +328,10 @@ document.addEventListener('click', async e => {
   else if (d.lb==='set'){ if (d.k==='side' && (r.team || r.opp) && (r.role || r.venue)===d.v) labSet(r.role ? { role:null } : { venue:null }); // with a team picked, no side is needed: a second tap takes it off
     else if (d.k==='side') labSet(/fav|dog/.test(d.v) ? { role:d.v, ...(r.role ? {} : { venue:null }) } : { venue:d.v, role:null }); else labSet({ [d.k]:d.v }); }
   else if (d.lb==='drop') labSet({ [d.k]:null });
-  else if (d.lb==='add') labSet({ [d.k]: ({ team:labTeams()[r.sport]?.[0], opp:labTeams()[r.sport]?.find(x => x!==r.team), venue:'home', line: r.market==='totals' ? [labMid(), null] : [3, null], price: r.role==='fav' ? [1.5, null] : [null, 2.5], move:{ dir: r.market==='totals' ? 'down' : 'for', by: r.market==='h2h' ? 2 : 1 }, rest:[1, null], crowd:'fade' })[d.k] });
+  else if (d.lb==='add') labSet({ [d.k]: ({ team:labTeams()[r.sport]?.[0], opp:labTeams()[r.sport]?.find(x => x!==r.team), venue:'home', line: r.market==='totals' ? [labMid(), null] : [3, null], price: r.role==='fav' ? [1.5, null] : [null, 2.5], move:{ dir: r.market==='totals' ? 'down' : 'for', by: r.market==='h2h' ? 2 : 1 }, rest:[1, null], crowd:'fade', role:'fav', days:[0], time:[18, 24], after:'l', gt:[null, labGtMid()], at: labMid() })[d.k] });
 });
 // a total to start from: the middle one of the games now on screen
+const labGtMid = () => ({ fb:45, bb:225, ice:6, mlb:8 })[labGroup(LB.rule.sport)] || 3;
 const labMid = () => { const v = (LB.res?.bets || []).map(x => Number(x[5])).sort((a, b) => a - b); return v[v.length >> 1] || 1; };
 document.addEventListener('input', e => {
   const id = e.target.id;
@@ -314,6 +343,9 @@ document.addEventListener('change', e => {
   const t = e.target, id = t.id, r = LB.rule, v = t.value, n = v==='' ? null : Number(v); if (!/^lab[A-Z]/.test(id) || !r) return;
   const pair = (k, i) => { const p = [...(r[k] || [null, null])]; p[i] = n; if (p[0]!=null && p[1]!=null && p[0] > p[1]) p[1 - i] = n; return { [k]:p }; }, within = (x, a, b) => Math.min(b, Math.max(a, x || a));
   if (id==='labTeam' || id==='labOpp'){ const [k, o] = id==='labTeam' ? ['team', 'opp'] : ['opp', 'team']; labSet({ [k]:v, ...(r[o]===v ? { [o]:null } : {}) }); }
+  else if (id==='labStat') labSet({ stat:v }); else if (id==='labMan') labSet({ players:v ? v.split('|') : null, at:null, line:null }); else if (id==='labRole') labSet({ role:v }); else if (id==='labAfter') labSet({ after:v });
+  else if (id==='labDays') labSet({ days:v.split(',').map(Number) }); else if (id==='labTime') labSet({ time:v.split(',').map(Number) }); else if (id==='labAtN') labSet({ at:n!=null && n >= 0 && n <= 1000 ? n : null });
+  else if (id==='labGtA' || id==='labGtB') labSet(pair('gt', id==='labGtA' ? 0 : 1));
   else if (id==='labVenue') labSet({ venue:v }); else if (id==='labCrowd') labSet({ crowd:v }); else if (id==='labHours') labSet({ hours:n });
   else if (id==='labLineA' || id==='labLineB'){ if (n!=null && !(n >= 0 && n <= 500)) return labDrawCtl(); labSet(pair('line', id==='labLineA' ? 0 : 1)); }
   else if (id==='labPriceA' || id==='labPriceB') labSet(pair('price', id==='labPriceA' ? 0 : 1));
