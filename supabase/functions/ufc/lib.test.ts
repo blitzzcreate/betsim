@@ -29,7 +29,7 @@ eq([F.kalshi, L.kalshiFor(fight(pad), open), L.kalshiFor(fight(taf), open)], ["2
 const kr = L.rowsOf(L.kalshiPicks(F, of(K.open, F.kalshi!)), F, "Kalshi", "t"), k = (key: string) => kr.filter((r) => r.market_key === key).map((r) => [r.label, r.price, r.side]);
 eq(k("h2h"), [["Charles Oliveira", 1.6949, "yes"], ["Diego Lopes", 2.381, "yes"]], "winner");
 eq(k("win_method").map((r) => r[0]), ["Charles Oliveira by submission", "Charles Oliveira by KO, TKO or disqualification", "Charles Oliveira by decision", "Diego Lopes by submission", "Diego Lopes by KO, TKO or disqualification", "Diego Lopes by decision"], "method (the 2 cent draw is not offered)");
-eq(k("go_distance"), [["Yes", 3.125, "yes"], ["No", 1.4493, "no"]], "distance");
+eq(k("go_distance"), [["Goes the distance", 3.125, "yes"], ["Doesn’t go the distance", 1.4493, "no"]], "distance");
 eq(k("ends_before").slice(-2), [["Ends before round 2", 3.5714, "yes"], ["Reaches round 2", 1.3514, "no"]], "rounds");
 eq([k("win_round").length, k("win_round")[0][0]], [10, "Decision, draw or no contest"], "winning round (Lopes in round 5 costs 2 cents)");
 eq([new Set(kr.map((r) => r.sel_key)).size, kr.every((r) => r.ext && r.book === "Kalshi" && r.price >= 1 / 0.97 && r.price <= 1 / 0.03 + 1e-3)], [kr.length, true], "no pick twice, all between 3 and 97 cents");
@@ -39,7 +39,7 @@ eq(L.rowsOf(L.kalshiPicks(sus, of(K.open, "26DEC12SUSPIN")), sus, "Kalshi", "t")
 // Kalshi, during the fight
 const lv = L.liveRows(F, K.fight, "t"), lg = (g: string) => lv.filter((r) => r.grp === `Game|${g}`);
 eq(lg("Winner").map((r) => [r.label, r.price, r.bid, r.side, r.active, r.ord]), [["Charles Oliveira", 1.6949, 0.58, "yes", true, 0], ["Diego Lopes", 2.381, 0.41, "yes", true, 2]], "live winner");
-eq([lg("Goes the distance").map((r) => r.label), lg("When it ends").length, lg("Method of victory").filter((r) => !r.active).map((r) => r.label)], [["Yes", "No"], 8, ["Draw or no contest"]], "live markets");
+eq([lg("Goes the distance").map((r) => r.label), lg("When it ends").length, lg("Method of victory").filter((r) => !r.active).map((r) => r.label)], [["Goes the distance", "Doesn’t go the distance"], 8, ["Draw or no contest"]], "live markets");
 eq(L.liveRows(F, [{ ...K.fight[0], yes_bid_dollars: "0.4000", yes_ask_dollars: "0.5900" }], "t").map((r) => r.active), [false], "nobody buying near the price: not offered");
 
 // Kalshi's results
@@ -53,7 +53,7 @@ const T = fight(taf), pe = quote(P.events.find((e: any) => /tafa/i.test(e.title)
 eq([L.polyFor(T, P.events)?.slug, L.polyFor(F, P.events)], ["ufc-jun4-quepas-2026-12-12", null], "finding the event");
 eq(p("h2h"), [["Junior Tafa", null, 4.1667, "yes"], ["Quentin Pasley", null, 1.2987, "no"]], "one market, both fighters");
 eq([p("totals"), p("alternate_totals").map((r) => r[1])], [[["Over", 1.5, 2, "yes"], ["Under", 1.5, 1.9231, "no"]], [0.5, 1.5, 0.5, 1.5]], "rounds: the line nearest even, and the others that are fairly priced");
-eq([p("win_method").map((r) => r[0]), p("fight_method").map((r) => r[0])], [["Junior Tafa by KO or TKO", "Quentin Pasley by KO or TKO"], ["KO or TKO", "Submission", "Decision"]], "methods in Polymarket's own terms (a disqualification doesn't count)");
+eq([p("win_method").map((r) => r[0]), p("fight_method").map((r) => r[0])], [["Junior Tafa by KO or TKO", "Quentin Pasley by KO or TKO"], ["Ends by KO or TKO", "Ends by submission", "Ends by decision"]], "methods in Polymarket's own terms (a disqualification doesn't count)");
 eq([p("win_round").length, p("win_round").at(-1)![0], p("ends_before").map((r) => r[0])], [6, "Decision or draw", ["Ends before round 2", "Reaches round 2", "Ends before round 3", "Reaches round 3"]], "rounds (Tafa in round 3: nobody buying near 6 cents)");
 eq(L.rowsOf(L.polyPicks(T, P.events[0]), T, "Polymarket", "t"), [], "closed markets have no price");
 const nc = P.events.find((e: any) => /Padilla/.test(e.title)).markets, pm = (e: any, t: string) => e.find((m: any) => m.groupItemTitle === t), at = Date.parse("2026-12-14T00:00:00Z"), tm = P.events.find((e: any) => /tafa/i.test(e.title)).markets;

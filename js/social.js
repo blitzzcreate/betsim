@@ -312,7 +312,7 @@ function renderFriends(){
 }
 function openChallenge(name){
   X.chal = { name, kind: X.chal?.kind || 'day', sport: X.chal?.sport || 'all' };
-  const C = X.chal, sports = ['all', ...Object.keys(SPORTS).filter(id=>id!=='cricket' && id!=='soccer' && S.matches.some(m=>sportId(m)===id && m.status==='open' && !started(m)))];
+  const C = X.chal, sports = ['all', ...Object.keys(SPORTS).filter(id=>id!=='cricket' && id!=='soccer' && id!=='ufc' && S.matches.some(m=>sportId(m)===id && m.status==='open' && !started(m)))];
   if (!sports.includes(C.sport)) C.sport = 'all';
   const g = k => chalGames(k, C.sport), cnt = k => { const n = g(k).length; return n ? ` · ${n} game${n===1?'':'s'}` : ''; };
   const dayG = g('day'), dayWhen = dayG.length ? (etDay(dayG[0].commence_time)===etDay(Date.now()) ? 'today’s games' : 'games on '+dayKey(dayG[0].commence_time)) : 'one day’s games';

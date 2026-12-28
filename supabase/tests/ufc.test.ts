@@ -48,8 +48,8 @@ clock("2026-12-12T20:30:00Z"); await run(ufc); eq([on(OLI, "Kalshi").length, on(
 down = "espn"; const r3 = await run(ufc); eq([r3.ok, on(OLI).length > 20, OLI.info.gone ?? null], [true, true, null], "ESPN down: no fight is taken for called off"); down = "";
 
 // ---------- bets ----------
-const b = { win: bet(pick(OLI, "h2h", "Diego Lopes")), ko: bet(pick(OLI, "win_method", "Diego Lopes by KO, TKO or disqualification")), dist: bet(pick(OLI, "go_distance", "Yes"), "parlay_legs"), r2: bet(pick(OLI, "ends_before", "Reaches round 2")),
-  pad: bet(pick(PAD, "h2h", "Chris Padilla")), sub: bet(pick(PAD, "fight_method", "Submission")), over: bet(tables.outcomes.find((o) => o.match_id === PAD.id && o.market_key === "alternate_totals" && o.label === "Over" && o.point === 0.5)), taf: bet(pick(TAF, "h2h", "Junior Tafa")) };
+const b = { win: bet(pick(OLI, "h2h", "Diego Lopes")), ko: bet(pick(OLI, "win_method", "Diego Lopes by KO, TKO or disqualification")), dist: bet(pick(OLI, "go_distance", "Goes the distance"), "parlay_legs"), r2: bet(pick(OLI, "ends_before", "Reaches round 2")),
+  pad: bet(pick(PAD, "h2h", "Chris Padilla")), sub: bet(pick(PAD, "fight_method", "Ends by submission")), over: bet(tables.outcomes.find((o) => o.match_id === PAD.id && o.market_key === "alternate_totals" && o.label === "Over" && o.point === 0.5)), taf: bet(pick(TAF, "h2h", "Junior Tafa")) };
 
 // ---------- the card ----------
 clock("2026-12-13T04:52:00Z"); espn = before(E, "in"); await run(ufc);

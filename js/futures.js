@@ -25,11 +25,11 @@ const futOf = id => (S.fut || []).find(f=>f.m.id===id);
 const futNfl = m => /^[a-z]+x:/.test(String(m?.sport_key || ''));
 const futSport = m => futNfl(m) ? m.sport_key.split(':')[0].slice(0, -1) : null;
 const futType = m => futNfl(m) ? m.sport_key.split(':')[1] : 'champ';
-const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes', qual:'yes', top:'yes', releg:'yes', reach:'yes' })[futType(m)] || 'one';
-const futPerson = m => ['award','leader','mile'].includes(futType(m));
-const FGROUPS = [['champ','Champions'], ['qual','Olympics'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones'], ['top','Top 4'], ['reach','How far they go'], ['releg','Relegation']];
-const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm', qual:'qual', top:'top', reach:'reach', releg:'releg' })[futType(m)] || 'race';
-const FORDER = ['champ','qual','conf','seed','playoffs','div','mm','round','award','leader','mile','wins','top','reach','releg'];
+const futKind = m => ({ wins:'ou', mile:'ou', playoffs:'yes', qual:'yes', top:'yes', releg:'yes', reach:'yes', again:'yes', say:'yes' })[futType(m)] || 'one';
+const futPerson = m => ['award','leader','mile'].includes(futType(m)) || futSport(m)==='ufc';
+const FGROUPS = [['champ','Champions'], ['qual','Olympics'], ['race','Playoff race'], ['mm','March Madness'], ['wins','Win totals'], ['award','Awards'], ['leader','Stat leaders'], ['mile','Milestones'], ['top','Top 4'], ['reach','How far they go'], ['releg','Relegation'], ['title','Title holders'], ['next','Next fight']];
+const futGroup = m => ({ champ:'champ', wins:'wins', award:'award', leader:'leader', mile:'mile', mm:'mm', round:'mm', qual:'qual', top:'top', reach:'reach', releg:'releg', title:'title', p4p:'title', next:'next', nextpm:'next', again:'next', say:'next' })[futType(m)] || 'race';
+const FORDER = ['champ','qual','conf','seed','playoffs','div','mm','round','award','leader','mile','wins','top','reach','releg','title','p4p','next','nextpm','again','say'];
 const AWARDS = ['mvp','opoy','dpoy','oroy','droy','cpoy','coty'], MILES = ['pass-yds','pass-tds','rush-yds','rush-tds','rec-yds','receptions'];
 const futRank = m => futNfl(m) ? FORDER.indexOf(futType(m))*100 + Math.max(0, AWARDS.indexOf(m.sport_key.split(':')[2]), MILES.indexOf(m.sport_key.split(':')[2])) : 0;
 // what a line counts: wins for a team, yards, touchdowns or catches for a player's milestone
@@ -282,7 +282,7 @@ function renderFutures(){
   if (S.futTeamPg){ const pg = futTeamPage(); if (pg) return pg; }
   // this sport's season markets; champions of every sport (this one first)
   // (soccer has a dozen champions of its own: only on the Soccer tab, by league)
-  const lgc = S.sport==='soccer' ? futLgChips() : '', L = S.fut?.filter(f=>futSport(f.m)==='soccer' ? S.sport==='soccer' && (lgOn()==='all' || futLg(f)===lgOn()) : S.sport!=='soccer' && (!futNfl(f.m) || futType(f.m)==='champ' || futSport(f.m)===S.sport));
+  const lgc = S.sport==='soccer' ? futLgChips() : '', L = S.fut?.filter(f=>futSport(f.m)==='soccer' ? S.sport==='soccer' && (lgOn()==='all' || futLg(f)===lgOn()) : S.sport==='ufc' || futSport(f.m)==='ufc' ? S.sport===futSport(f.m) : S.sport!=='soccer' && (!futNfl(f.m) || futType(f.m)==='champ' || futSport(f.m)===S.sport));
   if (!L?.length && lgc) return lgc + `<div class="empty"><b>No ${esc(lgOn()==='all' ? 'soccer' : lgLabel(lgOn()))} futures on the board</b>Prices show up here when Kalshi lists them.</div>`;
   if (!L?.length) return '<div class="empty"><b>No futures on the board</b>No market is being priced right now. Pull down to check again.</div>';
   const F = S.futOpen ? futOf(S.futOpen) : null;
@@ -290,7 +290,7 @@ function renderFutures(){
   const G = F ? futGroup(F.m) : groups.some(g=>g[0]===S.futGroup) ? S.futGroup : groups[0][0];
   const note = G==='qual' ? '<p class="disclaimer">The chance is worked out from the price, which includes the seller’s margin. Several countries qualify, so more than one pick can win. A pick wins if the country receives and accepts a place in men’s cricket at the 2028 Los Angeles Olympics before 2028. Prices come from Kalshi, a prediction market, and bets settle from its official result. A country no one is selling, like one that is nearly certain, is listed without a price. Play money only.</p>'
     : `<p class="disclaimer">The chance is worked out from the price. The chances in one market add up to more than 100% because the price includes the seller’s margin.<br>`
-    + (G==='champ' ? 'Champion prices come from Kalshi, a prediction market: the price is what a winning share costs there right now. Futures settle when the champion is decided: that team’s bets win, every other team’s lose. A team’s picks pause while it’s playing.'
+    + (S.sport==='ufc' ? UF_FUT_NOTE : G==='champ' ? 'Champion prices come from Kalshi, a prediction market: the price is what a winning share costs there right now. Futures settle when the champion is decided: that team’s bets win, every other team’s lose. A team’s picks pause while it’s playing.'
       : 'Prices come from Kalshi, and a few markets it doesn’t list from Polymarket. Both are prediction markets: the price is what a winning share costs there right now (an Under is the No share), and a pick is only priced when buyers and sellers are close. A pick no one is selling, like a near-certain division winner, is listed without a price. Picks are graded from the official result on the same market, some before the season ends. A team’s picks pause while it’s playing (NFL futures pause during NFL games).')
     + ' Play money only.</p>';
   const head = f => `<div class="slot cond"><span>${esc(f.m.home.toUpperCase())}</span><span>${started(f.m) ? 'BETTING CLOSED' : 'DECIDED ' + futBy(f.m)}</span></div>`;
@@ -398,7 +398,7 @@ async function openGame(id){
   }
   S.outs = await loadOutcomes(id); render();
   formLoad([id]).then(ch=>{ if (ch && S.game?.id===id) render(); });
-  if (!started(S.game) && !soc(S.game)){ // soccer's prices are kept fresh by its own function
+  if (!started(S.game) && !soc(S.game) && !uf(S.game)){ // soccer's and UFC's prices are kept fresh by their own functions
     const { data, error } = await sb.functions.invoke('sync-nfl', { body: { action:'event', match_id:id } });
     if (S.game?.id !== id) return;
     if (error) S.gameNote = 'Couldn’t refresh all markets right now — showing the latest saved odds.';

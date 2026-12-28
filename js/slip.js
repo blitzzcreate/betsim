@@ -120,7 +120,7 @@ function syncSlip(){
   const needF = S.slip.filter(o=>o.player && !isLive(o) && !isFut(o) && !X.form[o.match_id]).map(o=>o.match_id);
   if (needF.length) formLoad(needF).then(ch=>{ if (ch) syncSlip(); });
   $('#slipLegs').innerHTML = S.slip.map(o=>{ const m=matchOf(o), bad = parlay && conflictsOf(o).length;
-    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
+    return `<div class="leg ${bad?'bad':o.gone||o.was?'chg':''}"><div class="t"><div>${isFut(o) || o.player ? '' : rkH(o.label, sportId(m))}${esc(fullSel(o))}</div><small>${isFut(o) ? esc(m?.home || marketTitle(o.market_key)) : esc(isLive(o) ? liveName(o) : marketTitle(o.market_key, sportId(m)))+(m?' · '+(ck(m)||uf(m)?esc(vs(m)):esc(rkT(m.away)+nick(m.away))+' @ '+esc(rkT(m.home)+nick(m.home))):'')}</small>${bad?`<small class="why">${isFut(o)?'Same futures market as':'Same game as'} ${esc(conflictsOf(o).map(fullSel).join(', '))}</small>`:''}${o.gone?`<small class="why2">${pOut(o)==='out' ? 'Listed as out. Remove it.' : 'No longer available. Remove it.'}</small>`:o.was?'<small class="why2">Odds changed since you picked this</small>':''}${slipStk(o, n===1)}</div>
       <span class="o">${o.was&&!o.gone?`<s>${fmtOdds(o.was)}</s>`:''}${o.gone?'—':fmtOdds(o.price)}</span><button class="rm" data-rm="${o.id}" aria-label="Remove ${esc(fullSel(o))}">×</button></div>`; }).join('');
   $('#slipChart').innerHTML = n!==1 ? '' : isFut(S.slip[0]) ? slipFutChart(S.slip[0]) : slipStkBox(S.slip[0]) + slipSim(S.slip[0]);
   $('#slipMode').style.display = multi ? 'flex' : 'none';
@@ -240,7 +240,7 @@ function moverRows(){
     const who = r.market_key==='totals' ? 'Over' : nick(r.label);
     const text = r.market_key==='h2h' ? `${who} ${fmtOdds(r.from_price)} → ${fmtOdds(r.to_price)}`
                : ptMoved ? `${who} ${f(r.from_point)} → ${f(r.to_point)}` : `${who} ${f(r.to_point)}: ${fmtOdds(r.from_price)} → ${fmtOdds(r.to_price)}`;
-    rows.push({ r, dir, text, sub: `${r.market_key==='h2h'?'To win':r.market_key==='spreads'?'Spread':'Total'} · ${nick(r.away)} @ ${nick(r.home)}` });
+    rows.push({ r, dir, text, sub: `${r.market_key==='h2h'?'To win':r.market_key==='spreads'?'Spread':'Total'} · ${vs(S.matches.find(x=>x.id===r.match_id) || r)}` });
   }
   return rows;
 }
@@ -326,7 +326,7 @@ function lineMoves(m){
   const ser = (mk, label) => H.filter(h=>h.market_key===mk && h.label===label);
   const sa = ser('spreads', m.away), sh = ser('spreads', m.home);
   const fav = sh.length && Number(sh.at(-1).point) < 0 ? [m.home, sh] : [m.away, sa];
-  const defs = [[`${nick(fav[0])} spread`, 'spreads', fav[1]], ['Total points', 'totals', ser('totals','Over')], [`${nick(m.away)} to win`, 'h2h', ser('h2h', m.away)], [`${nick(m.home)} to win`, 'h2h', ser('h2h', m.home)]];
+  const defs = [[`${nick(fav[0])} spread`, 'spreads', fav[1]], [uf(m) ? 'Total rounds' : 'Total points', 'totals', ser('totals','Over')], [`${nick(m.away)} to win`, 'h2h', ser('h2h', m.away)], [`${nick(m.home)} to win`, 'h2h', ser('h2h', m.home)]];
   const rows = defs.filter(d=>d[2].length).map(([name, mk, s])=>{
     const a = s[0], z = s.at(-1), ptMoved = mk!=='h2h' && s.some(x=>Number(x.point)!==Number(a.point));
     const vals = s.map(x=>Number(ptMoved ? x.point : x.price)), dir = Math.sign(vals.at(-1)-vals[0]);

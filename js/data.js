@@ -37,11 +37,12 @@ const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/N
 // Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
 async function loadScores(){
   ckScores().catch(()=>{});
+  await ufScores().catch(()=>{});
   const jobs = [['nfl', 'football/nfl/scoreboard']], now = Date.now();
   // soccer: one scoreboard per league and day with a match on
   const soon = S.matches.filter(m=>soc(m) && LGS[m.info?.lg] && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 4*3600e3);
   for (const k of new Set(soon.map(m=>`${LGS[m.info.lg].es}/scoreboard?dates=${etDay(m.commence_time)}`))) jobs.push(['soccer', 'soccer/'+k]);
-  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl' && id!=='cricket' && id!=='soccer'){
+  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl' && id!=='cricket' && id!=='soccer' && id!=='ufc'){
     const days = new Set(S.matches.filter(m=>sportId(m)===id && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 8*3600e3).map(m=>etDay(m.commence_time)));
     for (const d of days) jobs.push([id, `${sp.espn}/scoreboard?dates=${d}${sp.sbq}`]);
   }
@@ -62,6 +63,7 @@ async function loadScores(){
 }
 function gameState(m){
   if (ck(m)) return ckState(m);
+  if (uf(m)) return ufState(m);
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
   const l = S.live?.[m.away+'|'+m.home];
   if (l && l.state==='post' && started(m)) return { ...l, detail: l.detail.replace(/^Final/,'Final') };
@@ -80,7 +82,7 @@ async function loadGames(quick){
   ]);
   if (m.error) return toast(m.error.message);
   if (!f.error) S.futAny = !!f.data.length;
-  S.matches = m.data.filter(x=>sportId(x)!=='other'); ckTeams(S.matches); scTeams(S.matches); S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
+  S.matches = m.data.filter(x=>sportId(x)!=='other'); ckTeams(S.matches); scTeams(S.matches); ufTeams(S.matches); S.syncs = Object.fromEntries((s.data || []).map(r=>[r.key, r])); S.sync = S.syncs.americanfootball_nfl || null;
   const ids = m.data.map(x=>x.id), sig = ids.join();
   if (!ids.length) { S.lines = {}; S.lineMap = new Map(); return; }
   const chunks = Array.from({ length:Math.ceil(ids.length/120) }, (_, i)=>ids.slice(i*120, i*120+120));

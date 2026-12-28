@@ -61,6 +61,7 @@ function topPicks(skip){
       const e = edges[m.id]; if (e >= .04){ tags.push(['mod', `MODEL DISAGREES · ${Math.round(e*100)} PTS`]); sc += 5; }
       const mv = moved.get(m.id) || 0; if (mv >= minMove){ tags.push(['warn', `LINE MOVED ${num(mv)}`]); sc += 4 + Math.min(3, mv/2); }
       const nb = betsOn.get(m.id) || 0; if (nb >= 2 && nb===maxBets){ tags.push(['', 'MOST BET']); sc += 4; }
+      if (id==='ufc' && m.info?.ord===0){ tags.push(['hot', 'MAIN EVENT']); sc += 6; }
       if (x.soon && x.gap===minGap && x.gap < .08){ tags.push(['', 'CLOSEST LINE']); sc += 2; }
       x.tags = tags; x.sc = sc; }
     const keep = c.sort((a, b)=>b.sc - a.sc || a.m.id - b.m.id).filter((x, i)=>x.fav || (x.soon && i < (id==='cricket' ? 2 : 3) + c.filter(q=>q.fav).length));
@@ -250,14 +251,14 @@ function renderTopGames(){
   else for (let { m, tags } of picks){
     const sp = sportId(m), k = dayKey(m.commence_time) + '|' + m.commence_time + '|' + sp;
     if (k!==last){ last = k; const today = dayKey(m.commence_time)===dayKey(Date.now());
-      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span>${sp==='cricket' || sp==='soccer' ? '' : `<span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span>`}</div>`; }
+      html += `<div class="slot cond"><span style="white-space:nowrap"><i class="tgsp">${esc(SPORTS[sp].label)}</i>${today ? '' : esc(dayKey(m.commence_time).toUpperCase()) + ' · '}${esc(timeStr(m.commence_time).toUpperCase())}</span>${homeFirst(m) ? '' : `<span class="hbcols"><span>${esc((SPORTS[sp].spread || 'SPREAD').replace(' LINE', ''))}</span><span>TOTAL</span><span>WINNER</span></span>`}</div>`; }
     const ft = favIn(m); if (ft) tags = tags.filter(x=>x[0]!=='fav');
     const row = (tags.length ? `<div class="tgs solo">${tgTags(tags)}</div>` : '') + gameCard(m);
     html += ft ? favBand(m, ft) + `<div class="fbanded">${row}</div>` : row;
   }
   const fs = favSports(), counts = Object.keys(SPORTS).map(id=>[id, S.matches.filter(m=>sportId(m)===id && m.status==='open').length]).filter(x=>x[1]).sort((a, b)=>fs.includes(b[0]) - fs.includes(a[0]));
   if (!live.length && !picks.length && !gd) html += `<div class="empty"><b>No games in the next day</b>Pick a sport to see what’s on the board.</div>`;
-  html += `<div class="tgall">${counts.map(([id, n])=>`<button class="btn ghost" data-sport="${id}">All ${esc(SPORTS[id].label)} · ${n} game${n===1?'':'s'} ›</button>`).join('')}</div>`;
+  html += `<div class="tgall">${counts.map(([id, n])=>`<button class="btn ghost" data-sport="${id}">All ${esc(SPORTS[id].label)} · ${n} ${id==='ufc' ? 'fight' : 'game'}${n===1?'':'s'} ›</button>`).join('')}</div>`;
   return html + '<p class="disclaimer">Real odds, play money only — no real wagering.</p>';
 }
 // ---------- game of the day (Top games screen) ----------

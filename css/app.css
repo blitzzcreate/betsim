@@ -973,6 +973,10 @@
 .ckbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin-top:10px}.ckpc{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
 .scfx{padding:4px 14px 10px}.scd{font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 2px}.scf{display:flex;align-items:center;gap:8px;min-height:38px}.scf b{font-size:17px}.scf small{margin-left:auto;color:var(--muted);font-size:13px}
 .ckt td:first-child small{display:block;font-size:12px;color:var(--muted);line-height:1.25}.ckt .on td{font-weight:600}.ckt .live{font-style:normal}
+/* UFC */
+.scf small{white-space:nowrap}.ufh{margin:22px 4px 0}.ufh h2{margin:0;font-size:24px;line-height:1.05;text-transform:uppercase}.ufh p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.gcard.ufc .tn small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--muted);letter-spacing:0}.gcard.ufc .ckb+.ckb .hb b{font-size:15px}.ufc .uflost{opacity:.6}.ufw{color:var(--good);font-size:13px}
+.ufs{margin:0 0 6px;font-size:13px;line-height:1.4;color:var(--muted)}.grid2.uf1{grid-template-columns:1fr}
 /* names in lists and on the leaderboard: a full-size tap target without a taller row */
 .lrow .t .plink,.spot .plink{padding:12px 0;margin:-12px 0}
 #slipGuide .exsg{margin-bottom:12px}

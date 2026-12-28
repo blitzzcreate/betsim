@@ -87,6 +87,8 @@ type P = Q & { key: string; a: string; b: string | null; pt: number | null; ord:
 // fighter), go_distance, ends_before (each round), totals (rounds; half a round is 2:30).
 export const KEYS = ["h2h", "win_method", "fight_method", "go_distance", "ends_before", "totals", "win_round"];
 const METHOD: Record<string, string> = { "KO/TKO/DQ": "KO, TKO or disqualification", "KO/TKO": "KO or TKO", SUBMISSION: "Submission", DECISION: "Decision", "DRAW/NO CONTEST": "Draw or no contest" };
+// every label says the whole bet, since it's read on its own in My Bets and in notifications
+const DIST = { a: "Goes the distance", b: "Doesn’t go the distance" }, ends = (how: string) => (/^Draw/.test(how) ? how : `Ends by ${/^KO/.test(how) ? how : how.toLowerCase()}`);
 const by = (who: string, how: string) => `${who} by ${/^KO/.test(how) ? how : how.toLowerCase()}`;
 const before = (n: number) => ({ a: `Ends before round ${n}`, b: `Reaches round ${n}` });
 // Written: both sides of a two-sided market when they're for sale at a fair total. Anything else stands alone (its chance next to the
@@ -132,9 +134,9 @@ export function kalshiPicks(m: Fight, mks: any[]): P[] {
     if (mk.status !== "active") continue;
     const s = String(mk.ticker).split("-")[0], sub = String(mk.yes_sub_title ?? "").trim(), put = (key: string, a: string | null, b: string | null = null, ord = 0) => { if (a) out.push({ ...kq(mk), key, a, b, pt: null, ord }); };
     if (s === "KXUFCFIGHT") put("h2h", sideOf(sub, m), null, sideOf(sub, m) === m.home ? 0 : 1);
-    else if (s === "KXUFCDISTANCE") put("go_distance", "Yes", "No");
+    else if (s === "KXUFCDISTANCE") put("go_distance", DIST.a, DIST.b);
     else if (s === "KXUFCROUNDS") { const n = Number(/before round (\d)/i.exec(sub)?.[1]); if (n) put("ends_before", before(n).a, before(n).b, n); }
-    else if (s === "KXUFCMOF") put("fight_method", METHOD[sub.toUpperCase()] ?? null, null, Object.keys(METHOD).indexOf(sub.toUpperCase()));
+    else if (s === "KXUFCMOF") put("fight_method", METHOD[sub.toUpperCase()] ? ends(METHOD[sub.toUpperCase()]) : null, null, Object.keys(METHOD).indexOf(sub.toUpperCase()));
     else if (s === "KXUFCMOV") {
       const x = /^(.+) by (KO\/TKO\/DQ|KO\/TKO|Submission|Decision)$/i.exec(sub), who = x && sideOf(x[1], m), w = x ? METHOD[x[2].toUpperCase()] : METHOD[sub.toUpperCase()];
       put("win_method", x ? who && by(who, w) : /^Draw/.test(sub) ? w ?? null : null, null, x ? (who === m.home ? 0 : 10) + Object.values(METHOD).indexOf(w) : 20);
@@ -172,14 +174,14 @@ export function polyPicks(m: Fight, e: any): P[] {
     if (t === "moneyline") { const f = pair(m, o); if (f) put("h2h", f[o[0]], f[o[1]]); }
     else if (t === "totals") { const p = num(mk.line); if (p != null && o[0] === "Over") put("totals", "Over", "Under", p); }
     else if (o[0] !== "Yes") continue;
-    else if (t === "ufc_go_the_distance") put("go_distance", "Yes", "No");
+    else if (t === "ufc_go_the_distance") put("go_distance", DIST.a, DIST.b);
     else if (t === "ufc_round_of_finish") { const n = Number(/before Round (\d)/i.exec(q)?.[1]); if (n) put("ends_before", before(n).a, before(n).b, null, n); }
     else if (/^ufc_(method_of|round_of)/.test(t)) {
       const x = /^Will (.+?) (?:be won|win) (by KO or TKO|by submission|by decision|in Round (\d))\?$/i.exec(q);
       if (!x) { if (/decision or draw/i.test(q)) put("win_round", "Decision or draw", null, null, 20); continue; }
       const any = /^the fight$/i.test(x[1]), who = any ? null : sideOf(x[1], m), how = /KO/.test(x[2]) ? METHOD["KO/TKO"] : /sub/i.test(x[2]) ? METHOD.SUBMISSION : METHOD.DECISION;
       if (x[3]) put("win_round", who && `${who} in round ${x[3]}`, null, null, (who === m.home ? 0 : 10) + Number(x[3]));
-      else put(any ? "fight_method" : "win_method", any ? how : who && by(who, how));
+      else put(any ? "fight_method" : "win_method", any ? ends(how) : who && by(who, how));
     }
   }
   return out;

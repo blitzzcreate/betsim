@@ -12,10 +12,11 @@ const SPORTS = {
   mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
   cricket: { key:'cricket',              label:'Cricket', menu:'Cricket',      src:'cricket',          espn:'',                          sbq:'',                    start:'the first ball', more:'Winner, draw, totals' },
   soccer: { key:'soccer',                label:'Soccer', menu:'Soccer',        src:'soccer',           espn:'soccer/all',                sbq:'',                    start:'kickoff',     more:'More goals, halves and result bets' },
+  ufc:   { key:'ufc',                    label:'UFC', menu:'UFC',              src:'UFC',              espn:'',                          sbq:'',                    start:'the card began', more:'Method, rounds, distance' },
 };
 const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || (/^[a-z]+x:|^$/.test(k || '') || !k ? 'nfl' : /^(americanfootball|basketball|icehockey|baseball)_/.test(k) ? 'nfl' : 'other');
 // a match's sport id (nfl, nba, ncaaf, ncaab, nhl, mlb); bets carry the sport's name instead of its key
-const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : 'nfl';
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : m?.sport==='UFC' ? 'ufc' : 'nfl';
 // college basketball shares the NBA's markets, names and box score
 const hoops = sp => sp==='nba' || sp==='ncaab';
 const college = sp => sp==='ncaaf' || sp==='ncaab';
@@ -92,7 +93,7 @@ const boardDays = id => { const d = [...new Set(S.matches.filter(m=>sportId(m)==
 async function loadTeams(id){
   // asked again when the board's days change (a call made before the games loaded only knows today)
   const days = id==='ncaaf' ? '' : boardDays(id).join(), lk = id+':'+days;
-  if (id==='nfl' || id==='cricket' || id==='soccer' || TI.loaded.has(lk)) return 0;
+  if (id==='nfl' || id==='cricket' || id==='soccer' || id==='ufc' || TI.loaded.has(lk)) return 0;
   TI.loaded.add(lk);
   const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
   if (c?.t?.length && c.days===days && Date.now()-c.at < 12*3600e3) return addTeams(c.t);

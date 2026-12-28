@@ -28,12 +28,6 @@ do $$ declare d text; f text; begin
     if position('|| '' on this game.''' in d) = 0 then raise exception 'due_base changed'; end if;
     execute replace(d, '|| '' on this game.''', '|| case when m.sport_key = ''ufc'' then '' on this fight.'' else '' on this game.'' end');
   end if;
-  -- "Bet won: Goes the distance: Yes", not "Bet won: Yes"
-  select pg_get_functiondef('public.pick_text'::regproc) into d;
-  if position('go_distance' in d) = 0 then
-    if position('select trim(case when ' in d) = 0 then raise exception 'pick_text changed'; end if;
-    execute replace(d, 'select trim(case when ', 'select trim(case when p_key = ''go_distance'' then ''Goes the distance: '' || p_label when ');
-  end if;
 end $$;
 
 -- The sportsbooks are only asked for a winner or a rounds line neither exchange has: 2 credits a look, for every fight at once.

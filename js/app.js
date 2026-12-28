@@ -132,7 +132,7 @@ document.addEventListener('click', async e=>{
     const xn = xTakeNote();
     // the ticket: what was on the slip, as placed
     const tk = { parlay, n, stake, picks: picks0.map(o=>{ const m = matchOf(o), team = !o.player && !isFut(o) && [m?.home, m?.away].includes(o.label) ? o.label : null;
-        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? (ck(m) ? vs(m) : m.away + ' @ ' + m.home) : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
+        return { sel: fullSel(o), sub: isFut(o) ? (m?.home || 'Futures') : `${marketTitle(o.market_key, sportId(m))} · ${m ? (ck(m) || uf(m) ? vs(m) : m.away + ' @ ' + m.home) : ''}`, odds: fmtOdds(o.price), badge: team ? badge(team) : '' }; }),
       odds: n===1 ? fmtOdds(picks0[0].price) : 'Singles',
       win: picks0.reduce((a, o)=>a + stake*Number(o.price) - stake, 0),
       when: new Date().toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) };
