@@ -13,4 +13,7 @@ try "cricket" env PATH="$stub:$PATH" "$deno" run --no-lock --allow-run=curl supa
 for f in soccer sync-nfl live; do try "$f" "$deno" run --no-lock "supabase/functions/$f/lib.test.ts"; done
 try "sync-nfl and live, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/import_map.json supabase/tests/functions.test.ts
 try "database" bash supabase/tests/sql/run.sh
+try "golf" "$deno" run --no-lock supabase/functions/golf/lib.test.ts
+try "golf, start to finish" "$deno" run --no-lock --allow-env --import-map=supabase/tests/golf/import_map.json supabase/tests/golf/functions.test.ts
+try "golf.sql on the live schema" bash supabase/tests/golf/sql.sh
 exit $bad

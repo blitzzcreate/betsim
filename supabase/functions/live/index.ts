@@ -16,6 +16,7 @@
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
 import { LEAGUES } from "../soccer/leagues.ts";
 import { isCricket, LIVE_GAP, liveRows } from "../cricket/lib.ts";
+import { fairTicker } from "../golf/lib.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { MIN_ASK, MAX_ASK, num, sides, r4, okAsk, cashSide, OBOOKS, oddsRows, pnorm, boxStats, findPlayer, oddsResult } from "./lib.ts";
 
@@ -376,7 +377,7 @@ async function refresh(tickers: string[]) {
     for (const side of ["yes", "no"] as const) {
       const v = mk ? sides(mk)[side] : null, ask = v?.ask && v.ask > 0 ? v.ask : null;
       // with nobody selling this side there is no price to write (it is required): keep the last one, but stop offering it
-      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!isCricket(t) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
+      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: fairTicker(t, ask, v!.bid) != null ? mk.status === "active" && fairTicker(t, ask, v!.bid)! : tradable(mk, ask) && (!isCricket(t) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
         .eq("market_key", "live").eq("ext", t).eq("side", side);
       if (error) throw new Error(`live refresh: ${error.message}`);
     }
@@ -627,7 +628,7 @@ async function pregameRefresh(body: any) {
   for (const o of outs ?? []) {
     const mk = got.get(o.ext), px = mk ? sides(mk)[o.side as "yes" | "no"] : null, ask = px?.ask ?? null;
     if (mk && Date.parse((o as any).matches.commence_time) <= Date.now()) { const c = cashSide(mk, o.side, px!); if (c) cash.push({ outcome_id: o.id, book: "Kalshi", detail: null, ...c }); }
-    const ok = mk?.status === "active" && okAsk(ask);
+    const ok = mk?.status === "active" && (fairTicker(o.ext, ask, px?.bid ?? 0) ?? okAsk(ask));
     await db.from("outcomes").update(ok ? { price: r4(1 / ask!), active: true, updated_at: ts } : { active: false, updated_at: ts }).eq("id", o.id);
   }
   if (cash.length) { const { error } = await db.rpc("cash_store", { p_rows: cash }); if (error) throw new Error(`cash_store: ${error.message}`); }

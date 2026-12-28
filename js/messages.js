@@ -4,7 +4,7 @@
 // You see yourself and your friends; stakes are never sent.
 const RM = { id:null };
 const RM_RX = ['LET’S GO','NO WAY','SWEATING','OOF'], RM_STEP = 30, RM_SIMS = 1000;
-const roomOpenFor = m => { if (!m || isFut(m)) return false; const d = new Date(m.commence_time) - Date.now(); return d < 3600e3 && (m.status==='open' || d > -12*3600e3); };
+const roomOpenFor = m => { if (!m || isFut(m) || gf(m)) return false; const d = new Date(m.commence_time) - Date.now(); return d < 3600e3 && (m.status==='open' || d > -12*3600e3); };
 const roomKey = b => b.kind[0]+b.id;
 const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ')+' and '+a.at(-1);
 // the way in, on the game page
@@ -22,7 +22,7 @@ async function roomPeek(m){
 }
 setInterval(()=>{ if (S.booted && !document.hidden && !RM.id && S.tab==='games' && S.game) roomPeek(S.game); }, 30000);
 // from Sweat: the first of the bet's games that is on now
-const roomLink = legs => { const q = legs.find(q=>q.s.k==='live' || q.s.k==='unk'); return q && q.l.match_id ? `<button class="roomlink" data-room="${q.l.match_id}">Watch room ›</button>` : ''; };
+const roomLink = legs => { const q = legs.find(q=>!gf(q.l) && (q.s.k==='live' || q.s.k==='unk')); return q && q.l.match_id ? `<button class="roomlink" data-room="${q.l.match_id}">Watch room ›</button>` : ''; };
 
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;

@@ -225,7 +225,7 @@ async function ccLoad(){
   if (S.tab==='bets' && S.bview==='cash') softRender();
 }
 const ciTitle = r => r.legs ? `${r.legs.length}-pick parlay` : fullSel({ market_key:r.i.market_key, label:r.i.sel_label, player:r.i.sel_player, point:r.i.sel_point });
-const ciSub = r => r.legs ? r.legs.map(l=>nick(l.sel_player || l.sel_label)).join(' · ') : r.fut ? (r.i.home || 'Futures') : `${r.i.away} @ ${r.i.home}`;
+const ciSub = r => r.legs ? r.legs.map(l=>nick(l.sel_player || l.sel_label)).join(' · ') : r.fut ? (r.i.home || 'Futures') : gfField(r.i) ? r.i.home : `${r.i.away} @ ${r.i.home}`;
 const CI_WHEN = ['Before the game', 'Early in the game', 'Midway through', 'Late in the game', 'During the game', 'Futures'];
 function ciWhen(r){
   if (r.fut) return 'Futures';

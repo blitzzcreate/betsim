@@ -41,6 +41,7 @@ function exInfo(o, m){
     return `You need <b>${ou(n) || 'no'} ${esc(u)}</b> scored in ${per ? `the ${per}` : 'the game'}, both teams added together.`; };
   const refund = who => sp==='soccer' || hoops(sp) || sp==='nhl' || sp==='mlb' ? `If ${esc(who)} doesn’t play, your stake is refunded.` : `If ${esc(who)} doesn’t record a stat in the game, your stake is refunded.`;
   let means;
+  if (sp==='golf' && m && type!=='fut') return gfExplain(o, m, type);
   if (type==='fut'){
     const title = m?.home || 'this market', [main, season] = title.split(' · '), person = futPerson(m), who = n => /^any other/i.test(n) ? 'a team that isn’t listed here' : esc(person || futType(m)==='qual' || futSport(m)==='soccer' ? n : 'the ' + n);
     if (isOU && o.player){ const n = over ? exOver(p) : exUnder(p); means = `You need <b>${who(o.player)} to finish with ${ou(n) || 'no'} ${esc(exLower(main))}</b>.`;
@@ -145,7 +146,7 @@ function exOpen(o){
   const m = matchOf(o), x = exInfo(o, m), guide = EX.guide?.step===1, d = Number(o.price);
   const v = Number($('#stake')?.value) > 0 ? Number($('#stake').value) : defStake(), [pt, ps] = exPrice(d);
   const team = m && !isFut(o) ? ([m.home, m.away].includes(o.label) ? o.label : [m.home, m.away].includes(o.player) ? o.player : null) : null;
-  const sub = isFut(o) ? (m?.home || 'Futures') : [isLive(o) ? liveName(o) : marketTitle(o.market_key, m ? sportId(m) : undefined), m ? `${nick(m.away)} @ ${nick(m.home)}` : '',
+  const sub = isFut(o) ? (m?.home || 'Futures') : [isLive(o) ? liveName(o) : marketTitle(o.market_key, m ? sportId(m) : undefined), m ? (gf(m) ? vs(m) : `${nick(m.away)} @ ${nick(m.home)}`) : '',
     m && !isLive(o) && m.commence_time ? `${dayKey(m.commence_time)} · ${timeStr(m.commence_time)}` : ''].filter(Boolean).join(' · ');
   const tile = (a, b, cls = '') => `<span><b class="cond ${cls}">${a}</b><small>${b}</small></span>`;
   EX.sheet = o.id;

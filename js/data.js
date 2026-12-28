@@ -36,12 +36,12 @@ function bookName(t, id){
 const etDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/New_York' }).replace(/-/g,'');
 // Live and final scores from ESPN's public scoreboards (no key needed). NFL always; other sports on the days a game of theirs is on.
 async function loadScores(){
-  ckScores().catch(()=>{});
+  ckScores().catch(()=>{}); gfScores().catch(()=>{});
   const jobs = [['nfl', 'football/nfl/scoreboard']], now = Date.now();
   // soccer: one scoreboard per league and day with a match on
   const soon = S.matches.filter(m=>soc(m) && LGS[m.info?.lg] && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 4*3600e3);
   for (const k of new Set(soon.map(m=>`${LGS[m.info.lg].es}/scoreboard?dates=${etDay(m.commence_time)}`))) jobs.push(['soccer', 'soccer/'+k]);
-  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl' && id!=='cricket' && id!=='soccer'){
+  for (const [id, sp] of Object.entries(SPORTS)) if (id!=='nfl' && id!=='cricket' && id!=='soccer' && id!=='golf'){
     const days = new Set(S.matches.filter(m=>sportId(m)===id && m.status==='open' && new Date(m.commence_time)-now < 30*60e3 && now-new Date(m.commence_time) < 8*3600e3).map(m=>etDay(m.commence_time)));
     for (const d of days) jobs.push([id, `${sp.espn}/scoreboard?dates=${d}${sp.sbq}`]);
   }
@@ -62,6 +62,7 @@ async function loadScores(){
 }
 function gameState(m){
   if (ck(m)) return ckState(m);
+  if (gf(m)) return gfState(m);
   if (m.status!=='open' && m.home_score!=null) return { state:'post', as:m.away_score, hs:m.home_score, detail:'Final' };
   const l = S.live?.[m.away+'|'+m.home];
   if (l && l.state==='post' && started(m)) return { ...l, detail: l.detail.replace(/^Final/,'Final') };
@@ -88,7 +89,7 @@ async function loadGames(quick){
   const cut = delta ? new Date(new Date(S.lineAt).getTime() - 120e3).toISOString() : null;
   // a busy college Saturday has more lines than one request returns: games are asked for 120 at a time
   const parts = await Promise.all(chunks.map(c=>{
-    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', [...FEATURED, 'h2h_3_way']);
+    const q = sb.from('outcomes').select(OUT_COLS).in('match_id', c).in('market_key', [...FEATURED, 'h2h_3_way', 'golf_winner']);
     return (delta ? q.gte('changed_at', cut) : q.eq('active', true)).limit(1000);
   }));
   const error = parts.find(r=>r.error)?.error, outs = parts.flatMap(r=>r.data || []);
@@ -112,7 +113,7 @@ async function loadGames(quick){
   await loadLiveLines();
 }
 // Games in progress: Kalshi's live winner, spread and total for the list (everything else loads on the game page)
-const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < (ck(m) ? (m.info?.fmt==='Test' ? 144 : 14) : 8)*3600e3; // a Test lasts five days
+const liveNow = m => m.status==='open' && started(m) && Date.now()-new Date(m.commence_time) < (ck(m) ? (m.info?.fmt==='Test' ? 144 : 14) : gfField(m) ? 168 : 8)*3600e3; // a Test lasts five days, a tournament four and sometimes a Monday
 async function loadLiveLines(){
   const ids = S.matches.filter(liveNow).map(x=>x.id), L = {};
   if (ids.length){

@@ -12,10 +12,11 @@ const SPORTS = {
   mlb:   { key:'baseball_mlb',          label:'MLB', menu:'MLB',              src:'MLB',              espn:'baseball/mlb',              sbq:'',                    start:'first pitch', more:'Hits, strikeouts, innings' },
   cricket: { key:'cricket',              label:'Cricket', menu:'Cricket',      src:'cricket',          espn:'',                          sbq:'',                    start:'the first ball', more:'Winner, draw, totals' },
   soccer: { key:'soccer',                label:'Soccer', menu:'Soccer',        src:'soccer',           espn:'soccer/all',                sbq:'',                    start:'kickoff',     more:'More goals, halves and result bets' },
+  golf: { key:'golf',                    label:'Golf', menu:'Golf',            src:'golf',             espn:'',                          sbq:'',                    start:'the first tee time', more:'Winner, top 10, the cut' },
 };
-const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || (/^[a-z]+x:|^$/.test(k || '') || !k ? 'nfl' : /^(americanfootball|basketball|icehockey|baseball)_/.test(k) ? 'nfl' : 'other');
+const sportOfKey = k => Object.keys(SPORTS).find(id=>SPORTS[id].key===k) || (/^[a-z]+x:|^$/.test(k || '') || !k ? 'nfl' : /^(americanfootball|basketball|icehockey|baseball|golf)_/.test(k) ? 'nfl' : 'other');
 // a match's sport id (nfl, nba, ncaaf, ncaab, nhl, mlb); bets carry the sport's name instead of its key
-const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : 'nfl';
+const sportId = m => m?.sport_key ? sportOfKey(m.sport_key) : m?.sport==='Basketball' ? 'nba' : m?.sport==='College Basketball' ? 'ncaab' : m?.sport==='Ice Hockey' ? 'nhl' : m?.sport==='Baseball' ? 'mlb' : m?.sport==='Cricket' ? 'cricket' : m?.sport==='Soccer' ? 'soccer' : m?.sport==='Golf' ? 'golf' : 'nfl';
 // college basketball shares the NBA's markets, names and box score
 const hoops = sp => sp==='nba' || sp==='ncaab';
 const college = sp => sp==='ncaaf' || sp==='ncaab';
@@ -59,7 +60,7 @@ async function pages(q, max = 30){
 }
 const LIVE_COLS = 'id,match_id,market_key,label,player,point,price,bid,ext,side,grp,ord,active,updated_at,prev_price,price_changed_at,book';
 const liveName = o => 'Live · ' + (String(o?.grp || '').split('|')[1] || 'In-game');
-const vs = x => isFut(x) ? (x.away || 'Futures') : homeFirst(x) ? `${nick(x.home)} v ${nick(x.away)}` : `${nick(x.away)} @ ${nick(x.home)}`;
+const vs = x => isFut(x) ? (x.away || 'Futures') : gfField(x) ? x.home : homeFirst(x) ? `${nick(x.home)} v ${nick(x.away)}` : `${nick(x.away)} @ ${nick(x.home)}`;
 const started = m => m.commence_time && new Date(m.commence_time) <= new Date();
 // Teams outside the NFL: colours, short names and abbreviations from ESPN, matched to the sportsbook's team name
 const TI = { raw:[], memo:new Map(), loaded:new Set() };
@@ -92,7 +93,7 @@ const boardDays = id => { const d = [...new Set(S.matches.filter(m=>sportId(m)==
 async function loadTeams(id){
   // asked again when the board's days change (a call made before the games loaded only knows today)
   const days = id==='ncaaf' ? '' : boardDays(id).join(), lk = id+':'+days;
-  if (id==='nfl' || id==='cricket' || id==='soccer' || TI.loaded.has(lk)) return 0;
+  if (id==='nfl' || id==='cricket' || id==='soccer' || id==='golf' || TI.loaded.has(lk)) return 0;
   TI.loaded.add(lk);
   const ck = 'betsim_teams2_'+id; let c = null; try { c = JSON.parse(store.get(ck) || 'null'); } catch {}
   if (c?.t?.length && c.days===days && Date.now()-c.at < 12*3600e3) return addTeams(c.t);
@@ -347,6 +348,7 @@ function selText(o){
   return o.label + (pt!=null ? ' '+num(pt) : '');
 }
 function fullSel(o){
+  if (o.player && /^(to |top \d)/.test(o.label)) return `${o.player} ${o.label}`; // golf: "Scottie Scheffler top 10"
   const who = o.player ? o.player + ' — ' : '';
   const { base } = parseKey(o.market_key);
   if (/^player_(anytime_td|1st_td|last_td|goal_scorer_anytime|first_goal_scorer|to_receive_card)$/.test(base) && o.label==='Yes') return o.player;

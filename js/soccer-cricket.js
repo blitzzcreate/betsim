@@ -3,7 +3,7 @@
 // Prices come from the soccer function: Kalshi's, then Polymarket's for what Kalshi doesn't list, then the sportsbooks'. The home side
 // is named first, a draw is a result of its own, and match bets count 90 minutes plus stoppage time.
 const soc = m => sportId(m)==='soccer';
-const homeFirst = m => ck(m) || soc(m);
+const homeFirst = m => ck(m) || soc(m) || gf(m);
 const scOrd = (o, m) => [m.home, 'Draw', 'No goal', m.away, 'Yes', 'No'].indexOf(o.label) + (o.label.startsWith(m.home + ' or ') ? (o.label.endsWith(' Draw') ? 1 : 2) : / or Draw$/.test(o.label) ? 3 : 0);
 const scBtn = (o, base) => { if (base==='double_chance') return o.label.split(' or ').map(t=>t==='Draw' ? 'draw' : nick(t)).join(' or ');
   if (base==='correct_score'){ const [a, b] = String(o.label).split('|').map(x=>x.split(':')); if (a && b) return { n: +a[1]===+b[1] ? 'Draw' : nick(+a[1] > +b[1] ? a[0] : b[0]), v: `${a[1]}–${b[1]}` }; }

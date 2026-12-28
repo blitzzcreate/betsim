@@ -18,6 +18,7 @@ function oddBtn(o, top, disabled, row){
 
 function renderChips(){
   const el = $('#chips');
+  if (S.tab==='games' && S.game && gf(S.game)) return gfChips(el);
   if (S.tab==='games' && S.game && isLiveGame(S.game)){
     const cats = ck(S.game) ? [] : ['Game','Periods','Players'].filter(c=>S.outs.some(o=>isLive(o) && o.grp.startsWith(c+'|')));
     if (cats.length && !cats.includes(S.cat)) S.cat = cats[0];
@@ -76,6 +77,7 @@ function homeBtn(o, top, name){
   return `<button class="hb ${sel?'sel':''} ${S.pop===o.id?'pop':''}" data-o="${o.id}" aria-label="${esc(name)} at ${fmtOdds(o.price)}${mvLabel(o)}">${top!=null?`<b>${esc(top)}</b><small>${fmtOdds(o.price)}${mvIcon(o)}</small>`:`<b>${fmtOdds(o.price)}${mvIcon(o)}</b>`}</button>`;
 }
 function gameCard(m){
+  if (gf(m)) return gfCard(m);
   if (ck(m)) return ckCard(m);
   if (soc(m)) return scCard(m);
   const L = S.lines[m.id] || [], f = (mk, lab) => L.find(o=>o.market_key===mk && o.label===lab);
@@ -111,11 +113,12 @@ function liveCardOff(m, g){
     <span class="lgf">No live prices for this game right now${n ? ` · you have ${n} bet${n===1?'':'s'} on it` : ''}</span></button>`;
 }
 function liveStrip(live, fin){
-  const chip = ({ m, g }) => { const ok = g.ck || (g.as!=null && !Number.isNaN(g.as)), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
+  const chip = ({ m, g }) => { if (gfField(m)) return gfChip(m, g); const ok = g.ck || (g.as!=null && !Number.isNaN(g.as)), r = (t, sc) => `<span>${badge(t)}${esc(tAbbr(t))}<b class="cond">${ok ? sc : ''}</b></span>`;
     return `<button class="lchip" data-game="${m.id}" aria-label="${esc(m.away)} at ${esc(m.home)}"><small class="${g.state==='in'?'live':''}">${g.state==='in' ? '● '+esc(g.detail||'Live') : 'FINAL'}</small>${g.ck ? r(m.home, esc(ckShort(g.ht))) + r(m.away, esc(ckShort(g.at))) : soc(m) ? r(m.home, g.hs) + r(m.away, g.as) : r(m.away, g.as) + r(m.home, g.hs)}</button>`; };
   return `<div class="lstrip" aria-label="Live scores">${live.map(chip).join('')}${fin.slice().reverse().map(chip).join('')}</div>`;
 }
 function gameRow(m, g){
+  if (gf(m)) return gfCard(m, g);
   if (ck(m)) return ckCard(m, g);
   if (g.state==='pre') return gameCard(m);
   if (g.state==='in' && ((g.as!=null && !Number.isNaN(g.as)) || S.liveL?.[m.id]?.length)) return liveCard(m, g);
@@ -150,6 +153,7 @@ function gameMovers(){
     return `<span class="gmvr"><b>${esc(short)}</b><small>${esc(r.market)}</small>${fhSpark(vals, 90, 24, '')}<i style="color:${fhInk(d)}">${fhDelta(d)}</i></span>`; }).join('')}</button>`;
 }
 function renderGames(){
+  if (S.sport==='golf') return gfGames();
   const inDay = m => S.day==='All' || dayKey(m.commence_time)===S.day;
   const top = S.gview==='top25' && rkOn(S.sport), RKN = top ? RK[S.sport].name : '';
   const all = S.matches.filter(m=>inSport(m) && inLg(m) && inDay(m) && (!top || ranked(m))).map(m=>({ m, g:gameState(m) }));
@@ -404,6 +408,7 @@ function renderLiveGame(m){
 function renderGame(){
   const m = S.game;
   if (ck(m)) return ckPage(m);
+  if (gf(m)) return gfPage(m);
   if (isLiveGame(m)) return renderLiveGame(m);
   const head = `<button class="back" data-back="1">‹ All games</button>
     <article class="game head feature vt-hero">${splitHead(m, true)}${favRow(m)}
@@ -501,8 +506,8 @@ function renderBets(){
       title = `${esc(t.sel)} <i>${fmtOdds(x.odds)}</i>`; sub = isFut(x) ? esc(x.home || t.market) : `${esc(t.market)} · ${esc(vs(x))}`;
       const when = x.result && ck(x) ? esc(S.matches.find(q=>q.id===x.match_id)?.info?.note || (x.result==='draw' ? 'Match drawn' : `${nick(x.result==='home' ? x.home : x.away)} won`)) : x.result ? `Final: ${esc(nick(x.away))} ${x.away_score}, ${esc(nick(x.home))} ${x.home_score}`
                  : x.commence_time ? (isFut(x) ? esc(new Date(x.commence_time).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})) : new Date(x.commence_time)>new Date() ? esc(dayKey(x.commence_time))+' · '+timeStr(x.commence_time) : 'In progress') : '';
-      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : 'Settles on the final box score.') : 'Settles automatically after the game.') : '';
-      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : kv(homeFirst(x) ? 'Match' : 'Game', homeFirst(x) ? `${esc(x.home)} v ${esc(x.away)}` : `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result ? (ck(x) ? 'Result' : 'Score') : isFut(x)?'Decided by': ck(x) ? 'Starts' : 'Kickoff', when) : '') + kv('Stake', money(stake))
+      const note = x.status==='pending' && x.result ? 'Final score is in. Waiting for official stats to settle.' : x.status==='pending' ? (isFut(x) ? 'Settles when the result is official.' : isLive(x) ? (kal(S.liveO?.get(x.outcome_id)) ? 'Settles on Kalshi’s result for this market.' : 'Settles on the final box score.') : gf(x) ? 'Settles on the official result.' : 'Settles automatically after the game.') : '';
+      detail = (isLive(x) && x.status==='pending' ? liveBetBox(x) : '') + (isFut(x) ? kv('Market', esc(x.home || 'Futures')) : gfField(x) ? kv('Tournament', esc(x.home)) : kv(homeFirst(x) ? 'Match' : 'Game', homeFirst(x) ? `${esc(x.home)} v ${esc(x.away)}` : `${esc(x.away)} @ ${esc(x.home)}`)) + (when ? kv(x.result ? (ck(x) ? 'Result' : 'Score') : isFut(x)? (gf(x) ? 'Betting until' : 'Decided by') : ck(x) || gf(x) ? 'Starts' : 'Kickoff', when) : '') + kv('Stake', money(stake))
         + (x.status==='pending' ? kv('To win', money(stake*x.odds-stake)) : x.cashed ? kv('Cashed out for', money(x.payout)) : x.status==='won' ? kv('Returned', money(x.payout)) : '') + (note ? `<p style="margin:6px 0 0">${note}</p>` : '');
     }
     return `<div class="bc st-${esc(x.status)} ${xTrack(x)} ${x.legs?'pcard':''} ${open?'open':''}">
