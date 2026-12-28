@@ -20,7 +20,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - **Streaks** (NFL, NBA, college football, MLB batters and pitchers): props that have gone over (hot) or under (cold) today's line in at least 4 of the player's last 5 games. They show in three places: a **Hot streaks** row of cards at the top of the Games list (the strongest across the games shown; tap a price to add it, tap the card to open that game's streaks), a **Hot streaks in this game** card first in a game's Popular section, and the **Streaks** tab on each game (hot/cold, stat filter). The bet slip shows how each player-prop pick's own line did in the player's last 5 games ("Over 19.5 in 4 of the last 5 · 4 straight"), with the game-by-game chart when it's the only pick. The `streaks` edge function (cron every 30 min) reads each player's last 10 games this season from ESPN for games in the next 5 days that have props, at most every 6 hours per player, into `prop_form`; `get_prop_streaks()` pairs them with the books' current main line and prices. Lines and prices are always the books'; a streak is a count of past games, not a prediction. SQL: `supabase/sql/streaks.sql`
 - **Injury alerts**: a push when a player you have an open prop bet on is ruled out, downgraded or cleared before kickoff. The `notify` function checks ESPN's free roster feed every 15 minutes, only for teams with such bets, and sends changes only; schema in `supabase/sql/injury_alerts.sql`.
 - **Live alerts** (on by default like every notification type, switchable per type): lead changes, close calls late, props hit, parlay down to one pick, parlay out. Checked every 5 minutes by the `notify` function; schema in `supabase/sql/live_alerts.sql`.
-- **Motion**: toggle squash (switch knobs stretch and land with a squash), tap pill guide (the highlight glides to the choice you tap, in tabs, filters, segments and the bottom bar) and skeleton handoff (`bones()` placeholders melt into the real content). Screens are rebuilt on every change, so the layer under "motion" in `index.html` finds the same control in the new screen and carries the movement over. All off with reduced motion.
+- **Motion**: toggle squash (switch knobs stretch and land with a squash), tap pill guide (the highlight glides to the choice you tap, in tabs, filters, segments and the bottom bar) and skeleton handoff (`bones()` placeholders melt into the real content). Screens are rebuilt on every change, so the layer under "motion" in `js/account.js` finds the same control in the new screen and carries the movement over. All off with reduced motion.
 - **Coin-flip loading screen**: the app coin flips, lands, a ring pulses, then the coin opens into the app. Stays still when reduced motion is on.
 - First visit asks how much play money to start with; "Reset bets & stats" on My Bets clears all bets and restarts with a new amount (`start_over` RPC)
 - My Bets › Graphs: bankroll after each settled bet (drag to explore, week/month/all time), record tiles and a settled-bets report. Also: markers for peak, low, best win and losing runs; a likely range for the next 20 bets (an estimate from your own results); a luck meter comparing wins with what the odds implied; a beat-the-close trend; and a small profit graph per bet type
@@ -55,7 +55,7 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 - Markets that can't be settled from available stats (e.g. a player's yards in one quarter) are not offered
 - American or decimal odds display
 - Sound effects generated in the browser (no audio files): picks climb a chord as a parlay grows, plus sounds for placing a bet, odds changes, wins, losses, refunds, the bankroll counting and a kickoff whistle; on/off switch and volume in Profile › Sound
-- Interface: one accent color (`--accent` in `index.html`), team badges, collapsing header, icon tab bar with an open-bets badge, tap-to-expand bet cards, settings-style Profile, messages above the tabs with Undo, pull to refresh, and motion for picks, placing a bet, wins and opening a game (all skipped when the phone asks for reduced motion)
+- Interface: one accent color (`--accent` in `css/app.css`), team badges, collapsing header, icon tab bar with an open-bets badge, tap-to-expand bet cards, settings-style Profile, messages above the tabs with Undo, pull to refresh, and motion for picks, placing a bet, wins and opening a game (all skipped when the phone asks for reduced motion)
 - Odds movement: ▲/▼ on a price that changed in the last 6 hours (green up, red down), a Line moves card on each game (`line_history`, recorded from the day it was added), and a Movers list (`get_movers`)
 - Slip layout: the stake, return, share of bankroll and Place button stay in view while the picks and charts scroll behind them. A new slip starts at about 2% of the bankroll (rounded to an easy amount), and a stake above the balance can't be placed
 - Monthly rank (`get_season`): this month's profit divided by the starting bankroll, the same number as the month leaderboard. It takes 10 settled bets and at least +10%
@@ -109,6 +109,13 @@ A mobile-first, play-money sports betting simulator. Static page (GitHub Pages) 
 
 Simulation only — no real money.
 
+## Code layout and checks
+
+- **The page**: `index.html` is only the shell. Styles are in `css/app.css` and the app is the scripts in `js/`, loaded in the order the page lists them. My Bets' Graphs, Insights and Cash outs (`js/stats.js`) and the watch room (`js/room.js`) are fetched the first time they are used.
+- **Model copies**: `sim/` is the source for the game models. `node scripts/sync-sim.mjs` copies it into the `game-sim` and `sgp` functions, and `--check` fails if a copy differs (run on every push). `nba-sim` is an older function that `game-sim` replaced; its copies are left as they are.
+- **Tests**: `bash supabase/tests/run.sh` runs everything offline (needs Deno 2 and Postgres 16): grading and cash-out prices in `sync-nfl` and `live`, and parlay settlement, refunds and cash out in the database. The parts of `sync-nfl` and `live` that need no database are in each function's `lib.ts`, which must be deployed with its `index.ts`.
+- **SQL order**: `supabase/sql/ORDER.md` lists every file in the order to run it and `supabase/sql/apply.sh` applies them. The original tables and about 30 functions were created before this repo and are not in it, so the folder alone cannot rebuild the database.
+
 ## How data flows
 
 `supabase/functions/sync-nfl` is a Supabase Edge Function:
@@ -131,14 +138,14 @@ The page only reads `matches`/`outcomes` and calls `place_outcome_bet`, `get_my_
   in the background, and coming back to it refreshes at once.
 - **Futures** load only while they are on screen (the Futures tab, or My Bets with an open futures bet).
 - **Big game pages** fetch their 1,000-row pages three at a time.
-- **`sw.js`** keeps the page, `supabase.js`, the icons and the fonts on the phone. The page is loaded fresh from the site each open (falling back to the stored copy if the site takes over 2.5 s or is down), so a new version shows at once.
+- **`sw.js`** keeps the page, its `css/` and `js/` files, `supabase.js`, the icons and the fonts on the phone. After changing anything in `css/` or `js/`, raise the number after `?v=` everywhere in `index.html` so phones fetch the new files. The page is loaded fresh from the site each open (falling back to the stored copy if the site takes over 2.5 s or is down), so a new version shows at once.
   If the stored copy had to be used and a newer one arrives, the app reloads into it the next time it is brought back.
   Odds, bets and scores are never cached. The font stylesheet no longer holds up the first paint.
 - Messages check the inbox about once a minute when the Messages tab isn't open.
 
 ## Security / secrets
 
-The only key in this repo is the Supabase **publishable** key in `index.html`. It is designed to be public and only grants what Row Level Security allows:
+The only key in this repo is the Supabase **publishable** key in `js/core.js`. It is designed to be public and only grants what Row Level Security allows:
 - `matches` is read-only to the public.
 - `players` and `bets` cannot be read or written directly; all changes go through server-side functions that validate input (e.g. a stake can't exceed your balance).
 
