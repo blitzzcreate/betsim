@@ -16,6 +16,7 @@
 // Kalshi's public market data needs no key; the odds feed's key is the ODDS_API_KEY secret.
 import { LEAGUES } from "../soccer/leagues.ts";
 import { isCricket, LIVE_GAP, liveRows } from "../cricket/lib.ts";
+import { isPoly, isTennis, polyFinals, refreshPoly, tennisLive } from "../tennis/live.ts"; // the only sport with some in-game picks from Polymarket ("pm:" ext)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { MIN_ASK, MAX_ASK, num, sides, r4, okAsk, cashSide, OBOOKS, oddsRows, pnorm, boxStats, findPlayer, oddsResult } from "./lib.ts";
 
@@ -365,7 +366,8 @@ async function sync() {
 
 // Write the latest Kalshi price of these markets onto their picks (used before a bet and for cash out)
 async function refresh(tickers: string[]) {
-  const got = new Map<string, any>();
+  const got = new Map<string, any>(), pm = tickers.filter(isPoly);
+  if (pm.length) { await refreshPoly(db, pm); tickers = tickers.filter((t) => !isPoly(t)); }
   for (let i = 0; i < tickers.length; i += 50) {
     const d = await kget(`/markets?tickers=${tickers.slice(i, i + 50).map(encodeURIComponent).join(",")}`);
     for (const mk of d?.markets ?? []) got.set(mk.ticker, mk);
@@ -376,7 +378,7 @@ async function refresh(tickers: string[]) {
     for (const side of ["yes", "no"] as const) {
       const v = mk ? sides(mk)[side] : null, ask = v?.ask && v.ask > 0 ? v.ask : null;
       // with nobody selling this side there is no price to write (it is required): keep the last one, but stop offering it
-      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!isCricket(t) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
+      const { error } = await db.from("outcomes").update(!mk ? { active: false } : ask ? { price: r4(1 / ask), bid: v!.bid, active: tradable(mk, ask) && (!(isCricket(t) || isTennis(t)) || ask - v!.bid <= LIVE_GAP + 1e-9), updated_at: ts } : { bid: v!.bid, active: false, updated_at: ts })
         .eq("market_key", "live").eq("ext", t).eq("side", side);
       if (error) throw new Error(`live refresh: ${error.message}`);
     }
@@ -395,8 +397,8 @@ async function grade() {
   const paidBooks = books.length ? await gradeOdds(books) : 0;
   for (const o of books) outs.delete(o.id);
   if (!outs.size) return paidBooks;
-  const tickers = [...new Set([...outs.values()].map((o) => o.ext))];
-  const got = new Map<string, any>();
+  const exts = [...new Set([...outs.values()].map((o) => o.ext))], tickers = exts.filter((t) => !isPoly(t)), pm = exts.filter(isPoly);
+  const got = pm.length ? await polyFinals(pm) : new Map<string, any>();
   for (let i = 0; i < tickers.length; i += 50) {
     const d = await kget(`/markets?tickers=${tickers.slice(i, i + 50).map(encodeURIComponent).join(",")}`);
     for (const mk of d?.markets ?? []) got.set(mk.ticker, mk);
@@ -812,7 +814,7 @@ Deno.serve(async (req) => {
     if (body.action === "props") return json(await oddsProps(body));
     if (body.action === "pregame") return json(await pregame(body));
     if (body.action === "pregame_refresh") return json(await pregameRefresh(body));
-    return json(await (body.sport === "soccer" ? soccer() : sync()));
+    return json(await (body.sport === "soccer" ? soccer() : body.sport === "tennis" ? tennisLive(db, write) : sync()));
   } catch (e) {
     return json({ error: String(e instanceof Error ? e.message : e) }, 502);
   }
